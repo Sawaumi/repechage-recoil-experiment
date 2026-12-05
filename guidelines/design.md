@@ -58,6 +58,7 @@ AR (COD) 的出厂默认（`DEFAULT_CONFIG`）：
     "adsMode": "toggle",
     "holoFollowsBullet": false,
     "holoBulletFollow": 1,
+    "impactFollowScreen": 1,
     "hipBulletFollow": 1,
     "holoRingDist": 60,
     "showImpactPoint": true,
@@ -392,7 +393,7 @@ fireTime      = min(1000, fireTime + curveStep)
 - 两平面均挂在 `gun` 上，枪体任何偏移/旋转都会带动全息分化。
 - 外圈距离滑块：`holoRingDist` 改变 `holoRing.position.z = -dist` 并 `scale = dist / 15`，保持视觉大小。
 - `holoDot` 的基准位置是 `HOLO_DOT_BASE = (0, sightY, -60)`；默认模式下固定在此处，作为弹道参考点。
-- 开启 `holoFollowsBullet` 且开镜时，红点与外圈作为一个整体移动到当前弹道的真实弹着点投影（开镜满时弹道以屏幕中心为准，准星投影到屏幕中心）；两者在各自的成像平面上投影到同一 NDC，因此红点始终位于外圈中心。腰射时整体回到基准位置。
+- 开启 `holoFollowsBullet` 且开镜时，红点与外圈作为一个整体，按 `holoBulletFollow` 的权重移动到真实弹着点投影（0 = 停在枪身基准，1 = 完全跟随弹着点）；两者在各自的成像平面上投影到同一 NDC，因此红点始终位于外圈中心。腰射时整体回到基准位置。
 
 枪模位置 / 旋转：
 
@@ -487,13 +488,18 @@ raycaster.setFromCamera(rayTarget, camera)
 
 ```text
 腰射：raycaster.setFromCamera(lerp((0,0), holoDot 基准点 NDC, hipBulletFollow), camera)
-开镜：rayTarget = lerp(腰射 NDC, (0,0), adsT)
-      raycaster.setFromCamera(rayTarget, camera)
+开镜弹着点：
+  gunRay    = 枪口 (0,0.008,-0.66) + 枪管 -Z 方向
+  screenRay = 相机 + 屏幕中心方向
+  adsRay    = lerpRay(gunRay, screenRay, impactFollowScreen)
+最终射线 = lerpRay(腰射射线, adsRay, adsT)
 ```
 
 - 腰射弹道与默认模式完全一致，仍使用 `hipBulletFollow`。
-- 开镜时屏幕中心 `(0,0)` 是最终权威方向；`adsT` 从腰射弹道平滑过渡到屏幕中心，`holoBulletFollow` 不参与计算。
-- 弹着点因此尊重屏幕中心；全息准星整体（红点 + 外圈）移动到该弹着点的屏幕投影（开镜满时即屏幕中心），红点保持在外圈中心。
+- 开镜弹着点由 `impactFollowScreen` 控制：0 = 完全依照枪身枪管，1 = 完全跟随屏幕中心。
+- 全息准星整体（红点 + 外圈）由 `holoBulletFollow` 控制是否跟随弹着点：0 = 停在枪身基准，1 = 完全跟随弹着点；开镜过渡仍由 `adsT` 平滑。
+- 红点与外圈共用同一 NDC，红点始终位于外圈中心。
+- `impactFollowScreen = 1` 且 `holoBulletFollow = 1` 时，准星与弹着点都在屏幕中心。
 - 命中第一个 `collidables` 物体：
   - 弹孔：沿法线偏移 `0.005m`，对象池 60 个，`CircleGeometry(0.024)`，亮红 `0xff2a2a`，随机 Z 旋转；
   - 靶标命中：`emissive` 闪白（强度 1.6，80ms 恢复）；Hitmarker 显示 120ms（躯干白、爆头红并放大 1.3）；
@@ -502,7 +508,7 @@ raycaster.setFromCamera(rayTarget, camera)
 ### 9.1 实际预测命中点（HUD）
 
 - DOM：`#impact`，7px 亮红圆点 + 发光描边。
-- 每帧在更新末尾调用 `updateAimRay()`：使用与开火完全相同的射线（默认模式为相机 + 加权 NDC；`holoFollowsBullet` 开启时开镜为以屏幕中心为权威方向的相机射线），取第一个命中的世界坐标，`project(camera)` 后换算成 CSS 像素，写入 `transform`。
+- 每帧在更新末尾调用 `updateAimRay()`：使用与开火完全相同的射线（默认模式为相机 + 加权 NDC；`holoFollowsBullet` 开启时开镜为「枪身枪管 ↔ 屏幕中心」按 `impactFollowScreen` 混合后的射线），取第一个命中的世界坐标，`project(camera)` 后换算成 CSS 像素，写入 `transform`。
 - 无命中时 `opacity = 0`；有命中时 `opacity = 1`。
 - 开关 `CONFIG.aim.showImpactPoint`（默认 true）：关闭时 `opacity = 0` 且不再做投影射线。
 - 开启 `holoFollowsBullet` 时，`holoDot` 与 `holoRing` 一起移动到同一条射线的真实命中点投影，红点保持在外圈中心，并与 `#impact` 在开镜时重合。
@@ -558,7 +564,7 @@ raycaster.setFromCamera(rayTarget, camera)
 
 `new GUI({ title: '手感调参面板 (ESC解锁调节)', width: 320 })`；`maxHeight: 100vh`、纵向滚动；对 `pointerdown / mousedown / click / contextmenu / wheel` 阻止冒泡（**不拦截 mouseup**，否则滑块会黏住）。
 
-六个文件夹，共 **53 个滑块 + 8 个复选框 + 3 个下拉 + 1 个曲线编辑器**：
+六个文件夹，共 **54 个滑块 + 8 个复选框 + 3 个下拉 + 1 个曲线编辑器**：
 
 ### 预设（顶部，文件夹外）
 
@@ -648,7 +654,8 @@ raycaster.setFromCamera(rayTarget, camera)
 | `adsLerpSpeed` | 开镜速度 | 5.0 | 30.0 | 1.0 |
 | `adsMode` | 开镜模式 (hold / toggle) | — | — | 下拉 |
 | `holoFollowsBullet` | 全息准星跟随弹着点 | — | — | 复选框 |
-| `holoBulletFollow` | 全息弹道跟随权重 | 0.0 | 1.0 | 0.05 |
+| `holoBulletFollow` | 全息准星跟随权重 | 0.0 | 1.0 | 0.05 |
+| `impactFollowScreen` | 弹着点跟随屏幕中心权重 | 0.0 | 1.0 | 0.05 |
 | `hipBulletFollow` | 腰射跟随权重 | 0.0 | 1.0 | 0.05 |
 | `holoRingDist` | 外圈成像距离 | 5 | 60 | 1 |
 | `showImpactPoint` | 显示实际落点 | — | — | 复选框 |
@@ -666,14 +673,14 @@ raycaster.setFromCamera(rayTarget, camera)
 | `headshotVolume` | 爆头音量 | 0 | 1 | 0.05 |
 
 - `holoFollowsBullet` 未勾选：子弹按权重追全息红点（原逻辑）。
-- `holoFollowsBullet` 勾选：腰射保持原逻辑；开镜时子弹以屏幕中心为权威方向，全息准星整体（红点 + 外圈）移动到真实弹着点（开镜满时即屏幕中心），`holoBulletFollow` 不生效。
+- `holoFollowsBullet` 勾选：腰射保持原逻辑；开镜弹着点由 `impactFollowScreen` 在枪身枪管（0）与屏幕中心（1）之间混合；`holoBulletFollow` 控制全息准星整体跟随弹着点的权重（0 = 枪身基准，1 = 完全跟随）。
 
 ---
 
 ## 14. 已知取舍
 
 - 默认模式下弹道是「屏幕中心 ↔ 全息红点」的加权混合，不是完全物理弹道；腰射权重 `hipBulletFollow`、开镜权重 `holoBulletFollow`，设为 1 时完全跟随枪体瞄点。
-- 开启 `holoFollowsBullet` 后，开镜弹道改为以屏幕中心为权威方向的相机射线；全息准星整体移动到该弹着点的屏幕投影（开镜满时即屏幕中心），红点保持在外圈中心，腰射仍保持默认的加权混合。
+- 开启 `holoFollowsBullet` 后，开镜弹着点由 `impactFollowScreen` 在枪身枪管与屏幕中心之间混合；全息准星整体再按 `holoBulletFollow` 跟随该弹着点。默认两者都为 1，因此准星与弹着点都在屏幕中心；红点保持在外圈中心，腰射仍保持默认的加权混合。
 - 全息分化与枪模共用 `gun` 变换，枪体任何旋转/位移都会带动瞄点与预测命中点；开镜时以护木为旋转轴反解并补偿 kick，净扰动只保留 `adsKickScale`。
 - `kickTime` / `returnTime` 单位为 ms，目前为四轴共用；回归只作用于后座弹簧，随机扰动累积不回归；停火 `recenterDelay` 后随机扰动以 `returnTime` 的时标回正。
 - 垂直后坐包含固定 + 随机两部分；水平后坐包含固定（带符号）+ 随机两部分。
@@ -686,7 +693,7 @@ raycaster.setFromCamera(rayTarget, camera)
 推送前逐项确认，并更新本文件：
 
 1. 行为 / 参数 / 默认值是否与第 2.1 节一致；
-2. 面板滑块数量与范围是否与第 13 节一致（当前 53 滑块 + 8 复选框 + 3 下拉 + 曲线编辑器），六个预设是否与 2.3 节一致；
+2. 面板滑块数量与范围是否与第 13 节一致（当前 54 滑块 + 8 复选框 + 3 下拉 + 曲线编辑器），六个预设是否与 2.3 节一致；
 3. 新增或删除的交互、HUD、场景元素是否写入对应章节；
 4. 预设列表、localStorage key、迁移/合并规则与保存时机是否与第 2.2 / 2.3 节一致；
 5. `AGENTS.md` 的验证项是否仍成立（控制台无报错、canvas 正常、滑块齐全、预设可切换、交互符合本文件）。
