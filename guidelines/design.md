@@ -461,7 +461,8 @@ fireTime      = min(1000, fireTime + curveStep)
        - `fastRatio`：快速池完成 `slowStartRatio` 比例。
      - 起点满足后再等待 `slowDelay` ms，缓慢池才开始以 `recoverySlowSpeed` 指数衰减。
      - 新注入的后坐力按同样比例加入两池；鼠标压枪抵扣时两池与快速池初始参考值按比例同步缩放。
-     - 二段回正期间若继续射击（`firing = true`），立即取消快速/慢速段状态；停火并经过默认 `recoveryDelay` 后重新拆分。回正目标始终是 `accumulatedPitch/Yaw = 0`，即最初开火位置。
+     - 二段回正期间若继续射击（`firing = true`），立即取消快速/慢速段状态；停火并经过默认 `recoveryDelay` 后重新拆分。
+      - 若重新开火前的停顿已超过 `recoveryDelay`，本次开火会把当前相机后坐烘焙成新基准：`accumulatedPitch/Yaw`、`pendingPitch/Yaw`、快速/缓慢池和二段状态全部清零。之后停火触发的二段回正只覆盖新连发的后坐，不再与上一轮叠加；回正目标是本轮累计后坐归零，而不是最初开火位置。
 4. 俯仰再次 clamp。
 
 ---
@@ -886,6 +887,7 @@ raycaster.setFromCamera(rayTarget, camera)
 - `kickTime` / `returnTime` 控制旋转三轴，`kickTimePos` / `returnTimePos` 控制位移三轴，单位均为 ms；回归只作用于后座弹簧，随机扰动累积不回归；停火 `recenterDelay` 后随机扰动以 `returnTime` 的时标回正。
 - 六轴后座包络为线性叠加，不设单发上限；旧包络重绘由位移 / 旋转开关分别控制，开火时旧包络会在 `envelopeRetargetRatio × 新包络时长` 处归零。包络逼近的 `x` 会随停火按 `envelopeApproachDecayTime` 线性衰减，因此连发节奏会影响下一发的幅度与回归时长。
 - 负向 kick 使用带符号减法合成，与当前包络直接相加，不会先归零再跳变。
+- 视角后坐的短停重开采用“烘焙”策略：停顿超过 `recoveryDelay` 后重新开火，当前相机位置成为新基准，旧后坐不再继续回正；新一轮二段回正只处理本次连发。枪模二段回正不受此影响。
 - 垂直后坐包含固定 + 随机两部分；水平后坐包含固定（带符号）+ 随机两部分。
 - 项目没有自动化测试；手感与视觉验收由用户人工完成。
 

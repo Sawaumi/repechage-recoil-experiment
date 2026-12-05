@@ -3455,6 +3455,25 @@ function updateApproachDebug() {
 }
 
 function fireShot() {
+  // 短停后重新开火：把上一轮相机后坐烘焙成新基准，清空旧二段回正状态。
+  // 之后停火触发的二段回正只覆盖本次连发，不再和上一轮叠加。
+  if (CONFIG.recoil.twoStageRecovery &&
+      timeSinceLastShot * 1000 > CONFIG.recoil.recoveryDelay) {
+    accumulatedPitch = 0;
+    accumulatedYaw = 0;
+    pendingPitch = 0;
+    pendingYaw = 0;
+    camTwoStageActive = false;
+    camFastPitch = 0;
+    camSlowPitch = 0;
+    camFastYaw = 0;
+    camSlowYaw = 0;
+    camFastInitPitch = 0;
+    camFastInitYaw = 0;
+    camStageElapsed = 0;
+    camSlowStarted = false;
+    camSlowDelayTimer = -1;
+  }
   shotCount++;
   approachX += 1;
   approachDecayStartX = 0;
