@@ -599,29 +599,34 @@ driftRoll  += ±randomRoll
 **默认模式（`holoFollowsBullet = false`，子弹追全息准星）：**
 
 ```text
+hipBase      = 枪管 -Z 方向投影到世界相机的 NDC
+adsBase      = (0,0)
+base         = lerp(hipBase, adsBase, adsT)
 followWeight = lerp(hipBulletFollow, holoBulletFollow, adsT)
-rayTarget    = lerp((0,0), holoDot 基准点的 NDC 投影, followWeight)
+rayTarget    = lerp(base, holoDot 世界相机 NDC, followWeight)
 raycaster.setFromCamera(rayTarget, camera)
 ```
 
-- 腰射时按 `hipBulletFollow`、开镜时按 `holoBulletFollow` 跟随枪体上的全息红点；`adsT` 在两者之间平滑过渡。
-- 权重为 0 时弹道完全回到屏幕中心；为 1 时完全跟随枪体瞄点。
+- 腰射基准是枪管方向，开镜基准是屏幕中心；`hipBulletFollow` / `holoBulletFollow` 再决定是否追全息红点。
+- `hipBulletFollow = 0` 时腰射完全按枪管方向；`= 1` 时完全追全息点。
+- 腰射的枪管基准只取枪管方向、从相机出射，不取枪口位置，避免近距离把弹道整体推到枪口造成视差。
+- 弹道用的全息点 NDC 使用世界相机投影，与枪管方向共用同一个相机。
 
 **`holoFollowsBullet = true`（全息准星追子弹落点，仅开镜生效）：**
 
 ```text
-腰射：raycaster.setFromCamera(lerp((0,0), holoDot 基准点 NDC, hipBulletFollow), camera)
+腰射：raycaster.setFromCamera(lerp(枪管方向 NDC, holoDot 世界相机 NDC, hipBulletFollow), camera)
 开镜弹着点：
   centerOffset = (rollOffset, pitchOffset)   // NDC，仅准星跟随弹着点模式使用
   rollOffset  = centerOffsetRollRatio  * (springRotZ.target + driftRoll)
   pitchOffset = centerOffsetPitchRatio * (springRotX.target + driftPitch)
-  gunRay    = 枪口 (0, 0.075, -0.66) + 枪管 -Z 方向
+  gunRay    = 枪口 MUZZLE_LOCAL (0, 0, -0.4699) + 枪管 -Z 方向
   screenRay = 相机 + (屏幕中心 + centerOffset) 方向
   adsRay    = lerpRay(gunRay, screenRay, impactFollowScreen)
 最终射线 = lerpRay(腰射射线, adsRay, adsT)
 ```
 
-- 腰射弹道与默认模式完全一致，仍使用 `hipBulletFollow`。
+- 腰射弹道与默认模式完全一致，基准是枪管方向，仍使用 `hipBulletFollow`。
 - 开镜弹着点由 `impactFollowScreen` 控制：0 = 完全依照枪身枪管，1 = 完全跟随屏幕中心。
 - 全息准星整体（红点 + 外圈）由 `holoBulletFollow` 控制是否跟随弹着点：0 = 停在枪身基准，1 = 完全跟随弹着点；开镜过渡仍由 `adsT` 平滑。
 - 中心点偏移：每次开火时用本次 viewmodel 后坐峰值方向（`springRotX.target + driftPitch`、`springRotZ.target + driftRoll`）更新目标；俯仰映射到 NDC 的 y，滚转映射到 x。两个独立 `TimedSpring` 分别使用 `centerOffsetPitchAttackTime` / `centerOffsetRollAttackTime` 启动，并共用 `centerOffsetReturnTime` 回归。
@@ -873,7 +878,8 @@ raycaster.setFromCamera(rayTarget, camera)
 
 ## 14. 已知取舍
 
-- 默认模式下弹道是「屏幕中心 ↔ 全息红点」的加权混合，不是完全物理弹道；腰射权重 `hipBulletFollow`、开镜权重 `holoBulletFollow`，设为 1 时完全跟随枪体瞄点。
+- 默认模式下腰射基准是枪管方向、开镜基准是屏幕中心，再按 `hipBulletFollow` / `holoBulletFollow` 追全息红点；不是完全物理弹道。腰射的枪管基准只取方向，射线起点仍是相机。
+- 腰射切到枪管方向后，全息点与枪管仍有瞄具高度差（`sightY = 0.07`）；`hipBulletFollow = 1` 时仍会略偏向全息点，设为 0 才完全按枪管方向。
 - 开启 `holoFollowsBullet` 后，开镜弹着点由 `impactFollowScreen` 在枪身枪管与屏幕中心之间混合；全息准星整体再按 `holoBulletFollow` 跟随该弹着点。默认两者都为 1，因此准星与弹着点都在屏幕中心；红点保持在外圈中心，腰射仍保持默认的加权混合。
 - 全息分化与枪模共用 `gun` 变换，枪体任何旋转/位移都会带动瞄点与预测命中点；开镜时以护木为旋转轴反解并补偿 kick，净扰动只保留 `adsKickScale`。
 - GLB 自带分化是固定在镜片上的贴图，不参与 `holoFollowsBullet` 的弹着点跟随；需要跟随效果时关闭 `useModelReticle`，使用页面可调分化。

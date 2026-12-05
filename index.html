@@ -3080,12 +3080,15 @@ function drawCurveCanvas(canvas, key, color) {
    ===================================================================== */
 const raycaster = new THREE.Raycaster();
 raycaster.far = 120;
-const centerNDC = new THREE.Vector2(0, 0);   // 腰射弹道 = 屏幕中心
 const centerOffsetNDC = new THREE.Vector2(0, 0); // 屏幕中心 + viewmodel 驱动偏移
 const rayTarget = new THREE.Vector2(0, 0);   // 实际射线 NDC（开镜跟随机瞄）
 const hipNDC = new THREE.Vector2(0, 0);
+const muzzleNDC = new THREE.Vector2(0, 0);
 const holoBaseWorld = new THREE.Vector3();
 const aimProj = new THREE.Vector3();
+const muzzleDirWorld = new THREE.Vector3();
+const muzzlePointWorld = new THREE.Vector3();
+const cameraWorldPos = new THREE.Vector3();
 const hipRayOrigin = new THREE.Vector3();
 const hipRayDir = new THREE.Vector3();
 const gunRayOrigin = new THREE.Vector3();
@@ -3109,43 +3112,63 @@ function holoBaseNDC() {
   return aimProj.copy(holoBaseWorld).project(viewmodelCamera);
 }
 
+// 弹道用的全息点投影：弹道在世界相机空间计算，和枪口方向共用同一个相机。
+function holoBaseWorldNDC() {
+  holoBaseWorld.copy(HOLO_DOT_BASE).applyMatrix4(gun.matrixWorld);
+  return aimProj.copy(holoBaseWorld).project(camera);
+}
+
+// 枪管方向的屏幕 NDC：取枪管 -Z 方向，投影到世界相机。
+// 只取方向、不取枪口原点，避免近距离把弹道整体推到枪口位置。
+function muzzleDirectionNDC() {
+  camera.getWorldPosition(cameraWorldPos);
+  muzzleDirWorld.set(0, 0, -1).transformDirection(gun.matrixWorld);
+  muzzlePointWorld.copy(cameraWorldPos).addScaledVector(muzzleDirWorld, 10);
+  muzzlePointWorld.project(camera);
+  return muzzleNDC.set(muzzlePointWorld.x, muzzlePointWorld.y);
+}
+
 function computeAimNDC() {
-  // 默认模式：弹道按权重跟随枪体上的全息瞄点，腰射用 hipBulletFollow、
-  // 开镜用 holoBulletFollow，随 adsT 在两者之间过渡。
-  rayTarget.copy(centerNDC);
+  // 腰射基准 = 枪管方向，开镜基准 = 屏幕中心；两者随 adsT 过渡。
+  // 弹道再按 hipBulletFollow → holoBulletFollow 的权重追全息点。
   const followWeight = THREE.MathUtils.lerp(
     CONFIG.aim.hipBulletFollow,
     CONFIG.aim.holoBulletFollow,
     adsT
   );
+  const base = muzzleDirectionNDC();
+  const baseX = THREE.MathUtils.lerp(base.x, 0, adsT);
+  const baseY = THREE.MathUtils.lerp(base.y, 0, adsT);
+  rayTarget.set(baseX, baseY);
   if (holoDot && followWeight > 0.01) {
-    const ndc = holoBaseNDC();
+    const ndc = holoBaseWorldNDC();
     rayTarget.set(
-      THREE.MathUtils.lerp(0, ndc.x, followWeight),
-      THREE.MathUtils.lerp(0, ndc.y, followWeight)
+      THREE.MathUtils.lerp(baseX, ndc.x, followWeight),
+      THREE.MathUtils.lerp(baseY, ndc.y, followWeight)
     );
   }
   return rayTarget;
 }
 
 function computeHipAimNDC() {
-  // 腰射弹道保持原有逻辑；即使开镜时全息点被移到弹着点，也不会污染腰射基准。
-  hipNDC.copy(centerNDC);
+  // 腰射：hipBulletFollow = 0 → 枪管方向；= 1 → 全息点方向。
   const followWeight = CONFIG.aim.hipBulletFollow;
+  const base = muzzleDirectionNDC();
+  hipNDC.copy(base);
   if (holoDot && followWeight > 0.01) {
-    const ndc = holoBaseNDC();
+    const ndc = holoBaseWorldNDC();
     hipNDC.set(
-      THREE.MathUtils.lerp(0, ndc.x, followWeight),
-      THREE.MathUtils.lerp(0, ndc.y, followWeight)
+      THREE.MathUtils.lerp(base.x, ndc.x, followWeight),
+      THREE.MathUtils.lerp(base.y, ndc.y, followWeight)
     );
   }
   return hipNDC;
 }
 
 // 统一设置弹道射线：
-// - 默认：从相机出发，按权重追全息红点（原逻辑）。
-// - holoFollowsBullet：腰射保持原逻辑；开镜弹着点在「枪身枪管」与「屏幕中心」
-//   之间按 impactFollowScreen 混合，再随 adsT 与腰射射线平滑过渡。
+// - 腰射基准为枪管方向，再按 hipBulletFollow 追全息点；开镜基准为屏幕中心。
+// - holoFollowsBullet：开镜弹着点在「枪身枪管」与「屏幕中心」之间按
+//   impactFollowScreen 混合，再随 adsT 与腰射射线平滑过渡。
 function updateAimRay() {
   // 一次性更新玩家 → 世界相机 / 枪模相机 / 枪模的完整层级
   yawObject.updateMatrixWorld(true);
