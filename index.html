@@ -2724,9 +2724,11 @@ function update(dt) {
     fireTime = Math.max(0, fireTime - CONFIG.recoil.curveDecay * dt);
   }
 
-  // 停火后经过 recenterDelay 开始回正随机扰动
+  // 停火后经过 recenterDelay 开始回正随机扰动；二段回正期间继续射击则取消全部回正
   if (timeSinceLastShot * 1000 > CONFIG.viewmodel.recenterDelay) {
-    if (CONFIG.viewmodel.twoStageRecovery) {
+    if (CONFIG.viewmodel.twoStageRecovery && firing) {
+      vmTwoStageActive = false;
+    } else if (CONFIG.viewmodel.twoStageRecovery) {
       if (!vmTwoStageActive) {
         vmTwoStageActive = true;
         const ratio = THREE.MathUtils.clamp(CONFIG.viewmodel.recenterFastRatio, 0, 1);
@@ -2836,7 +2838,9 @@ function update(dt) {
   /* ---- 12.4 自动回正（垂直 + 水平） ---- */
   if (timeSinceLastShot * 1000 > CONFIG.recoil.recoveryDelay) {
     shotCount = 0;
-    if (CONFIG.recoil.twoStageRecovery) {
+    if (CONFIG.recoil.twoStageRecovery && firing) {
+      camTwoStageActive = false;
+    } else if (CONFIG.recoil.twoStageRecovery) {
       if (!camTwoStageActive) {
         camTwoStageActive = true;
         const ratio = THREE.MathUtils.clamp(CONFIG.recoil.recoveryFastRatio, 0, 1);

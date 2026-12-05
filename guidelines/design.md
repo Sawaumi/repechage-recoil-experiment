@@ -410,6 +410,7 @@ fireTime      = min(1000, fireTime + curveStep)
        - `fastRatio`：快速池完成 `slowStartRatio` 比例。
      - 起点满足后再等待 `slowDelay` ms，缓慢池才开始以 `recoverySlowSpeed` 指数衰减。
      - 新注入的后坐力按同样比例加入两池；鼠标压枪抵扣时两池与快速池初始参考值按比例同步缩放。
+     - 二段回正期间若继续射击（`firing = true`），立即取消快速/慢速段状态；停火并经过默认 `recoveryDelay` 后重新拆分。回正目标始终是 `accumulatedPitch/Yaw = 0`，即最初开火位置。
 4. 俯仰再次 clamp。
 
 ---
@@ -503,7 +504,7 @@ bobY = |sin(phase)| * bobScale
   - 快速池从默认 `recenterDelay` 后立即以 `recenterFastSpeed` 指数衰减。
   - 缓慢池在慢速段起点前保持不动；起点由 `recenterSlowStartMode` 选择：`fastEnd`（快速池剩余 ≤ 1%）、`fastTimer`（快速段开始后经过 `recenterSlowStartTimer` ms）、`fastRatio`（快速池完成 `recenterSlowStartRatio` 比例）。
   - 起点满足后再等待 `recenterSlowDelay` ms，缓慢池才开始以 `recenterSlowSpeed` 衰减。
-  - 新开火会重置回正状态，下一次回正重新拆分。
+  - 二段回正期间若继续射击（`firing = true`），立即取消快速/慢速段状态；停火并经过默认 `recenterDelay` 后重新拆分。回正目标始终是 drift 归零，即枪模最初开火前的静止位置。
 - 四个轴共用 `kickTime` / `returnTime`；`recenterDelay` 控制回正开始时间。
 
 每次开火（`fireShot`）：
