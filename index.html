@@ -60,6 +60,19 @@
     transition: opacity .05s linear;
   }
 
+  /* ---------- screen center hollow cross ---------- */
+  #center-cross {
+    position: fixed; left: 50%; top: 50%; width: 30px; height: 30px;
+    transform: translate(-50%, -50%);
+    z-index: 11; pointer-events: none; opacity: .9;
+    filter: drop-shadow(0 0 1px rgba(0, 0, 0, .95));
+  }
+  #center-cross svg { display: block; width: 100%; height: 100%; }
+  #center-cross path {
+    fill: none; stroke: #eaf3ff; stroke-width: 1.25;
+    stroke-linejoin: miter;
+  }
+
   /* ---------- status ---------- */
   #status {
     position: fixed; left: 16px; bottom: 14px;
@@ -182,6 +195,11 @@
   </div>
   <div id="hitmarker"><i></i><i></i><i></i><i></i></div>
   <div id="impact"></div>
+  <div id="center-cross">
+    <svg viewBox="0 0 32 32" aria-hidden="true">
+      <path d="M13 2 H19 V13 H30 V19 H19 V30 H13 V19 H2 V13 H13 Z"></path>
+    </svg>
+  </div>
   <div id="status">
     <div class="line1"><span id="stance">STAND</span><span class="sep">·</span><span id="aimstate">HIP</span></div>
     <div class="line2">WASD 移动 · CTRL / C 下蹲 · 左键 开火 · 右键 开镜 · ESC 解锁鼠标</div>
@@ -241,7 +259,9 @@ const DEFAULT_CONFIG = {
     adsMode: 'toggle',       // 开镜模式：hold = 按住右键，toggle = 按一下切换
     holoBulletFollow: 1.0,   // 开镜时子弹跟随全息瞄点的权重 (0 = 纯屏幕中心, 1 = 100% 跟随)
     hipBulletFollow: 1.0,    // 腰射时子弹跟随枪体指向的权重 (0 = 纯屏幕中心, 1 = 100% 跟随)
-    holoRingDist: 60         // 全息外圈成像距离 (m)，调整时按比例缩放保持视觉大小
+    holoRingDist: 60,        // 全息外圈成像距离 (m)，调整时按比例缩放保持视觉大小
+    showImpactPoint: true,   // 显示实际落点指示器（准星上的红点）
+    showCenterCross: true    // 显示屏幕中心空心十字
   },
   recoil: {
     rpm: 850,                // 射速 (发/分钟)
@@ -300,6 +320,7 @@ const DEFAULT_CONFIG = {
     pivotX: 0,               // 后坐力旋转中心 ΔX（m，0 = 当前护木轴）
     pivotY: 0,               // 后坐力旋转中心 ΔY（m）
     pivotZ: 0,               // 后坐力旋转中心 ΔZ（m）
+    showPivot: false,        // 显示后坐力旋转中心（开启时枪体半透明）
     fovPunch: 0.6            // 开火瞬间 FOV 扩张度数
   }
 };
@@ -1321,6 +1342,63 @@ function applyHoloRingDist() {
   gun.add(muzzleLight);
 })();
 
+/* ---------------- 后坐力旋转中心指示器 ---------------- */
+const gunMaterialState = [];
+(function collectGunMaterials() {
+  const seen = new Set();
+  gun.traverse((obj) => {
+    if (!obj.isMesh || !obj.material || !obj.material.isMeshStandardMaterial) return;
+    if (seen.has(obj.material)) return;
+    seen.add(obj.material);
+    gunMaterialState.push({
+      mat: obj.material,
+      transparent: obj.material.transparent,
+      opacity: obj.material.opacity,
+      depthWrite: obj.material.depthWrite
+    });
+  });
+})();
+
+const pivotIndicator = new THREE.Group();
+pivotIndicator.visible = false;
+
+const pivotIndicatorMat = new THREE.MeshBasicMaterial({
+  color: 0x21f3ff,
+  transparent: true,
+  opacity: 0.95,
+  depthTest: false,
+  depthWrite: false
+});
+const pivotCore = new THREE.Mesh(new THREE.SphereGeometry(0.006, 12, 8), pivotIndicatorMat);
+const pivotRingA = new THREE.Mesh(new THREE.TorusGeometry(0.028, 0.0018, 8, 32), pivotIndicatorMat);
+const pivotRingB = pivotRingA.clone();
+pivotRingB.rotation.x = Math.PI / 2;
+const pivotRingC = pivotRingA.clone();
+pivotRingC.rotation.y = Math.PI / 2;
+[pivotCore, pivotRingA, pivotRingB, pivotRingC].forEach((m) => {
+  m.renderOrder = 999;
+  m.frustumCulled = false;
+});
+pivotIndicator.add(pivotCore, pivotRingA, pivotRingB, pivotRingC);
+gun.add(pivotIndicator);
+
+function applyPivotIndicator() {
+  const on = !!CONFIG.viewmodel.showPivot;
+  pivotIndicator.visible = on;
+  for (const s of gunMaterialState) {
+    if (on) {
+      s.mat.transparent = true;
+      s.mat.opacity = 0.22;
+      s.mat.depthWrite = false;
+    } else {
+      s.mat.transparent = s.transparent;
+      s.mat.opacity = s.opacity;
+      s.mat.depthWrite = s.depthWrite;
+    }
+    s.mat.needsUpdate = true;
+  }
+}
+
 /* =====================================================================
    5. 计时弹簧（临界阻尼，解析解）
    ===================================================================== */
@@ -1517,6 +1595,7 @@ const targetFlash = [];
 const crosshairEl = document.getElementById('crosshair');
 const hitmarkerEl = document.getElementById('hitmarker');
 const impactEl = document.getElementById('impact');
+const centerCrossEl = document.getElementById('center-cross');
 const stanceEl = document.getElementById('stance');
 const aimstateEl = document.getElementById('aimstate');
 const hintEl = document.getElementById('hint');
@@ -1698,6 +1777,7 @@ const fPivot = fViewmodel.addFolder('后坐力旋转中心 (Pivot Δ)');
 fPivot.add(CONFIG.viewmodel, 'pivotX', -0.3, 0.3, 0.005).name('ΔX (m)');
 fPivot.add(CONFIG.viewmodel, 'pivotY', -0.3, 0.3, 0.005).name('ΔY (m)');
 fPivot.add(CONFIG.viewmodel, 'pivotZ', -0.3, 0.3, 0.005).name('ΔZ (m)');
+const pivotIndicatorController = fPivot.add(CONFIG.viewmodel, 'showPivot').name('显示旋转中心 (枪体半透明)');
 fPivot.close();
 fViewmodel.open();
 
@@ -1723,6 +1803,8 @@ fAim.add(CONFIG.aim, 'holoBulletFollow', 0.0, 1.0, 0.05).name('全息弹道跟�
 fAim.add(CONFIG.aim, 'hipBulletFollow', 0.0, 1.0, 0.05).name('腰射跟随权重');
 fAim.add(CONFIG.aim, 'holoRingDist', 5, 60, 1).name('外圈成像距离')
   .onChange(applyHoloRingDist);
+fAim.add(CONFIG.aim, 'showImpactPoint').name('显示实际落点');
+fAim.add(CONFIG.aim, 'showCenterCross').name('显示中心空心十字');
 fAim.close();
 
 function deepAssign(target, source) {
@@ -1750,6 +1832,7 @@ function switchPreset(label) {
   deepAssign(CONFIG, structuredClone(PRESETS[label]));
   refreshGui();
   applyHoloRingDist();
+  applyPivotIndicator();
   redrawCurves();
   saveConfig();
   showToast(`已切换预设：${label}`);
@@ -1836,6 +1919,7 @@ function applyImportedBundle(raw) {
   deepAssign(CONFIG, structuredClone(PRESETS[activePreset]));
   refreshGui();
   applyHoloRingDist();
+  applyPivotIndicator();
   redrawCurves();
   saveConfig();
   showToast(`已导入全部预设（当前：${activePreset}）`);
@@ -1849,6 +1933,7 @@ const actions = {
     deepAssign(CONFIG, structuredClone(factory));
     refreshGui();
     applyHoloRingDist();
+    applyPivotIndicator();
     redrawCurves();
     saveConfig();
     showToast(`已重置预设：${activePreset}`);
@@ -1912,6 +1997,12 @@ rpmController.onChange((v) => {
   }
   saveConfig();
 });
+
+pivotIndicatorController.onChange(() => {
+  applyPivotIndicator();
+  saveConfig();
+});
+applyPivotIndicator();
 
 /* ---------------- 后坐力曲线编辑器（关键帧） ---------------- */
 function setupCurveEditor(folder) {
@@ -2152,6 +2243,10 @@ function hitscan() {
 
 // 实际预测命中点：与开火完全相同的射线（含瞄具跟随权重），每帧投影到 HUD
 function updateImpactMarker() {
+  if (!CONFIG.aim.showImpactPoint) {
+    impactEl.style.opacity = '0';
+    return;
+  }
   camera.updateMatrixWorld(true);
   raycaster.setFromCamera(computeAimNDC(), camera);
   const hits = raycaster.intersectObjects(collidables, false);
@@ -2485,6 +2580,7 @@ function update(dt) {
     GUN_PIVOT.y + (CONFIG.viewmodel.pivotY || 0),
     GUN_PIVOT.z + (CONFIG.viewmodel.pivotZ || 0)
   );
+  pivotIndicator.position.copy(GUN_PIVOT_ACTUAL);
   kickPivotRotated.copy(GUN_PIVOT_ACTUAL).applyMatrix4(kickMatrix);
   const pivotDX = GUN_PIVOT_ACTUAL.x - kickPivotRotated.x;
   const pivotDY = GUN_PIVOT_ACTUAL.y - kickPivotRotated.y;
@@ -2529,6 +2625,7 @@ function update(dt) {
     Math.min(hSpeed, 12) * 0.9;
   crosshairEl.style.setProperty('--gap', gap.toFixed(1) + 'px');
   crosshairEl.style.opacity = String(1 - adsT);
+  centerCrossEl.style.display = CONFIG.aim.showCenterCross ? 'block' : 'none';
 
   stanceEl.textContent = crouching ? 'CROUCH' : 'STAND';
   aimstateEl.textContent = adsHeld ? 'ADS' : 'HIP';

@@ -58,7 +58,9 @@ AR (COD) 的出厂默认（`DEFAULT_CONFIG`）：
     "adsMode": "toggle",
     "holoBulletFollow": 1,
     "hipBulletFollow": 1,
-    "holoRingDist": 60
+    "holoRingDist": 60,
+    "showImpactPoint": true,
+    "showCenterCross": true
   },
   "recoil": {
     "rpm": 850,
@@ -156,6 +158,7 @@ AR (COD) 的出厂默认（`DEFAULT_CONFIG`）：
     "pivotX": 0,
     "pivotY": 0,
     "pivotZ": 0,
+    "showPivot": false,
     "fovPunch": 0.6
   }
 }
@@ -399,6 +402,7 @@ gun.position = base + (swayX, swayY, 0) + (bobX, bobY, 0)
 
 - `adsKickScale` 默认 0.15：开镜开火时反解枪收到的 kick，只保留 15% 作为净扰动，使红点保持在屏幕中心附近；腰射完整保留 kick。
 - kick 以 `PIVOT` 为旋转轴：`pivotX/Y/Z` 是相对原护木轴的偏移（m），默认 0；改大后旋转中心移动，护木不再固定，枪身整体围绕新中心摆动。
+- 旋转中心指示器：`showPivot` 复选框开启时，在 `PIVOT` 处显示青色球体 + 三向圆环（`depthTest:false`、`renderOrder:999`），同时把枪体 `MeshStandardMaterial` 临时设为 `transparent:true`、`opacity:0.22`、`depthWrite:false`；关闭时恢复材质原值。红点、全息与加色火光材质不参与半透明处理。
 - `springZ` 始终完整，用于后坐位移。
 
 甩枪（位置）：目标 `clamp(-frameDX * swayAmount, ±swayMax) * (1 - 0.75 * adsT)`，`frameDY` 同理用于 Y；指数平滑速率 14。
@@ -476,6 +480,7 @@ raycaster.setFromCamera(rayTarget, camera)
 - DOM：`#impact`，7px 亮红圆点 + 发光描边。
 - 每帧在更新末尾调用：使用与开火完全相同的 `computeAimNDC()` 发射线，取第一个命中的世界坐标，`project(camera)` 后换算成 CSS 像素，写入 `transform`。
 - 无命中时 `opacity = 0`；有命中时 `opacity = 1`。
+- 开关 `CONFIG.aim.showImpactPoint`（默认 true）：关闭时 `opacity = 0` 且不再做投影射线。
 
 ---
 
@@ -512,7 +517,8 @@ raycaster.setFromCamera(rayTarget, camera)
   `gap = 5 + min(accumulatedPitch, 0.5) * 220 + min(hSpeed, 12) * 0.9`（px）；
   开镜时 `opacity = 1 - adsT` 淡出。
 - Hitmarker：中心 X 形短线，躯干白 / 爆头红。
-- 预测命中点：见 9.1。
+- 屏幕中心空心十字：`#center-cross`，30×30 SVG 加号轮廓（`fill:none`、描边），固定在视口中心，不随 ADS 淡出；开关 `CONFIG.aim.showCenterCross`（默认 true），关闭时 `display:none`。
+- 预测命中点：见 9.1，开关 `showImpactPoint`。
 - 左下状态：`STAND / CROUCH` 与 `HIP / ADS`。
 - 未锁定时显示操作提示；`toast` 用于重置 / 复制反馈。
 
@@ -522,7 +528,7 @@ raycaster.setFromCamera(rayTarget, camera)
 
 `new GUI({ title: '手感调参面板 (ESC解锁调节)', width: 320 })`；`maxHeight: 100vh`、纵向滚动；对 `pointerdown / mousedown / click / contextmenu / wheel` 阻止冒泡（**不拦截 mouseup**，否则滑块会黏住）。
 
-四个文件夹，共 **50 个滑块 + 1 个复选框 + 3 个下拉 + 1 个曲线编辑器**：
+四个文件夹，共 **50 个滑块 + 4 个复选框 + 3 个下拉 + 1 个曲线编辑器**：
 
 ### 预设（顶部，文件夹外）
 
@@ -585,6 +591,7 @@ raycaster.setFromCamera(rayTarget, camera)
 | `pivotX` | 旋转中心 ΔX (m) | -0.3 | 0.3 | 0.005 |
 | `pivotY` | 旋转中心 ΔY (m) | -0.3 | 0.3 | 0.005 |
 | `pivotZ` | 旋转中心 ΔZ (m) | -0.3 | 0.3 | 0.005 |
+| `showPivot` | 显示旋转中心（枪体半透明） | — | — | 复选框 |
 | `fovPunch` | 开火FOV扩张 | 0.0 | 3.0 | 0.1 |
 
 ### Move（默认折叠）
@@ -613,6 +620,8 @@ raycaster.setFromCamera(rayTarget, camera)
 | `holoBulletFollow` | 全息弹道跟随权重 | 0.0 | 1.0 | 0.05 |
 | `hipBulletFollow` | 腰射跟随权重 | 0.0 | 1.0 | 0.05 |
 | `holoRingDist` | 外圈成像距离 | 5 | 60 | 1 |
+| `showImpactPoint` | 显示实际落点 | — | — | 复选框 |
+| `showCenterCross` | 显示中心空心十字 | — | — | 复选框 |
 
 ---
 
@@ -631,7 +640,7 @@ raycaster.setFromCamera(rayTarget, camera)
 推送前逐项确认，并更新本文件：
 
 1. 行为 / 参数 / 默认值是否与第 2.1 节一致；
-2. 面板滑块数量与范围是否与第 13 节一致（当前 50 滑块 + 1 复选框 + 3 下拉 + 曲线编辑器），六个预设是否与 2.3 节一致；
+2. 面板滑块数量与范围是否与第 13 节一致（当前 50 滑块 + 4 复选框 + 3 下拉 + 曲线编辑器），六个预设是否与 2.3 节一致；
 3. 新增或删除的交互、HUD、场景元素是否写入对应章节；
 4. 预设列表、localStorage key、迁移/合并规则与保存时机是否与第 2.2 / 2.3 节一致；
 5. `AGENTS.md` 的验证项是否仍成立（控制台无报错、canvas 正常、滑块齐全、预设可切换、交互符合本文件）。
