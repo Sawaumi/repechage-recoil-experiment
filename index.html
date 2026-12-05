@@ -310,6 +310,9 @@ const DEFAULT_CONFIG = {
     ]
   },
   viewmodel: {
+    viewmodelPosX: 0,        // 枪模位置偏移 X (m)
+    viewmodelPosY: 0,        // 枪模位置偏移 Y (m)
+    viewmodelPosZ: 0,        // 枪模位置偏移 Z (m)
     kickZ: 0.055,            // 枪身后座位移 (m)
     kickPitch: 0.06,         // 枪体俯仰后座 (rad，向上)
     kickYaw: 0.02,           // 枪体偏航后座 (rad，随机左右)
@@ -1369,9 +1372,12 @@ function applySightHeight() {
   addBody(new THREE.BoxGeometry(0.046, 0.15, 0.08), matDark, 0, -0.112, 0.02, 0.16);
   // 握把
   addBody(new THREE.BoxGeometry(0.044, 0.12, 0.056), matDark, 0, -0.10, 0.115, -0.28);
-  // 枪托缓冲管（枪托本体在画面外，避免近平面出现巨大黑块）
+  // 枪托缓冲管
   addBody(new THREE.CylinderGeometry(0.018, 0.018, 0.09, 12), matDark, 0, 0.012, 0.09, Math.PI / 2);
   addBody(new THREE.BoxGeometry(0.05, 0.062, 0.035), matPoly, 0, 0.004, 0.135);
+  // 枪托本体 + 后托垫
+  addBody(new THREE.BoxGeometry(0.055, 0.085, 0.11), matPoly, 0, 0.0, 0.19);
+  addBody(new THREE.BoxGeometry(0.065, 0.105, 0.022), matDark, 0, 0.002, 0.255);
 
   // 全息瞄具：镜框整体随瞄准镜高度移动，默认直接坐在导轨上
   const frameW = 0.048;
@@ -1917,6 +1923,11 @@ fCurve.open();
 setupCurveEditor(fCurve);
 
 const fViewmodel = gui.addFolder('Viewmodel (枪模弹簧与反馈)');
+const fVmPos = fViewmodel.addFolder('Viewmodel 位置');
+fVmPos.add(CONFIG.viewmodel, 'viewmodelPosX', -0.5, 0.5, 0.001).name('位置 X (m)');
+fVmPos.add(CONFIG.viewmodel, 'viewmodelPosY', -0.5, 0.5, 0.001).name('位置 Y (m)');
+fVmPos.add(CONFIG.viewmodel, 'viewmodelPosZ', -0.5, 0.5, 0.001).name('位置 Z (m)');
+fVmPos.open();
 fViewmodel.add(CONFIG.viewmodel, 'kickZ', 0.0, 0.15, 0.0001).name('枪身后座位移');
 fViewmodel.add(CONFIG.viewmodel, 'kickPitch', 0.0, 0.3, 0.0001).name('枪体俯仰后座');
 fViewmodel.add(CONFIG.viewmodel, 'kickYaw', 0.0, 0.15, 0.0001).name('枪体偏航后座');
@@ -3092,9 +3103,12 @@ function update(dt) {
   const bobX = Math.cos(bobPhase) * bobScale;
   const bobY = Math.abs(Math.sin(bobPhase)) * bobScale;
 
-  const baseX = THREE.MathUtils.lerp(hipPos.x, adsPos.x, adsT);
-  const baseY = THREE.MathUtils.lerp(hipPos.y, adsPos.y, adsT);
-  const baseZ = THREE.MathUtils.lerp(hipPos.z, adsPos.z, adsT);
+  const vmPosX = CONFIG.viewmodel.viewmodelPosX || 0;
+  const vmPosY = CONFIG.viewmodel.viewmodelPosY || 0;
+  const vmPosZ = CONFIG.viewmodel.viewmodelPosZ || 0;
+  const baseX = THREE.MathUtils.lerp(hipPos.x, adsPos.x, adsT) + vmPosX;
+  const baseY = THREE.MathUtils.lerp(hipPos.y, adsPos.y, adsT) + vmPosY;
+  const baseZ = THREE.MathUtils.lerp(hipPos.z, adsPos.z, adsT) + vmPosZ;
 
   // 开镜时反解并补偿枪模扰动：net kick = spring * kickScale（仅留微小扰动）。
   // 三个旋转轴各自围绕自己的 Pivot 旋转：X 俯仰、Y 偏航、Z 滚转。
