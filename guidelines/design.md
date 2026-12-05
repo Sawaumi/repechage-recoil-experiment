@@ -69,8 +69,7 @@ AR (COD) 的出厂默认（`DEFAULT_CONFIG`）：
     "holoRingSize": 1.3,
     "holoRingThickness": 16,
     "holoDotSize": 1.5,
-    "holoCrossInner": 40,
-    "holoCrossOuter": 110,
+    "holoCrossLength": 16,
     "holoCrossThickness": 12,
     "showImpactPoint": true,
     "showCenterCross": true
@@ -207,6 +206,8 @@ AR (COD) 的出厂默认（`DEFAULT_CONFIG`）：
     "pivotRollZ": 0,
     "showPivot": false,
     "sightHeight": 0.145,
+    "sightOffsetY": 0,
+    "sightOffsetZ": 0,
     "viewmodelFov": 90,
     "fovPunch": 0.6
   },
@@ -457,11 +458,11 @@ fireTime      = min(1000, fireTime + curveStep)
 
 - 枪身为 M4 blockout：上/下机匣、连续顶轨、护木 + 侧/底轨、A2 前准星、两段弧形弹匣、垂直前握把、缓冲管 + 枪托/后托垫。
 - 默认无增高桥：`sightHeight = 0.145` 时外壳底部坐在枪身导轨上；枪身所有非瞄具部件整体上移 `GUN_BODY_RAISE = 0.067`。
-- 瞄准镜高度可调 `sightHeight`（0.145–0.28）：外壳/玻璃/全息整体上移，`adsPos.y = -sightHeight` 保持开镜对准；外壳与导轨之间的支架 `sightSupport` 自动伸长，保证抬高后不悬空。
+- 瞄准镜高度可调 `sightHeight`（0.145–0.28）；另有 `sightOffsetY` / `sightOffsetZ`（-0.1–0.1）分别调整瞄准镜 Y / Z 位置。总高度 = `sightHeight + sightOffsetY`，外壳/玻璃/全息整体移动，`adsPos.y = -总高度` 保持开镜对准；外壳与导轨之间的支架 `sightSupport` 自动伸长并随 Z 偏移移动。
 - 枪托本体约 `0.060 × 0.090 × 0.12`（z 中心 `0.23`）、后托垫 `0.070 × 0.110 × 0.022`（z 中心 `0.30`）、贴腮 `0.045 × 0.020 × 0.09`（z 中心 `0.24`），位于缓冲管后方。
 - `viewmodelPosX/Y/Z` 为腰射位置偏移（m），按 `(1 - adsT)` 加到 `base` 上；开镜时归零。
 - `viewmodelAdsPosX/Y/Z` 为开镜位置偏移（m），按 `adsT` 加到 `base` 上；默认 0。两者独立，互不影响。
-- `holoRing` 画粗圆环 + 环内十字；样式可调：`holoRingSize`（外圈大小，默认 1.3）、`holoRingThickness`（外圈线宽，默认 16）、`holoDotSize`（红点大小倍率，默认 1.5）、`holoCrossInner`（十字内长度，默认 40）、`holoCrossOuter`（十字外长度，默认 110）、`holoCrossThickness`（十字厚度，默认 12）。贴图半径固定 `118/256`，十字外端自动钳制在环内缘。两者 `renderOrder = 2`、`depthTest: false`、`toneMapped: false`、`fog: false`、`EqualStencilFunc`，只在模板窗口内显示。
+- `holoRing` 画粗圆环 + 十字；样式可调：`holoRingSize`（外圈大小，默认 1.3）、`holoRingThickness`（外圈线宽，默认 16）、`holoDotSize`（红点大小倍率，默认 1.5）、`holoCrossLength`（十字线段总长度，默认 16）、`holoCrossThickness`（十字厚度，默认 12）。贴图半径固定 `118/256`；十字四段的中点锁定在圆环上，向内外各延伸长度的一半。两者 `renderOrder = 2`、`depthTest: false`、`toneMapped: false`、`fog: false`、`EqualStencilFunc`，只在模板窗口内显示。
 - 两平面均挂在 `gun` 上，枪体任何偏移/旋转都会带动全息分化。
 - 外圈距离滑块：`holoRingDist` 改变 `holoRing.position.z = -dist` 并 `scale = dist / 15`，保持视觉大小。
 - `holoDot` 的基准位置是 `HOLO_DOT_BASE = (0, sightY, -60)`；默认模式下固定在此处，作为弹道参考点。
@@ -660,7 +661,7 @@ raycaster.setFromCamera(rayTarget, camera)
 
 `new GUI({ title: '手感调参面板 (ESC解锁调节)', width: 320 })`；`maxHeight: 100vh`、纵向滚动；对 `pointerdown / mousedown / click / contextmenu / wheel` 阻止冒泡（**不拦截 mouseup**，否则滑块会黏住）。
 
-六个文件夹，共 **97 个滑块 + 10 个复选框 + 5 个下拉 + 1 个曲线编辑器**：
+六个文件夹，共 **98 个滑块 + 10 个复选框 + 5 个下拉 + 1 个曲线编辑器**：
 
 ### 预设（顶部，文件夹外）
 
@@ -758,7 +759,9 @@ raycaster.setFromCamera(rayTarget, camera)
 | `pivotRollY` | 滚转 Pivot ΔY (m) | -1 | 1 | 0.005 |
 | `pivotRollZ` | 滚转 Pivot ΔZ (m) | -1 | 1 | 0.005 |
 | `showPivot` | 显示旋转中心（枪体半透明） | — | — | 复选框 |
-| `sightHeight` | 瞄准镜高度 | 0.145 | 0.28 | 0.001 |
+| `sightHeight` | 瞄准镜高度 (基准) | 0.145 | 0.28 | 0.001 |
+| `sightOffsetY` | 瞄准镜 Y 偏移 (m) | -0.1 | 0.1 | 0.001 |
+| `sightOffsetZ` | 瞄准镜 Z 偏移 (m) | -0.1 | 0.1 | 0.001 |
 | `viewmodelFov` | Viewmodel FOV | 30 | 120 | 1 |
 | `fovPunch` | 开火FOV扩张 | 0.0 | 3.0 | 0.1 |
 
@@ -798,8 +801,7 @@ raycaster.setFromCamera(rayTarget, camera)
 | `holoRingSize` | 外圈大小 | 0.5 | 3.0 | 0.01 |
 | `holoRingThickness` | 外圈厚度 | 2 | 20 | 1 |
 | `holoDotSize` | 红点大小 | 0.3 | 3.0 | 0.01 |
-| `holoCrossInner` | 十字内长度 | 0 | 118 | 1 |
-| `holoCrossOuter` | 十字外长度 | 0 | 118 | 1 |
+| `holoCrossLength` | 十字长度 | 0 | 20 | 1 |
 | `holoCrossThickness` | 十字厚度 | 1 | 24 | 1 |
 | `showImpactPoint` | 显示实际落点 | — | — | 复选框 |
 | `showCenterCross` | 显示中心空心十字 | — | — | 复选框 |
@@ -836,7 +838,7 @@ raycaster.setFromCamera(rayTarget, camera)
 推送前逐项确认，并更新本文件：
 
 1. 行为 / 参数 / 默认值是否与第 2.1 节一致；
-2. 面板滑块数量与范围是否与第 13 节一致（当前 97 滑块 + 10 复选框 + 5 下拉 + 曲线编辑器），六个预设是否与 2.3 节一致；
+2. 面板滑块数量与范围是否与第 13 节一致（当前 98 滑块 + 10 复选框 + 5 下拉 + 曲线编辑器），六个预设是否与 2.3 节一致；
 3. 新增或删除的交互、HUD、场景元素是否写入对应章节；
 4. 预设列表、localStorage key、迁移/合并规则与保存时机是否与第 2.2 / 2.3 节一致；
 5. `AGENTS.md` 的验证项是否仍成立（控制台无报错、canvas 正常、滑块齐全、预设可切换、交互符合本文件）。

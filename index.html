@@ -270,8 +270,7 @@ const DEFAULT_CONFIG = {
     holoRingSize: 1.3,       // 外圈大小倍率
     holoRingThickness: 16,   // 外圈厚度（贴图线宽）
     holoDotSize: 1.5,        // 红点大小倍率
-    holoCrossInner: 40,      // 十字内长度（内端半径）
-    holoCrossOuter: 110,     // 十字外长度（外端半径，自动钳制到环内缘）
+    holoCrossLength: 16,     // 十字线段总长度（中点锁定在环上）
     holoCrossThickness: 12,  // 十字厚度
     showImpactPoint: true,   // 显示实际落点指示器（准星上的红点）
     showCenterCross: true    // 显示屏幕中心空心十字
@@ -368,7 +367,9 @@ const DEFAULT_CONFIG = {
     pivotRollY: 0,           // 滚转（Z 轴）旋转中心 ΔY（m）
     pivotRollZ: 0,           // 滚转（Z 轴）旋转中心 ΔZ（m）
     showPivot: false,        // 显示三个后坐力旋转中心（开启时枪体半透明）
-    sightHeight: 0.145,      // 瞄准镜高度（枪模局部 y，默认坐在导轨上）
+    sightHeight: 0.145,      // 瞄准镜基准高度（枪模局部 y，默认坐在导轨上）
+    sightOffsetY: 0,         // 瞄准镜 Y 偏移 (m)
+    sightOffsetZ: 0,         // 瞄准镜 Z 偏移 (m)
     viewmodelFov: 90,        // 独立枪模 FOV（不受世界相机 FOV 影响）
     fovPunch: 0.6            // 开火瞬间 FOV 扩张度数
   },
@@ -1289,13 +1290,11 @@ function makeHoloRingTexture() {
   ctx.arc(128, 128, ringR, 0, Math.PI * 2);
   ctx.stroke();
 
-  // 环内十字：内长度 / 外长度 / 厚度可调，外端不超过环内缘
-  const crossIn = CONFIG.aim.holoCrossInner;
-  const crossOut = Math.min(
-    ringR - CONFIG.aim.holoRingThickness / 2,
-    CONFIG.aim.holoCrossOuter
-  );
-  if (crossOut > crossIn) {
+  // 十字：四段线段，中点锁定在圆环上，长度可调
+  const crossLen = CONFIG.aim.holoCrossLength;
+  if (crossLen > 0.01) {
+    const crossIn = ringR - crossLen / 2;
+    const crossOut = ringR + crossLen / 2;
     ctx.lineWidth = CONFIG.aim.holoCrossThickness;
     [
       [128, 128 - crossIn, 128, 128 - crossOut],
@@ -1334,10 +1333,14 @@ function makeHoloDotTexture() {
 }
 
 // 调节外圈成像距离时：Z 距离变化 + 等比缩放，保持视觉大小不变
+function sightYTotal() {
+  return CONFIG.viewmodel.sightHeight + (CONFIG.viewmodel.sightOffsetY || 0);
+}
+
 function applyHoloRingDist() {
   if (!holoRing) return;
   const dist = CONFIG.aim.holoRingDist;
-  holoRing.position.set(0, CONFIG.viewmodel.sightHeight, -dist);
+  holoRing.position.set(0, sightYTotal(), -dist);
   const s = (dist / 15) * CONFIG.aim.holoRingSize;
   holoRing.scale.set(s, s, 1);
 }
@@ -1357,17 +1360,30 @@ function applyHoloStyle() {
   }
 }
 
-// 瞄准镜高度：镜框/玻璃/全息整体上移，支架随高度伸长，枪身不动
+// 瞄准镜高度 + Y/Z 偏移：镜框/玻璃/全息整体移动，支架随高度伸长，枪身不动
 let lastAppliedSightHeight = CONFIG.viewmodel.sightHeight;
+let lastAppliedSightOffsetY = CONFIG.viewmodel.sightOffsetY;
+let lastAppliedSightOffsetZ = CONFIG.viewmodel.sightOffsetZ;
 function applySightHeight() {
-  const h = THREE.MathUtils.clamp(CONFIG.viewmodel.sightHeight, sightY, 0.28);
-  CONFIG.viewmodel.sightHeight = h;
-  lastAppliedSightHeight = h;
+  const base = THREE.MathUtils.clamp(CONFIG.viewmodel.sightHeight, sightY, 0.28);
+  CONFIG.viewmodel.sightHeight = base;
+  const offY = CONFIG.viewmodel.sightOffsetY || 0;
+  const offZ = CONFIG.viewmodel.sightOffsetZ || 0;
+  const h = base + offY;
+  lastAppliedSightHeight = base;
+  lastAppliedSightOffsetY = offY;
+  lastAppliedSightOffsetZ = offZ;
   adsPos.y = -h;
   HOLO_DOT_BASE.y = h;
 
-  if (sightFrameGroup) sightFrameGroup.position.y = h;
-  if (holoGlass) holoGlass.position.y = h;
+  if (sightFrameGroup) {
+    sightFrameGroup.position.y = h;
+    sightFrameGroup.position.z = offZ;
+  }
+  if (holoGlass) {
+    holoGlass.position.y = h;
+    holoGlass.position.z = 0.02 + offZ;
+  }
   if (holoDot) holoDot.position.copy(HOLO_DOT_BASE);
   applyHoloRingDist();
 
@@ -1375,7 +1391,7 @@ function applySightHeight() {
     const postH = Math.max(0, h - sightY);
     sightSupport.visible = postH > 0.0005;
     sightSupport.scale.y = Math.max(0.001, postH);
-    sightSupport.position.set(0, RAIL_TOP_Y + postH / 2, 0);
+    sightSupport.position.set(0, RAIL_TOP_Y + postH / 2, offZ);
   }
 }
 
@@ -1496,7 +1512,7 @@ function applySightHeight() {
   });
 
   holoRing = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.42), holoMat(makeHoloRingTexture()));
-  holoRing.position.set(0, CONFIG.viewmodel.sightHeight, -CONFIG.aim.holoRingDist);
+  holoRing.position.set(0, sightYTotal(), -CONFIG.aim.holoRingDist);
   holoRing.renderOrder = 2;
   gun.add(holoRing);
   applyHoloRingDist();
@@ -2169,7 +2185,11 @@ fViewmodel.add(CONFIG.viewmodel, 'swayAmount', 0.0, 0.005, 0.0002).name('甩枪�
 fViewmodel.add(CONFIG.viewmodel, 'swayRotAmount', 0.0, 0.008, 0.0002).name('甩枪偏转幅度');
 fViewmodel.add(CONFIG.viewmodel, 'bobAmp', 0.0, 0.03, 0.001).name('步频晃动幅度');
 fViewmodel.add(CONFIG.viewmodel, 'bobLength', 0.2, 3.0, 0.05).name('步频长度 (倍率)');
-const sightHeightController = fViewmodel.add(CONFIG.viewmodel, 'sightHeight', sightY, 0.28, 0.001).name('瞄准镜高度');
+const fSightPos = fViewmodel.addFolder('瞄准镜位置');
+const sightOffsetYC = fSightPos.add(CONFIG.viewmodel, 'sightOffsetY', -0.1, 0.1, 0.001).name('瞄准镜 Y 偏移 (m)');
+const sightOffsetZC = fSightPos.add(CONFIG.viewmodel, 'sightOffsetZ', -0.1, 0.1, 0.001).name('瞄准镜 Z 偏移 (m)');
+fSightPos.open();
+const sightHeightController = fViewmodel.add(CONFIG.viewmodel, 'sightHeight', sightY, 0.28, 0.001).name('瞄准镜高度 (基准)');
 fViewmodel.add(CONFIG.viewmodel, 'viewmodelFov', 30, 120, 1).name('Viewmodel FOV');
 fViewmodel.add(CONFIG.viewmodel, 'fovPunch', 0.0, 3.0, 0.1).name('开火FOV扩张');
 
@@ -2225,8 +2245,7 @@ const fHoloStyle = fAim.addFolder('全息准星样式');
 const holoRingSizeC = fHoloStyle.add(CONFIG.aim, 'holoRingSize', 0.5, 3.0, 0.01).name('外圈大小');
 const holoRingThickC = fHoloStyle.add(CONFIG.aim, 'holoRingThickness', 2, 20, 1).name('外圈厚度');
 const holoDotSizeC = fHoloStyle.add(CONFIG.aim, 'holoDotSize', 0.3, 3.0, 0.01).name('红点大小');
-const holoCrossInnerC = fHoloStyle.add(CONFIG.aim, 'holoCrossInner', 0, 118, 1).name('十字内长度');
-const holoCrossOuterC = fHoloStyle.add(CONFIG.aim, 'holoCrossOuter', 0, 118, 1).name('十字外长度');
+const holoCrossLengthC = fHoloStyle.add(CONFIG.aim, 'holoCrossLength', 0, 20, 1).name('十字长度');
 const holoCrossThickC = fHoloStyle.add(CONFIG.aim, 'holoCrossThickness', 1, 24, 1).name('十字厚度');
 fHoloStyle.open();
 fAim.add(CONFIG.aim, 'showImpactPoint').name('显示实际落点');
@@ -2447,9 +2466,17 @@ sightHeightController.onChange(() => {
   applySightHeight();
   saveConfig();
 });
+sightOffsetYC.onChange(() => {
+  applySightHeight();
+  saveConfig();
+});
+sightOffsetZC.onChange(() => {
+  applySightHeight();
+  saveConfig();
+});
 [
   holoRingSizeC, holoRingThickC, holoDotSizeC,
-  holoCrossInnerC, holoCrossOuterC, holoCrossThickC
+  holoCrossLengthC, holoCrossThickC
 ].forEach((c) => {
   c.onChange(() => {
     applyHoloStyle();
@@ -2817,7 +2844,7 @@ function updateHoloReticle() {
 
   if (!CONFIG.aim.holoFollowsBullet || adsT <= 0.001) {
     holoDot.position.copy(HOLO_DOT_BASE);
-    holoRing.position.set(0, CONFIG.viewmodel.sightHeight, ringZ);
+    holoRing.position.set(0, sightYTotal(), ringZ);
     return;
   }
 
@@ -2856,7 +2883,7 @@ function updateHoloReticle() {
   if (ndcToGunLocalAtZ(holoReticleNDC, ringZ, holoRingDisplaced)) {
     holoRing.position.set(holoRingDisplaced.x, holoRingDisplaced.y, ringZ);
   } else {
-    holoRing.position.set(0, CONFIG.viewmodel.sightHeight, ringZ);
+    holoRing.position.set(0, sightYTotal(), ringZ);
   }
 }
 
@@ -3314,8 +3341,9 @@ function update(dt) {
     camera.updateProjectionMatrix();
   }
   updateViewmodelCamera();
-  if (CONFIG.viewmodel.sightHeight !== lastAppliedSightHeight) {
-    lastAppliedSightHeight = CONFIG.viewmodel.sightHeight;
+  if (CONFIG.viewmodel.sightHeight !== lastAppliedSightHeight ||
+      (CONFIG.viewmodel.sightOffsetY || 0) !== lastAppliedSightOffsetY ||
+      (CONFIG.viewmodel.sightOffsetZ || 0) !== lastAppliedSightOffsetZ) {
     applySightHeight();
   }
 
