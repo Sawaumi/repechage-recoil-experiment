@@ -61,7 +61,8 @@ AR (COD) 的出厂默认（`DEFAULT_CONFIG`）：
     "impactFollowScreen": 1,
     "centerOffsetPitchRatio": 1,
     "centerOffsetRollRatio": 1,
-    "centerOffsetAttackTime": 30,
+    "centerOffsetPitchAttackTime": 30,
+    "centerOffsetRollAttackTime": 30,
     "centerOffsetReturnTime": 160,
     "hipBulletFollow": 1,
     "holoRingDist": 60,
@@ -443,14 +444,15 @@ fireTime      = min(1000, fireTime + curveStep)
 
 | 部件 | 位置 / 尺寸 |
 | :--- | :--- |
-| 镜框 | 外框 `0.048 × 0.036`，四条 `0.004` 宽长条，中心 `y = sightHeight` |
+| 外壳 | EOTech 风格 blockout：宽 `0.058` / 高 `0.050` / 深 `0.070`，上下左右框条 + 顶部遮光罩 + 侧调节钮，中心 `y = sightHeight` |
 | 模板窗口 `holoGlass` | `(0, sightHeight, -0.004)`，`0.046 × 0.034`，`colorWrite: false`、`depthWrite: false`、`stencilRef: 1` |
 | 外圈 `holoRing` | `(0, sightHeight, -holoRingDist)`，`0.42 × 0.42` |
 | 中心点 `holoDot` | 基准 `(0, sightHeight, -60)`，`1.68 × 1.68` |
 
-- 默认无增高桥：`sightHeight = 0.145` 时镜框直接坐在枪身导轨上；枪身所有非瞄具部件整体上移 `GUN_BODY_RAISE = 0.067`。
-- 瞄准镜高度可调 `sightHeight`（0.145–0.28）：镜框/玻璃/全息整体上移，`adsPos.y = -sightHeight` 保持开镜对准；镜框与导轨之间的支架 `sightSupport` 自动伸长，保证抬高后不悬空。
-- 枪身新增枪托本体（`matPoly`，约 `0.055 × 0.085 × 0.11`，z 中心 `0.19`）与后托垫（`matDark`，约 `0.065 × 0.105 × 0.022`，z 中心 `0.255`），位于缓冲管后方。
+- 枪身为 M4 blockout：上/下机匣、连续顶轨、护木 + 侧/底轨、A2 前准星、两段弧形弹匣、垂直前握把、缓冲管 + 枪托/后托垫。
+- 默认无增高桥：`sightHeight = 0.145` 时外壳底部坐在枪身导轨上；枪身所有非瞄具部件整体上移 `GUN_BODY_RAISE = 0.067`。
+- 瞄准镜高度可调 `sightHeight`（0.145–0.28）：外壳/玻璃/全息整体上移，`adsPos.y = -sightHeight` 保持开镜对准；外壳与导轨之间的支架 `sightSupport` 自动伸长，保证抬高后不悬空。
+- 枪托本体约 `0.060 × 0.090 × 0.12`（z 中心 `0.23`）、后托垫 `0.070 × 0.110 × 0.022`（z 中心 `0.30`）、贴腮 `0.045 × 0.020 × 0.09`（z 中心 `0.24`），位于缓冲管后方。
 - `viewmodelPosX/Y/Z` 为腰射位置偏移（m），按 `(1 - adsT)` 加到 `base` 上；开镜时归零。
 - `viewmodelAdsPosX/Y/Z` 为开镜位置偏移（m），按 `adsT` 加到 `base` 上；默认 0。两者独立，互不影响。
 - `holoRing` 只画细圆环 + 四向刻度；`holoDot` 只画中心红点；两者 `renderOrder = 2`、`depthTest: false`、`toneMapped: false`、`fog: false`、`EqualStencilFunc`，只在模板窗口内显示。
@@ -583,7 +585,7 @@ raycaster.setFromCamera(rayTarget, camera)
 - 腰射弹道与默认模式完全一致，仍使用 `hipBulletFollow`。
 - 开镜弹着点由 `impactFollowScreen` 控制：0 = 完全依照枪身枪管，1 = 完全跟随屏幕中心。
 - 全息准星整体（红点 + 外圈）由 `holoBulletFollow` 控制是否跟随弹着点：0 = 停在枪身基准，1 = 完全跟随弹着点；开镜过渡仍由 `adsT` 平滑。
-- 中心点偏移：每次开火时用本次 viewmodel 后坐峰值方向（`springRotX.target + driftPitch`、`springRotZ.target + driftRoll`）更新目标；俯仰映射到 NDC 的 y，滚转映射到 x。两个独立 `TimedSpring` 分别用 `centerOffsetAttackTime` / `centerOffsetReturnTime` 启动与回归。
+- 中心点偏移：每次开火时用本次 viewmodel 后坐峰值方向（`springRotX.target + driftPitch`、`springRotZ.target + driftRoll`）更新目标；俯仰映射到 NDC 的 y，滚转映射到 x。两个独立 `TimedSpring` 分别使用 `centerOffsetPitchAttackTime` / `centerOffsetRollAttackTime` 启动，并共用 `centerOffsetReturnTime` 回归。
 - 红点与外圈共用同一 NDC，红点始终位于外圈中心。
 - `impactFollowScreen = 1` 且 `holoBulletFollow = 1` 且偏移为 0 时，准星与弹着点都在屏幕中心。
 - 命中第一个 `collidables` 物体：
@@ -613,6 +615,8 @@ raycaster.setFromCamera(rayTarget, camera)
 - 靶标 5 个静态：`(-8,-10)`、`(8,-10)`、`(-4,-20)`、`(4,-20)`、`(0,-30)`；整体 `group.scale = 1.5`（150% 大小）；躯干 `0.62 × 1.15 × 0.22`（`y = 0.78`），头部 `0.27³`（`y = 1.62`），`userData = { isTarget, isHead }`。
 - 移动靶 4 个（两排）：z = -15 与 z = -25，每排 baseX = ±5，左右正弦往复，振幅 3.5m；z=-15 排速度 1.1、反相，z=-25 排速度 1.0、反相。每帧 `x = baseX + sin(t * speed + phase) * amplitude` 并 `group.updateMatrixWorld(true)`，保证移动中命中判定使用当前世界矩阵。
 - 枪口火光：`0.13 × 0.13` 加色平面 + 点光源，持续 0.05s 衰减。
+- 地图中央静态展示：`(0, 1.16, -9.5)` 放置 1:1 枪模 clone（旋转 `Y = π/2`，浅灰材质），下方 `(0, 0.5, -9.5)` 为 `0.30 × 1.00 × 0.30` 展示台；隐藏全息分化、火光与旋转中心，不参与碰撞。
+- 开火烟雾：枪口 `(0, 0.075, -0.655)` 与抛壳窗 `(≈0.045, 0.107, -0.01)` 各生成 1 个淡烟 Sprite；生命 `0.4–0.65s`，透明度 `0.11–0.15`，尺寸 `0.01 → 0.045m`；由 `updateSmoke` 更新，仅 viewmodel layer。
 
 ---
 
@@ -650,7 +654,7 @@ raycaster.setFromCamera(rayTarget, camera)
 
 `new GUI({ title: '手感调参面板 (ESC解锁调节)', width: 320 })`；`maxHeight: 100vh`、纵向滚动；对 `pointerdown / mousedown / click / contextmenu / wheel` 阻止冒泡（**不拦截 mouseup**，否则滑块会黏住）。
 
-六个文件夹，共 **90 个滑块 + 10 个复选框 + 5 个下拉 + 1 个曲线编辑器**：
+六个文件夹，共 **91 个滑块 + 10 个复选框 + 5 个下拉 + 1 个曲线编辑器**：
 
 ### 预设（顶部，文件夹外）
 
@@ -780,7 +784,8 @@ raycaster.setFromCamera(rayTarget, camera)
 | `impactFollowScreen` | 弹着点跟随屏幕中心权重 | 0.0 | 1.0 | 0.05 |
 | `centerOffsetPitchRatio` | 中心点偏移俯仰比例 | 0 | 1 | 0.001 |
 | `centerOffsetRollRatio` | 中心点偏移滚转比例 | 0 | 1 | 0.001 |
-| `centerOffsetAttackTime` | 中心点偏移启动时长 (ms) | 10 | 500 | 1 |
+| `centerOffsetPitchAttackTime` | 俯仰启动时长 (ms) | 10 | 500 | 1 |
+| `centerOffsetRollAttackTime` | 滚转启动时长 (ms) | 10 | 500 | 1 |
 | `centerOffsetReturnTime` | 中心点偏移回归时长 (ms) | 20 | 1000 | 1 |
 | `hipBulletFollow` | 腰射跟随权重 | 0.0 | 1.0 | 0.05 |
 | `holoRingDist` | 外圈成像距离 | 5 | 60 | 1 |
@@ -819,7 +824,7 @@ raycaster.setFromCamera(rayTarget, camera)
 推送前逐项确认，并更新本文件：
 
 1. 行为 / 参数 / 默认值是否与第 2.1 节一致；
-2. 面板滑块数量与范围是否与第 13 节一致（当前 90 滑块 + 10 复选框 + 5 下拉 + 曲线编辑器），六个预设是否与 2.3 节一致；
+2. 面板滑块数量与范围是否与第 13 节一致（当前 91 滑块 + 10 复选框 + 5 下拉 + 曲线编辑器），六个预设是否与 2.3 节一致；
 3. 新增或删除的交互、HUD、场景元素是否写入对应章节；
 4. 预设列表、localStorage key、迁移/合并规则与保存时机是否与第 2.2 / 2.3 节一致；
 5. `AGENTS.md` 的验证项是否仍成立（控制台无报错、canvas 正常、滑块齐全、预设可切换、交互符合本文件）。
