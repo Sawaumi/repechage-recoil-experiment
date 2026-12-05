@@ -801,8 +801,8 @@ raycaster.setFromCamera(rayTarget, camera)
 | `holoRingSize` | 外圈大小 | 0.5 | 3.0 | 0.01 |
 | `holoRingThickness` | 外圈厚度 | 2 | 20 | 1 |
 | `holoDotSize` | 红点大小 | 0.3 | 3.0 | 0.01 |
-| `holoCrossLength` | 十字长度 | 0 | 40 | 1 |
-| `holoCrossThickness` | 十字厚度 | 1 | 24 | 1 |
+| `holoCrossLength` | 十字长度 | 0 | 1000 | 1 |
+| `holoCrossThickness` | 十字厚度 | 1 | 64 | 1 |
 | `showImpactPoint` | 显示实际落点 | — | — | 复选框 |
 | `showCenterCross` | 显示中心空心十字 | — | — | 复选框 |
 
