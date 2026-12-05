@@ -179,6 +179,7 @@
 {
   "imports": {
     "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/",
     "lil-gui": "https://unpkg.com/lil-gui@0.19.2/dist/lil-gui.esm.min.js"
   }
 }
@@ -231,6 +232,7 @@
 
 <script type="module">
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { GUI } from 'lil-gui';
 
 /* =====================================================================
@@ -272,6 +274,7 @@ const DEFAULT_CONFIG = {
     holoDotSize: 1.5,        // 红点大小倍率
     holoCrossLength: 56,     // 十字线段总长度（贴图像素单位，中点锁定在环上）
     holoCrossThickness: 12,  // 十字厚度
+    useModelReticle: true,   // true = 使用 GLB 自带镜片与分化；false = 使用页面可调分化
     showImpactPoint: true,   // 显示实际落点指示器（准星上的红点）
     showCenterCross: true    // 显示屏幕中心空心十字
   },
@@ -367,7 +370,7 @@ const DEFAULT_CONFIG = {
     pivotRollY: 0,           // 滚转（Z 轴）旋转中心 ΔY（m）
     pivotRollZ: 0,           // 滚转（Z 轴）旋转中心 ΔZ（m）
     showPivot: false,        // 显示三个后坐力旋转中心（开启时枪体半透明）
-    sightHeight: 0.145,      // 瞄准镜基准高度（枪模局部 y，默认坐在导轨上）
+    sightHeight: 0.085,      // 瞄准镜基准高度（枪模局部 y，GLB 镜片中心原生高度）
     sightOffsetY: 0,         // 瞄准镜 Y 偏移 (m)
     sightOffsetZ: 0,         // 瞄准镜 Z 偏移 (m)
     viewmodelFov: 90,        // 独立枪模 FOV（不受世界相机 FOV 影响）
@@ -626,7 +629,7 @@ function buildFactoryPresets() {
           "pivotYawZ": 0.3,
           "pivotRollY": 0.055,
           "pivotRollZ": 0.22,
-          "sightHeight": 0.175,
+          "sightHeight": 0.115,
           "sightOffsetY": -0.001,
           "sightOffsetZ": -0.058,
           "viewmodelFov": 87,
@@ -1323,22 +1326,23 @@ function spawnHole(point, normal) {
 }
 
 /* =====================================================================
-   4. 程序化枪模
+   4. GLB 枪模与全息瞄具
    ===================================================================== */
 const gun = new THREE.Group();
 viewmodelRoot.add(gun);
 
-const sightY = 0.145;                                   // 全息镜默认高度（枪模局部）
-const GUN_BODY_RAISE = 0.067;                           // 去掉增高桥后枪身上移量（镜位不变）
-const RAIL_TOP_Y = 0.06 + GUN_BODY_RAISE;               // 枪身导轨顶面高度
+const sightY = 0.085;                                   // GLB 镜片中心原生高度（枪模局部 y）
+const GLB_SIGHT_Z = 0.025;                              // GLB 镜片/分化原生 z
+const RAIL_TOP_Y = 0.0524;                              // GLB 上机匣导轨顶面高度
 const HOLO_DOT_BASE = new THREE.Vector3(0, sightY, -60); // 全息中心红点的基准局部位置
-const MUZZLE_LOCAL = new THREE.Vector3(0, 0.008 + GUN_BODY_RAISE, -0.66); // 枪口局部位置
-const hipPos = new THREE.Vector3(0.22, -0.22, -0.45);
+const MUZZLE_LOCAL = new THREE.Vector3(0, 0.022, -0.4705); // GLB 枪口局部位置
+const EJECT_PORT_LOCAL = new THREE.Vector3(0.0165, 0.027, -0.012); // GLB 抛壳窗局部位置
+const hipPos = new THREE.Vector3(0.22, -0.16, -0.45);
 const adsPos = new THREE.Vector3(0.0, -sightY, -0.32);  // adsPos.y = -sightY，开镜时镜窗对到画面中心
 const hipRot = new THREE.Euler(0, 0, -0.012);            // 腰射也正对前方（仅保留轻微侧倾）
 
 // 枪模 kick 的默认旋转轴（护木位置）与三个轴各自的 Pivot
-const GUN_PIVOT = new THREE.Vector3(0, 0.002 + GUN_BODY_RAISE, -0.29);
+const GUN_PIVOT = new THREE.Vector3(0, 0.02, -0.18);
 const PIVOT_PITCH = new THREE.Vector3();
 const PIVOT_YAW = new THREE.Vector3();
 const PIVOT_ROLL = new THREE.Vector3();
@@ -1350,12 +1354,14 @@ const pivotOffset = new THREE.Vector3();
 let muzzleLight;
 let flashMat;
 let muzzleTimer = 0;
-let holoGlass;      // 模板窗口：只写 stencil，用来裁切全息分化
-let holoRing;       // 近平面外圈（圆环）
-let holoCross;      // 四向十字线段（独立几何，中点吸附在圆环上）
-let holoDot;        // 远平面中心红点，开火时作为弹道跟随点
-let sightFrameGroup; // 镜框整体，随瞄准镜高度上下移动
-let sightSupport;    // 镜框与导轨之间的支架
+let holoGlass;         // 模板窗口：只写 stencil，用来裁切页面全息分化
+let holoRing;          // 近平面外圈（圆环）
+let holoCross;         // 四向十字线段（独立几何，中点吸附在圆环上）
+let holoDot;           // 远平面中心红点，开火时作为弹道跟随点
+let holoOverlayGroup;  // 页面生成的全息分化整体（可与 GLB 分化互换）
+let sightFrameGroup;   // GLB EOTech 瞄具组，随瞄准镜高度上下移动
+let sightSupport;      // 抬高瞄具时补在导轨与瞄具之间的支架
+let modelReticle;      // GLB 自带分化贴图
 
 // 全息外圈贴图：细圆环（十字线段是独立几何，见 applyHoloCross）
 function makeHoloRingTexture() {
@@ -1462,189 +1468,150 @@ function applySightHeight() {
   HOLO_DOT_BASE.y = h;
 
   if (sightFrameGroup) {
-    sightFrameGroup.position.y = h;
-    sightFrameGroup.position.z = offZ;
+    // GLB 的镜片/外壳几何烘焙在原生高度上，因此移动整组时用相对偏移
+    sightFrameGroup.position.set(0, h - sightY, offZ);
   }
   if (holoGlass) {
-    holoGlass.position.y = h;
-    holoGlass.position.z = 0.02 + offZ;
+    holoGlass.position.set(0, h, GLB_SIGHT_Z + offZ);
   }
   if (holoDot) holoDot.position.copy(HOLO_DOT_BASE);
   applyHoloRingDist();
 
   if (sightSupport) {
     const postH = Math.max(0, h - sightY);
+    const supportH = postH + 0.0036;
     sightSupport.visible = postH > 0.0005;
-    sightSupport.scale.y = Math.max(0.001, postH);
-    sightSupport.position.set(0, RAIL_TOP_Y + postH / 2, offZ);
+    sightSupport.scale.y = supportH;
+    sightSupport.position.set(0, RAIL_TOP_Y + supportH / 2, -0.008 + offZ);
   }
 }
 
-(function buildGun() {
-  const matBody = new THREE.MeshStandardMaterial({ color: 0x3a3f46, roughness: 0.44, metalness: 0.55 });
-  const matDark = new THREE.MeshStandardMaterial({ color: 0x1e2126, roughness: 0.66, metalness: 0.45 });
-  const matPoly = new THREE.MeshStandardMaterial({ color: 0x474e57, roughness: 0.86, metalness: 0.08 });
-  const matAccent = new THREE.MeshStandardMaterial({ color: 0xa32222, roughness: 0.5, metalness: 0.3 });
+// 页面分化与 GLB 分化二选一；两者都保留，便于对照调参
+function applyReticleMode() {
+  const useModel = CONFIG.aim.useModelReticle !== false;
+  if (modelReticle) modelReticle.visible = useModel;
+  if (holoOverlayGroup) holoOverlayGroup.visible = !useModel;
+}
 
-  const add = (geo, mat, x, y, z, rx = 0, ry = 0, rz = 0, parent = gun) => {
-    const m = new THREE.Mesh(geo, mat);
-    m.position.set(x, y, z);
-    m.rotation.set(rx, ry, rz);
-    parent.add(m);
-    return m;
-  };
-  // 枪身整体上移；瞄具使用原始 y，因此镜位保持不变、增高桥被移除
-  const addBody = (geo, mat, x, y, z, rx = 0, ry = 0, rz = 0) =>
-    add(geo, mat, x, y + GUN_BODY_RAISE, z, rx, ry, rz);
+/* ---------------- 加载 GLB 枪模 ---------------- */
+const gltfLoader = new GLTFLoader();
+let gunModel = null;
+try {
+  const gltf = await gltfLoader.loadAsync('gun.glb');
+  gunModel = gltf.scene;
+} catch (err) {
+  console.error('GLB 枪模加载失败：', err);
+  throw err;
+}
+gun.add(gunModel);
 
-  // ---- M4 blockout：上/下机匣、弹匣井、拉机柄 ----
-  addBody(new THREE.BoxGeometry(0.072, 0.055, 0.26), matBody, 0, 0.025, -0.03);
-  addBody(new THREE.BoxGeometry(0.070, 0.060, 0.18), matBody, 0, -0.020, -0.03);
-  addBody(new THREE.BoxGeometry(0.060, 0.050, 0.08), matDark, 0, -0.060, -0.03);
-  addBody(new THREE.BoxGeometry(0.006, 0.020, 0.050), matDark, 0.037, 0.030, -0.02);
-  addBody(new THREE.BoxGeometry(0.040, 0.012, 0.030), matDark, 0, 0.058, 0.095);
-  // 连续顶部导轨
-  addBody(new THREE.BoxGeometry(0.045, 0.012, 0.54), matDark, 0, 0.058, -0.17);
-  // 护木 + 侧轨 / 底轨
-  addBody(new THREE.BoxGeometry(0.072, 0.080, 0.26), matPoly, 0, 0.008, -0.30);
-  addBody(new THREE.BoxGeometry(0.006, 0.020, 0.24), matDark, -0.038, 0.008, -0.30);
-  addBody(new THREE.BoxGeometry(0.006, 0.020, 0.24), matDark, 0.038, 0.008, -0.30);
-  addBody(new THREE.BoxGeometry(0.045, 0.012, 0.24), matDark, 0, -0.034, -0.30);
-  // 护木散热槽
-  for (let i = 0; i < 5; i++) {
-    addBody(new THREE.BoxGeometry(0.074, 0.008, 0.020), matDark, 0, 0.030, -0.20 - i * 0.045);
-  }
-  // 枪管 / 枪口制退器
-  addBody(new THREE.CylinderGeometry(0.0105, 0.0105, 0.20, 16), matDark, 0, 0.008, -0.50, Math.PI / 2);
-  addBody(new THREE.CylinderGeometry(0.016, 0.016, 0.055, 16), matDark, 0, 0.008, -0.625, Math.PI / 2);
-  // A2 前准星
-  addBody(new THREE.BoxGeometry(0.030, 0.020, 0.030), matDark, 0, 0.035, -0.42);
-  addBody(new THREE.BoxGeometry(0.006, 0.050, 0.006), matDark, 0, 0.065, -0.42);
-  addBody(new THREE.BoxGeometry(0.006, 0.045, 0.010), matDark, -0.018, 0.060, -0.42);
-  addBody(new THREE.BoxGeometry(0.006, 0.045, 0.010), matDark, 0.018, 0.060, -0.42);
-  // 弧形弹匣（两段近似）
-  addBody(new THREE.BoxGeometry(0.045, 0.090, 0.070), matDark, 0, -0.110, 0.005, 0.18);
-  addBody(new THREE.BoxGeometry(0.042, 0.080, 0.065), matDark, 0, -0.185, 0.035, 0.38);
-  // 握把 / 扳机护圈 / 扳机
-  addBody(new THREE.BoxGeometry(0.044, 0.12, 0.056), matDark, 0, -0.10, 0.115, -0.28);
-  addBody(new THREE.BoxGeometry(0.008, 0.008, 0.060), matDark, 0, -0.065, 0.065);
-  addBody(new THREE.BoxGeometry(0.006, 0.020, 0.008), matDark, 0, -0.055, 0.065);
-  // 垂直前握把
-  addBody(new THREE.BoxGeometry(0.030, 0.014, 0.030), matDark, 0, -0.034, -0.30);
-  addBody(new THREE.CylinderGeometry(0.012, 0.012, 0.10, 12), matDark, 0, -0.090, -0.30);
-  // 缓冲管 + 枪托
-  addBody(new THREE.CylinderGeometry(0.018, 0.018, 0.12, 12), matDark, 0, 0.012, 0.15, Math.PI / 2);
-  addBody(new THREE.BoxGeometry(0.060, 0.090, 0.12), matPoly, 0, 0.0, 0.23);
-  addBody(new THREE.BoxGeometry(0.070, 0.110, 0.022), matDark, 0, 0.002, 0.30);
-  addBody(new THREE.BoxGeometry(0.045, 0.020, 0.09), matDark, 0, 0.052, 0.24);
+// GLB 内置瞄具/镜片/分化节点
+sightFrameGroup = gunModel.getObjectByName('EOTech_HoloSight') || null;
+modelReticle = gunModel.getObjectByName('HoloReticle') || null;
+const modelLens = gunModel.getObjectByName('HoloGlassLens') || null;
 
-  // ---- EOTech 风格全息瞄具外壳（blockout） ----
-  const housingW = 0.058;
-  const housingH = 0.050;
-  const baseD = 0.110;   // 下半部分底座更长
-  const baseZ = 0.0;
-  const topD = 0.040;    // 上半部分镜子更短
-  const topZ = 0.035;
-  const housingBar = 0.006;
-  sightFrameGroup = new THREE.Group();
-  gun.add(sightFrameGroup);
-  // 上 / 下 / 左 / 右框：近玩家一侧固定，另一侧缩短
-  add(new THREE.BoxGeometry(housingW, 0.008, topD), matBody,
-    0, 0.022, topZ, 0, 0, 0, sightFrameGroup);
-  add(new THREE.BoxGeometry(housingW, 0.010, baseD), matBody,
-    0, -0.022, baseZ, 0, 0, 0, sightFrameGroup);
-  add(new THREE.BoxGeometry(housingBar, housingH, topD), matBody,
-    -(housingW - housingBar) / 2, 0, topZ, 0, 0, 0, sightFrameGroup);
-  add(new THREE.BoxGeometry(housingBar, housingH, topD), matBody,
-    (housingW - housingBar) / 2, 0, topZ, 0, 0, 0, sightFrameGroup);
-  // 顶部遮光罩
-  add(new THREE.BoxGeometry(housingW + 0.004, 0.005, topD + 0.010), matDark,
-    0, 0.028, topZ - 0.005, 0, 0, 0, sightFrameGroup);
-  // 下半部分底座
-  add(new THREE.BoxGeometry(housingW, 0.014, baseD), matDark,
-    0, -0.034, baseZ, 0, 0, 0, sightFrameGroup);
-  // 侧面调节钮
-  add(new THREE.CylinderGeometry(0.008, 0.008, 0.014, 12), matDark,
-    housingW / 2 + 0.006, -0.004, 0.02, 0, 0, Math.PI / 2, sightFrameGroup);
+// 透明件排序：镜片不写深度，分化最后绘制，避免互相遮挡
+if (modelLens && modelLens.material) {
+  modelLens.material.depthWrite = false;
+  modelLens.material.needsUpdate = true;
+  modelLens.renderOrder = 3;
+}
+if (modelReticle && modelReticle.material) {
+  modelReticle.material.depthWrite = false;
+  modelReticle.material.toneMapped = false;
+  modelReticle.material.fog = false;
+  modelReticle.material.needsUpdate = true;
+  modelReticle.renderOrder = 4;
+}
 
-  // 镜框与导轨之间的支架：高度为 0 时隐藏，抬高镜框时自动伸长
-  sightSupport = add(new THREE.BoxGeometry(0.018, 1, 0.024), matDark, 0, 0, 0);
-  sightSupport.visible = false;
+// 抬高瞄具时补在导轨与瞄具之间的支架
+sightSupport = new THREE.Mesh(
+  new THREE.BoxGeometry(0.026, 1, 0.09),
+  new THREE.MeshStandardMaterial({ color: 0x1e2126, roughness: 0.66, metalness: 0.45 })
+);
+sightSupport.visible = false;
+gun.add(sightSupport);
 
-  // 模板窗口：仅写 stencil（ref = 1），不写颜色与深度
-  const glassMat = new THREE.MeshBasicMaterial({
-    colorWrite: false,
-    depthWrite: false,
-    stencilWrite: true,
-    stencilRef: 1,
-    stencilFunc: THREE.AlwaysStencilFunc,
-    stencilZPass: THREE.ReplaceStencilOp
-  });
-  holoGlass = add(new THREE.PlaneGeometry(0.046, 0.034), glassMat, 0, sightY, 0.02);
-  holoGlass.renderOrder = 1;
+/* ---------------- 页面可调全息分化（与 GLB 分化二选一） ---------------- */
+holoOverlayGroup = new THREE.Group();
+gun.add(holoOverlayGroup);
 
-  // 双层全息分化：外圈（近）与中心点（远），共用 holoGlass 的模板缓冲
-  const holoMat = (map) => new THREE.MeshBasicMaterial({
-    map,
-    transparent: true,
-    depthTest: false,
-    depthWrite: false,
-    toneMapped: false,
-    fog: false,
-    stencilWrite: true,
-    stencilRef: 1,
-    stencilFunc: THREE.EqualStencilFunc
-  });
+// 模板窗口：仅写 stencil（ref = 1），不写颜色与深度
+const glassMat = new THREE.MeshBasicMaterial({
+  colorWrite: false,
+  depthWrite: false,
+  stencilWrite: true,
+  stencilRef: 1,
+  stencilFunc: THREE.AlwaysStencilFunc,
+  stencilZPass: THREE.ReplaceStencilOp
+});
+holoGlass = new THREE.Mesh(new THREE.PlaneGeometry(0.034, 0.026), glassMat);
+holoGlass.position.set(0, sightY, GLB_SIGHT_Z);
+holoGlass.renderOrder = 1;
+holoOverlayGroup.add(holoGlass);
 
-  holoRing = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.42), holoMat(makeHoloRingTexture()));
-  holoRing.position.set(0, sightYTotal(), -CONFIG.aim.holoRingDist);
-  holoRing.renderOrder = 2;
-  gun.add(holoRing);
-  applyHoloRingDist();
+// 双层全息分化：外圈（近）与中心点（远），共用 holoGlass 的模板缓冲
+const holoMat = (map) => new THREE.MeshBasicMaterial({
+  map,
+  transparent: true,
+  depthTest: false,
+  depthWrite: false,
+  toneMapped: false,
+  fog: false,
+  stencilWrite: true,
+  stencilRef: 1,
+  stencilFunc: THREE.EqualStencilFunc
+});
 
-  // 十字四段挂在外圈下，随外圈一起位移/缩放；中点在圆环半径上
-  holoCross = new THREE.Group();
-  const holoCrossMat = new THREE.MeshBasicMaterial({
-    color: 0xe01f1f,
-    transparent: true,
-    depthTest: false,
-    depthWrite: false,
-    toneMapped: false,
-    fog: false,
-    stencilWrite: true,
-    stencilRef: 1,
-    stencilFunc: THREE.EqualStencilFunc
-  });
-  const holoCrossGeo = new THREE.PlaneGeometry(1, 1);
-  for (let i = 0; i < 4; i++) {
-    const seg = new THREE.Mesh(holoCrossGeo, holoCrossMat);
-    seg.renderOrder = 2;
-    holoCross.add(seg);
-  }
-  holoRing.add(holoCross);
-  applyHoloCross();
+holoRing = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.42), holoMat(makeHoloRingTexture()));
+holoRing.renderOrder = 2;
+holoOverlayGroup.add(holoRing);
+applyHoloRingDist();
 
-  holoDot = new THREE.Mesh(new THREE.PlaneGeometry(1.68, 1.68), holoMat(makeHoloDotTexture()));
-  holoDot.position.copy(HOLO_DOT_BASE);
-  holoDot.scale.set(CONFIG.aim.holoDotSize, CONFIG.aim.holoDotSize, 1);
-  holoDot.renderOrder = 2;
-  gun.add(holoDot);
+// 十字四段挂在外圈下，随外圈一起位移/缩放；中点在圆环半径上
+holoCross = new THREE.Group();
+const holoCrossMat = new THREE.MeshBasicMaterial({
+  color: 0xe01f1f,
+  transparent: true,
+  depthTest: false,
+  depthWrite: false,
+  toneMapped: false,
+  fog: false,
+  stencilWrite: true,
+  stencilRef: 1,
+  stencilFunc: THREE.EqualStencilFunc
+});
+const holoCrossGeo = new THREE.PlaneGeometry(1, 1);
+for (let i = 0; i < 4; i++) {
+  const seg = new THREE.Mesh(holoCrossGeo, holoCrossMat);
+  seg.renderOrder = 2;
+  holoCross.add(seg);
+}
+holoRing.add(holoCross);
+applyHoloCross();
 
-  // 枪口火光
-  flashMat = new THREE.MeshBasicMaterial({
-    color: 0xffb765, transparent: true, opacity: 0,
-    blending: THREE.AdditiveBlending, depthWrite: false
-  });
-  const flash = new THREE.Mesh(new THREE.PlaneGeometry(0.13, 0.13), flashMat);
-  flash.position.set(0, 0.008 + GUN_BODY_RAISE, -0.655);
-  flash.rotation.z = Math.random() * Math.PI;
-  gun.add(flash);
+holoDot = new THREE.Mesh(new THREE.PlaneGeometry(1.68, 1.68), holoMat(makeHoloDotTexture()));
+holoDot.position.copy(HOLO_DOT_BASE);
+holoDot.scale.set(CONFIG.aim.holoDotSize, CONFIG.aim.holoDotSize, 1);
+holoDot.renderOrder = 2;
+holoOverlayGroup.add(holoDot);
 
-  muzzleLight = new THREE.PointLight(0xffb066, 0, 9, 2);
-  muzzleLight.position.set(0, 0.008 + GUN_BODY_RAISE, -0.66);
-  gun.add(muzzleLight);
-})();
+// 枪口火光
+flashMat = new THREE.MeshBasicMaterial({
+  color: 0xffb765, transparent: true, opacity: 0,
+  blending: THREE.AdditiveBlending, depthWrite: false
+});
+const flash = new THREE.Mesh(new THREE.PlaneGeometry(0.13, 0.13), flashMat);
+flash.position.copy(MUZZLE_LOCAL);
+flash.position.z -= 0.004;
+flash.rotation.z = Math.random() * Math.PI;
+gun.add(flash);
 
+muzzleLight = new THREE.PointLight(0xffb066, 0, 9, 2);
+muzzleLight.position.copy(MUZZLE_LOCAL);
+gun.add(muzzleLight);
+
+applyReticleMode();
 applySightHeight();
 
 /* ---------------- 后坐力旋转中心指示器 ---------------- */
@@ -1653,6 +1620,8 @@ const gunMaterialState = [];
   const seen = new Set();
   gun.traverse((obj) => {
     if (!obj.isMesh || !obj.material || !obj.material.isMeshStandardMaterial) return;
+    // 镜片与 GLB 分化不参与“旋转中心半透明”处理
+    if (obj.name === 'HoloReticle' || obj.name === 'HoloGlassLens') return;
     if (seen.has(obj.material)) return;
     seen.add(obj.material);
     gunMaterialState.push({
@@ -1713,9 +1682,14 @@ muzzleLight.layers.enable(0);
   const displayMats = new Map();
   displayGun.traverse((obj) => {
     obj.layers.set(0);
+    if (obj.isLight) {
+      obj.visible = false;
+      return;
+    }
     if (!obj.isMesh || !obj.material) return;
-    // 静态展示不显示全息分化、火光与旋转中心指示器
-    if (obj.material.isMeshBasicMaterial) {
+    // 静态展示不显示镜片、分化、火光与旋转中心指示器
+    if (obj.name === 'HoloReticle' || obj.name === 'HoloGlassLens' ||
+        obj.material.isMeshBasicMaterial) {
       obj.visible = false;
       return;
     }
@@ -1797,13 +1771,20 @@ function spawnSmoke(pos, vel, size0, size1, life, opacity) {
 }
 
 function spawnFireSmoke() {
-  const muzzleY = 0.008 + GUN_BODY_RAISE;
   // 枪口：少量淡烟
-  smokePos.set((Math.random() - 0.5) * 0.02, muzzleY + (Math.random() - 0.5) * 0.01, -0.655);
+  smokePos.set(
+    MUZZLE_LOCAL.x + (Math.random() - 0.5) * 0.02,
+    MUZZLE_LOCAL.y + (Math.random() - 0.5) * 0.01,
+    MUZZLE_LOCAL.z + 0.015
+  );
   smokeVel.set((Math.random() - 0.5) * 0.05, 0.06 + Math.random() * 0.04, -0.18 - Math.random() * 0.08);
   spawnSmoke(smokePos, smokeVel, 0.014, 0.045 + Math.random() * 0.015, 0.45 + Math.random() * 0.2, 0.15);
   // 抛壳窗：少量淡烟
-  smokePos.set(0.045 + Math.random() * 0.01, 0.04 + GUN_BODY_RAISE + (Math.random() - 0.5) * 0.01, -0.01);
+  smokePos.set(
+    EJECT_PORT_LOCAL.x + Math.random() * 0.01,
+    EJECT_PORT_LOCAL.y + (Math.random() - 0.5) * 0.01,
+    EJECT_PORT_LOCAL.z + Math.random() * 0.01
+  );
   smokeVel.set(0.08 + Math.random() * 0.04, 0.05 + Math.random() * 0.03, 0.02 + Math.random() * 0.03);
   spawnSmoke(smokePos, smokeVel, 0.010, 0.035 + Math.random() * 0.015, 0.4 + Math.random() * 0.2, 0.11);
 }
@@ -2348,6 +2329,7 @@ fCenterOffset.open();
 fAim.add(CONFIG.aim, 'hipBulletFollow', 0.0, 1.0, 0.05).name('腰射跟随权重');
 fAim.add(CONFIG.aim, 'holoRingDist', 5, 60, 1).name('外圈成像距离')
   .onChange(applyHoloRingDist);
+const reticleModeController = fAim.add(CONFIG.aim, 'useModelReticle').name('使用模型自带分化');
 const fHoloStyle = fAim.addFolder('全息准星样式');
 const holoRingSizeC = fHoloStyle.add(CONFIG.aim, 'holoRingSize', 0.5, 3.0, 0.01).name('外圈大小');
 const holoRingThickC = fHoloStyle.add(CONFIG.aim, 'holoRingThickness', 2, 20, 1).name('外圈厚度');
@@ -2395,6 +2377,7 @@ function switchPreset(label) {
   applyHoloRingDist();
   applySightHeight();
   applyHoloStyle();
+  applyReticleMode();
   applyPivotIndicator();
   redrawCurves();
   saveConfig();
@@ -2484,6 +2467,7 @@ function applyImportedBundle(raw) {
   applyHoloRingDist();
   applySightHeight();
   applyHoloStyle();
+  applyReticleMode();
   applyPivotIndicator();
   redrawCurves();
   saveConfig();
@@ -2500,6 +2484,7 @@ const actions = {
     applyHoloRingDist();
     applySightHeight();
     applyHoloStyle();
+    applyReticleMode();
     applyPivotIndicator();
     redrawCurves();
     saveConfig();
@@ -2579,6 +2564,10 @@ sightOffsetYC.onChange(() => {
 });
 sightOffsetZC.onChange(() => {
   applySightHeight();
+  saveConfig();
+});
+reticleModeController.onChange(() => {
+  applyReticleMode();
   saveConfig();
 });
 [

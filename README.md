@@ -1,6 +1,6 @@
 # Target Range · WebGL FPS 手感原型
 
-单文件 WebGL 第一人称射击手感 Demo：Source 风格移动、ADS、注入式后坐力 / 压枪博弈、二阶弹簧枪模、靶场命中反馈、程序化 Web Audio、实时调参面板与五套手感预设。
+WebGL 第一人称射击手感 Demo：Source 风格移动、ADS、注入式后坐力 / 压枪博弈、二阶弹簧枪模、靶场命中反馈、程序化 Web Audio、实时调参面板与六套手感预设。枪模为根目录 `gun.glb`。
 
 - 线上页面：https://sawaumi.github.io/repechage-recoil-experiment/
 - 仓库：https://github.com/Sawaumi/repechage-recoil-experiment
@@ -17,7 +17,7 @@ python -m http.server 8000
 ```
 
 访问 http://localhost:8000/。也可以用 `npx serve .` 或编辑器的 Live Server。
-页面运行时会从 unpkg 加载 three@0.160.0 与 lil-gui@0.19.2，需要联网。
+页面运行时会从 unpkg 加载 three@0.160.0（含 GLTFLoader addon）与 lil-gui@0.19.2，需要联网；枪模从根目录 `gun.glb` 加载。
 
 ## 操作
 
@@ -35,14 +35,14 @@ python -m http.server 8000
 
 1. ESC 解锁鼠标，在面板顶部的「手感预设 (Preset)」下拉切换。
 2. 切换时当前调参会实时保存回原预设，加载目标预设的已保存值。
-3. 本地开发（localhost / 127.0.0.1）下，五个预设的参数会写入 localStorage，刷新后恢复各预设参数；但开屏固定选中 `AR (JE)`，不恢复上次选中项。线上 Pages 不持久化，刷新回到出厂预设。
+3. 本地开发（localhost / 127.0.0.1）下，六个预设的参数会写入 localStorage，刷新后恢复各预设参数；但开屏固定选中 `AR (JE)`，不恢复上次选中项。线上 Pages 不持久化，刷新回到出厂预设。
 4. `Reset Preset` 只重置当前预设。
-5. **Import All Presets** 会优先读取剪贴板中的全部预设 JSON；失败时弹出粘贴框，导入后覆盖五个预设。
+5. **Import All Presets** 会优先读取剪贴板中的全部预设 JSON；失败时弹出粘贴框，导入后覆盖六个预设。
 
 ## 调参
 
 1. ESC 解锁鼠标，拖动右上角面板滑块实时试手感。
-2. 满意后点 **Copy Config JSON**（当前预设）或 **Export All Presets**（全部 5 个预设）。
+2. 满意后点 **Copy Config JSON**（当前预设）或 **Export All Presets**（全部 6 个预设）。
 3. 把 JSON 写回 `DEFAULT_CONFIG`（AR 预设的出厂值），其余预设可在 `FACTORY_PRESETS` 中调整；也可以直接把 Export All 的 JSON 交给 agent 处理。
 4. 本地刷新确认，提交并 push。
 5. 线上约 30 秒后自动更新。
@@ -56,7 +56,7 @@ python -m http.server 8000
 GitHub Pages：`main` 分支 / 仓库根目录。
 
 ```bash
-git add index.html
+git add index.html gun.glb
 git commit -m "..."
 git push origin main
 ```
@@ -69,7 +69,7 @@ git push origin main
 git pull --rebase          # 开始前同步
 git switch -c feat/xxx     # 较大改动先开分支
 
-git add index.html
+git add index.html gun.glb
 git commit -m "..."
 git push -u origin feat/xxx
 ```
@@ -80,7 +80,8 @@ git push -u origin feat/xxx
 ## 文件
 
 ```text
-index.html            # 全部 HTML / CSS / JS（唯一需要修改的文件）
+index.html            # 全部 HTML / CSS / JS
+gun.glb               # M4 + EOTech 枪模（GLTFLoader 加载）
 guidelines/design.md  # 当前实现设计（唯一事实）
 guidelines/fps.md     # 早期需求文档（历史参考）
 README.md             # 本文件
