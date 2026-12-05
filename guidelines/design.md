@@ -182,6 +182,7 @@ AR (COD) 的出厂默认（`DEFAULT_CONFIG`）：
     "returnTime": 160,
     "kickTimePos": 30,
     "returnTimePos": 160,
+    "envelopeRetargetRatio": 0.5,
     "recenterDelay": 300,
     "twoStageRecovery": true,
     "recenterFastRatio": 0.7,
@@ -525,9 +526,10 @@ bobY = |sin(phase)| * bobScale
 
 六个独立弹簧：位移 `springX/Y/Z` 与旋转 `springRotX/Y/Z`，使用可叠加的 `StackedTimedSpring`；中心点偏移仍使用单次 `TimedSpring`。
 
-- 每次开火向对应轴追加一条独立包络，而不是覆盖上一发的目标。同一轴上的所有活动包络逐点相加，后一发不会重置前一发的上升/回归，因此连续射击可以叠加并超过单发极值。
-- 上升阶段（临界阻尼）：`ω = SPRING_SETTLE / T`，`T = kickTime / 1000`（位移使用 `kickTimePos`）；`x(t) = amount·(1 - (1 + ωt)·e^(-ωt))`，在对应计时内到达约 99.3% 的单发包络峰值。
-- 回归阶段（临界阻尼）：`T = returnTime / 1000`（位移使用 `returnTimePos`），从上升段末端的值与速度继续衰减到 0；每条包络在 `attack + release` 后移除，全部移除后该轴归零。
+- 每次开火向对应轴追加一条独立包络；同一轴上的所有活动包络逐点相加，因此连续射击可以叠加并超过单发极值。
+- 开火时，所有仍活动的旧包络都会被重绘：取旧包络当前值作为新起点，丢弃它原来的斜率，在 `envelopeRetargetRatio × (attack + release)` 秒后的时间点回到 0；抵达该时间点后旧包络移除。`envelopeRetargetRatio` 默认 0.5，可调 0–1。
+- 本次开火的新包络仍按正常规则追加：上升阶段（临界阻尼）`ω = SPRING_SETTLE / T`，`T = kickTime / 1000`（位移使用 `kickTimePos`）；`x(t) = amount·(1 - (1 + ωt)·e^(-ωt))`，在对应计时内到达约 99.3% 的单发包络峰值。
+- 回归阶段（临界阻尼）：`T = returnTime / 1000`（位移使用 `returnTimePos`），从上升段末端的值与速度继续衰减到 0；每条新包络在 `attack + release` 后移除，全部移除后该轴归零。
 - 每次开火：
   1. **三轴位移**：`springX.kick(kickX * viewmodelKickXMult)`、`springY.kick(kickY * viewmodelKickYMult)`、`springZ.kick(kickZ * viewmodelKickZMult)`；三个倍率互相独立，且**不受** `viewmodelRecoilMult` 影响。
   2. **旋转**：`springRotX/Y/Z` 分别追加 `kickPitch / ±kickYaw / ±kickRoll × viewmodelRecoilMult` 的包络。
@@ -665,7 +667,7 @@ raycaster.setFromCamera(rayTarget, camera)
 
 `new GUI({ title: '手感调参面板 (ESC解锁调节)', width: 320 })`；`maxHeight: 100vh`、纵向滚动；对 `pointerdown / mousedown / click / contextmenu / wheel` 阻止冒泡（**不拦截 mouseup**，否则滑块会黏住）。
 
-六个文件夹，共 **100 个滑块 + 11 个复选框 + 5 个下拉 + 1 个曲线编辑器**：
+六个文件夹，共 **101 个滑块 + 11 个复选框 + 5 个下拉 + 1 个曲线编辑器**：
 
 ### 预设（顶部，文件夹外）
 
@@ -741,6 +743,7 @@ raycaster.setFromCamera(rayTarget, camera)
 | `returnTime` | 旋转回归时间 (ms) | 20 | 400 | 10 |
 | `kickTimePos` | 位移上升时间 (ms) | 20 | 300 | 10 |
 | `returnTimePos` | 位移回归时间 (ms) | 20 | 400 | 10 |
+| `envelopeRetargetRatio` | 旧包络终点比例 (新包络时长) | 0 | 1 | 0.01 |
 | `recenterDelay` | 回正延迟 (ms) | 0 | 2000 | 50 |
 | `twoStageRecovery` | 启用枪模二段回正 | — | — | 复选框 |
 | `recenterFastRatio` | 枪模二段快速比例 | 0.0 | 1.0 | 0.001 |
@@ -836,7 +839,7 @@ raycaster.setFromCamera(rayTarget, camera)
 - 全息分化与枪模共用 `gun` 变换，枪体任何旋转/位移都会带动瞄点与预测命中点；开镜时以护木为旋转轴反解并补偿 kick，净扰动只保留 `adsKickScale`。
 - GLB 自带分化是固定在镜片上的贴图，不参与 `holoFollowsBullet` 的弹着点跟随；需要跟随效果时关闭 `useModelReticle`，使用页面可调分化。
 - `kickTime` / `returnTime` 控制旋转三轴，`kickTimePos` / `returnTimePos` 控制位移三轴，单位均为 ms；回归只作用于后座弹簧，随机扰动累积不回归；停火 `recenterDelay` 后随机扰动以 `returnTime` 的时标回正。
-- 六轴后座包络为线性叠加，不设单发上限；高射速下总位移/旋转会明显超过单发值，需要收敛时调低 `kick*` 或对应倍率。
+- 六轴后座包络为线性叠加，不设单发上限；开火时旧包络会在 `envelopeRetargetRatio × 新包络时长` 处归零，因此高射速下的总幅度由该比例、`kick*` 与对应倍率共同决定。
 - 垂直后坐包含固定 + 随机两部分；水平后坐包含固定（带符号）+ 随机两部分。
 - 项目没有自动化测试；手感与视觉验收由用户人工完成。
 
@@ -847,7 +850,7 @@ raycaster.setFromCamera(rayTarget, camera)
 推送前逐项确认，并更新本文件：
 
 1. 行为 / 参数 / 默认值是否与第 2.1 节一致；
-2. 面板滑块数量与范围是否与第 13 节一致（当前 100 滑块 + 11 复选框 + 5 下拉 + 曲线编辑器），六个预设是否与 2.3 节一致；
+2. 面板滑块数量与范围是否与第 13 节一致（当前 101 滑块 + 11 复选框 + 5 下拉 + 曲线编辑器），六个预设是否与 2.3 节一致；
 3. 新增或删除的交互、HUD、场景元素是否写入对应章节；
 4. 预设列表、localStorage key、迁移/合并规则与保存时机是否与第 2.2 / 2.3 节一致；
 5. `AGENTS.md` 的验证项是否仍成立（控制台无报错、canvas 正常、滑块齐全、预设可切换、交互符合本文件）。

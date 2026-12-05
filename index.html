@@ -346,6 +346,7 @@ const DEFAULT_CONFIG = {
     returnTime: 160,         // 旋转后座回归零位用时 (ms)
     kickTimePos: 30,         // 位移后座上升（到达峰值）用时 (ms)
     returnTimePos: 160,      // 位移后座回归零位用时 (ms)
+    envelopeRetargetRatio: 0.5, // 开火时旧包络终点移到新包络时长的比例 (0-1)
     recenterDelay: 300,      // 停火后开始回正的延迟 (ms)
     twoStageRecovery: true,  // 启用枪模二段回正
     recenterFastRatio: 0.7,  // 快速段比例 (0..1)
@@ -1894,7 +1895,8 @@ class TimedSpring {
 }
 
 // Viewmodel 六轴使用可叠加包络：每一发追加一条独立包络，总值为所有活动包络之和。
-// 后一发不会重置前一发的上升/回归，因此连续射击时位移与旋转可以叠加超过单发极值。
+// 开火时，所有仍活动的旧包络会被重绘：从当前位置出发，在「新包络时长 × ratio」
+// 的时间点回到 0；旧包络此后的斜率立即作废。
 class StackedTimedSpring {
   constructor() {
     this.value = 0;
@@ -1902,11 +1904,60 @@ class StackedTimedSpring {
     this.target = 0;
     this.envelopes = [];
   }
-  kick(amount) {
-    if (!Number.isFinite(amount) || Math.abs(amount) < 1e-9) return;
-    this.envelopes.push({ amount, t: 0 });
-    this.target = this.envelopes.reduce((sum, env) => sum + env.amount, 0);
+
+  _valueAt(env, attack, release) {
+    if (env.retarget) {
+      const end = Math.max(0.001, env.retarget.end);
+      if (env.t >= end) return 0;
+      const omega = SPRING_SETTLE / end;
+      const a = env.retarget.x0;
+      const b = omega * a;
+      return (a + b * env.t) * Math.exp(-omega * env.t);
+    }
+    if (env.t < attack) {
+      const omega = SPRING_SETTLE / attack;
+      const e = Math.exp(-omega * env.t);
+      return env.amount * (1 - (1 + omega * env.t) * e);
+    }
+    const tr = env.t - attack;
+    if (tr >= release) return 0;
+    const omega = SPRING_SETTLE / release;
+    const riseEnd = Math.exp(-SPRING_SETTLE);
+    const x0 = env.amount * (1 - (1 + SPRING_SETTLE) * riseEnd);
+    const v0 = env.amount * (SPRING_SETTLE * SPRING_SETTLE / attack) * riseEnd;
+    const e = Math.exp(-omega * tr);
+    const a = x0;
+    const b = v0 + omega * a;
+    return (a + b * tr) * e;
   }
+
+  kick(amount, attackMs, returnMs) {
+    if (!Number.isFinite(amount) || Math.abs(amount) < 1e-9) return;
+
+    const attack = Math.max(0.001, (attackMs ?? CONFIG.viewmodel.kickTime) / 1000);
+    const release = Math.max(0.001, (returnMs ?? CONFIG.viewmodel.returnTime) / 1000);
+    const ratio = THREE.MathUtils.clamp(CONFIG.viewmodel.envelopeRetargetRatio ?? 0.5, 0, 1);
+    const retargetEnd = Math.max(0.001, ratio * (attack + release));
+
+    let currentTotal = 0;
+    const next = [];
+    for (const env of this.envelopes) {
+      const current = this._valueAt(env, attack, release);
+      currentTotal += current;
+      if (Math.abs(current) < 1e-9) continue;
+      next.push({
+        amount: env.amount,
+        t: 0,
+        retarget: { x0: current, end: retargetEnd }
+      });
+    }
+    next.push({ amount, t: 0, retarget: null });
+
+    this.envelopes = next;
+    this.value = currentTotal;
+    this.target = currentTotal + amount;
+  }
+
   update(dt, attackMs, returnMs) {
     if (this.envelopes.length === 0) {
       this.value = 0;
@@ -1922,20 +1973,30 @@ class StackedTimedSpring {
     const riseEnd = Math.exp(-SPRING_SETTLE);
     let total = 0;
     let velocity = 0;
-    let target = 0;
 
     for (let i = this.envelopes.length - 1; i >= 0; i--) {
       const env = this.envelopes[i];
       env.t += dt;
-      const amount = env.amount;
       let value;
       let v;
 
-      if (env.t < attack) {
+      if (env.retarget) {
+        const end = Math.max(0.001, env.retarget.end);
+        if (env.t >= end) {
+          this.envelopes.splice(i, 1);
+          continue;
+        }
+        const omega = SPRING_SETTLE / end;
+        const a = env.retarget.x0;
+        const b = omega * a;
+        const e = Math.exp(-omega * env.t);
+        value = (a + b * env.t) * e;
+        v = (b - omega * (a + b * env.t)) * e;
+      } else if (env.t < attack) {
         // 上升：从 0 到 amount，临界阻尼解析解
         const e = Math.exp(-omegaA * env.t);
-        value = amount * (1 - (1 + omegaA * env.t) * e);
-        v = amount * omegaA * omegaA * env.t * e;
+        value = env.amount * (1 - (1 + omegaA * env.t) * e);
+        v = env.amount * omegaA * omegaA * env.t * e;
       } else {
         const tr = env.t - attack;
         if (tr >= release) {
@@ -1943,8 +2004,8 @@ class StackedTimedSpring {
           continue;
         }
         // 回归：接上升段末端的值与速度，自然衰减到 0
-        const x0 = amount * (1 - (1 + SPRING_SETTLE) * riseEnd);
-        const v0 = amount * (SPRING_SETTLE * SPRING_SETTLE / attack) * riseEnd;
+        const x0 = env.amount * (1 - (1 + SPRING_SETTLE) * riseEnd);
+        const v0 = env.amount * (SPRING_SETTLE * SPRING_SETTLE / attack) * riseEnd;
         const e = Math.exp(-omegaR * tr);
         const a = x0;
         const b = v0 + omegaR * a;
@@ -1954,12 +2015,11 @@ class StackedTimedSpring {
 
       total += value;
       velocity += v;
-      target += amount;
     }
 
     this.value = total;
     this.velocity = velocity;
-    this.target = target;
+    this.target = total;
     return total;
   }
 }
@@ -2340,6 +2400,7 @@ fViewmodel.add(CONFIG.viewmodel, 'randomYaw', 0.0, 0.03, 0.0001).name('偏航随
 fViewmodel.add(CONFIG.viewmodel, 'randomRoll', 0.0, 0.04, 0.0001).name('滚转随机范围');
 fViewmodel.add(CONFIG.viewmodel, 'kickTime', 20, 300, 10).name('旋转上升时间 (ms)');
 fViewmodel.add(CONFIG.viewmodel, 'returnTime', 20, 400, 10).name('旋转回归时间 (ms)');
+fViewmodel.add(CONFIG.viewmodel, 'envelopeRetargetRatio', 0, 1, 0.01).name('旧包络终点比例 (新包络时长)');
 fViewmodel.add(CONFIG.viewmodel, 'recenterDelay', 0, 2000, 50).name('回正延迟 (ms)');
 const fVmTwoStage = fViewmodel.addFolder('枪模二段回正');
 fVmTwoStage.add(CONFIG.viewmodel, 'twoStageRecovery').name('启用枪模二段回正');
@@ -3163,14 +3224,18 @@ function fireShot() {
   const kickXMult = Math.max(0, CONFIG.viewmodel.viewmodelKickXMult ?? 1);
   const kickYMult = Math.max(0, CONFIG.viewmodel.viewmodelKickYMult ?? 1);
   const kickZMult = Math.max(0, CONFIG.viewmodel.viewmodelKickZMult ?? 1);
-  springX.kick(CONFIG.viewmodel.kickX * kickXMult);
-  springY.kick(CONFIG.viewmodel.kickY * kickYMult);
-  springZ.kick(CONFIG.viewmodel.kickZ * kickZMult);
+  const posAttack = CONFIG.viewmodel.kickTimePos;
+  const posRelease = CONFIG.viewmodel.returnTimePos;
+  const rotAttack = CONFIG.viewmodel.kickTime;
+  const rotRelease = CONFIG.viewmodel.returnTime;
+  springX.kick(CONFIG.viewmodel.kickX * kickXMult, posAttack, posRelease);
+  springY.kick(CONFIG.viewmodel.kickY * kickYMult, posAttack, posRelease);
+  springZ.kick(CONFIG.viewmodel.kickZ * kickZMult, posAttack, posRelease);
 
   // 枪体旋转：俯仰 / 偏航 / 滚转，受“其余倍率”影响
-  springRotX.kick(CONFIG.viewmodel.kickPitch * vmRecoil);
-  springRotY.kick((Math.random() < 0.5 ? -1 : 1) * CONFIG.viewmodel.kickYaw * vmRecoil);
-  springRotZ.kick((Math.random() < 0.5 ? -1 : 1) * CONFIG.viewmodel.kickRoll * vmRecoil);
+  springRotX.kick(CONFIG.viewmodel.kickPitch * vmRecoil, rotAttack, rotRelease);
+  springRotY.kick((Math.random() < 0.5 ? -1 : 1) * CONFIG.viewmodel.kickYaw * vmRecoil, rotAttack, rotRelease);
+  springRotZ.kick((Math.random() < 0.5 ? -1 : 1) * CONFIG.viewmodel.kickRoll * vmRecoil, rotAttack, rotRelease);
   fovPunch = CONFIG.viewmodel.fovPunch;
 
   // 中心点偏移：每次开火用本次 viewmodel 后坐峰值方向更新目标
