@@ -69,7 +69,8 @@ AR (COD) 的出厂默认（`DEFAULT_CONFIG`）：
     "holoRingSize": 1.4,
     "holoRingThickness": 14,
     "holoDotSize": 1.5,
-    "holoCrossLength": 28,
+    "holoCrossMode": "center",
+    "holoCrossLength": 56,
     "holoCrossThickness": 12,
     "useModelReticle": true,
     "showImpactPoint": true,
@@ -482,11 +483,11 @@ fireTime      = min(1000, fireTime + curveStep)
 | :--- | :--- |
 | 模板窗口 `holoGlass` | `(0, 总高度, 0.02 + sightOffsetZ)`，`0.034 × 0.026`，`colorWrite: false`、`depthWrite: false`、`stencilRef: 1` |
 | 外圈 `holoRing` | `(0, 总高度, -holoRingDist)`，`0.42 × 0.42` |
-| 十字 `holoCross` | `holoRing` 子节点，4 段 `PlaneGeometry`，中点在圆环半径 `112/256` 上 |
+| 十字 `holoCross` | `holoRing` 子节点，4 段 `PlaneGeometry`，按 `holoCrossMode` 相对圆环半径 `112/256` 布置 |
 | 中心点 `holoDot` | 基准 `(0, 总高度, -60)`，`1.68 × 1.68` |
 
 - `useModelReticle` 复选框切换两套分化：`true`（默认）= 显示 GLB 的 `HoloReticle`、隐藏页面分化；`false` = 隐藏 GLB 分化、显示页面分化。两套都保留，便于对照。
-- `holoRing` 画粗圆环；十字是 `holoCross` 的四段独立平面（外圈子节点），每段中点固定在圆环半径 `112/256` 上，向内外各延伸总长的一半，因此长度不受贴图边界裁剪、可任意加长。样式可调：`holoRingSize`（外圈大小，默认 1.4）、`holoRingThickness`（外圈线宽，默认 14）、`holoDotSize`（红点大小倍率，默认 1.5）、`holoCrossLength`（十字线段总长度，贴图 px，默认 56）、`holoCrossThickness`（十字厚度，贴图 px，默认 12）。贴图 px 与局部长度换算为 `0.42 / 256`。外圈与十字 `renderOrder = 2`、`depthTest: false`、`toneMapped: false`、`fog: false`、`EqualStencilFunc`，只在模板窗口内显示。
+- `holoRing` 画粗圆环；十字是 `holoCross` 的四段独立平面（外圈子节点），长度不受贴图边界裁剪、可任意加长。样式可调：`holoRingSize`（外圈大小，默认 1.4）、`holoRingThickness`（外圈线宽，默认 14）、`holoDotSize`（红点大小倍率，默认 1.5）、`holoCrossMode`（十字位置，默认 `center`）、`holoCrossLength`（十字线段总长度，贴图 px，默认 56）、`holoCrossThickness`（十字厚度，贴图 px，默认 12）。`holoCrossMode` 三种取值：`center` = 线段中点在圆环上，向内外各延伸一半；`outward` = 从圆环向外延伸整段长度，不进入圆环内部；`inward` = 从圆环向内延伸整段长度，不超出圆环外部。贴图 px 与局部长度换算为 `0.42 / 256`。外圈与十字 `renderOrder = 2`、`depthTest: false`、`toneMapped: false`、`fog: false`、`EqualStencilFunc`，只在模板窗口内显示。
 - 页面分化与枪体任何偏移/旋转一起移动；外圈距离滑块 `holoRingDist` 改变 `holoRing.position.z = -dist` 并 `scale = dist / 15`，保持视觉大小。
 - `holoDot` 的基准位置是 `HOLO_DOT_BASE = (0, sightY, -60)`；默认模式下固定在此处，作为弹道参考点。
 - 开启 `holoFollowsBullet` 且开镜时，页面分化的红点与外圈作为一个整体，按 `holoBulletFollow` 的权重移动到真实弹着点投影（0 = 停在枪身基准，1 = 完全跟随弹着点）；两者在各自的成像平面上投影到同一 NDC，因此红点始终位于外圈中心。腰射时整体回到基准位置。GLB 自带分化为固定贴图，不参与跟随；需要跟随效果时把 `useModelReticle` 设为 `false`。
@@ -693,7 +694,7 @@ raycaster.setFromCamera(rayTarget, camera)
 
 `new GUI({ title: '手感调参面板 (ESC解锁调节)', width: 320 })`；`maxHeight: 100vh`、纵向滚动；对 `pointerdown / mousedown / click / contextmenu / wheel` 阻止冒泡（**不拦截 mouseup**，否则滑块会黏住）。
 
-六个文件夹，共 **108 个滑块 + 15 个复选框 + 7 个下拉 + 1 个曲线编辑器**：
+六个文件夹，共 **108 个滑块 + 15 个复选框 + 8 个下拉 + 1 个曲线编辑器**：
 
 ### 预设（顶部，文件夹外）
 
@@ -845,6 +846,7 @@ raycaster.setFromCamera(rayTarget, camera)
 | `holoRingSize` | 外圈大小 | 0.5 | 3.0 | 0.01 |
 | `holoRingThickness` | 外圈厚度 | 2 | 20 | 1 |
 | `holoDotSize` | 红点大小 | 0.3 | 3.0 | 0.01 |
+| `holoCrossMode` | 十字位置 (center / outward / inward) | — | — | 下拉 |
 | `holoCrossLength` | 十字长度 | 0 | 1000 | 1 |
 | `holoCrossThickness` | 十字厚度 | 1 | 64 | 1 |
 | `useModelReticle` | 使用模型自带分化 | — | — | 复选框 |
@@ -886,7 +888,7 @@ raycaster.setFromCamera(rayTarget, camera)
 推送前逐项确认，并更新本文件：
 
 1. 行为 / 参数 / 默认值是否与第 2.1 节一致；
-2. 面板滑块数量与范围是否与第 13 节一致（当前 108 滑块 + 15 复选框 + 7 下拉 + 曲线编辑器），六个预设是否与 2.3 节一致；
+2. 面板滑块数量与范围是否与第 13 节一致（当前 108 滑块 + 15 复选框 + 8 下拉 + 曲线编辑器），六个预设是否与 2.3 节一致；
 3. 新增或删除的交互、HUD、场景元素是否写入对应章节；
 4. 预设列表、localStorage key、迁移/合并规则与保存时机是否与第 2.2 / 2.3 节一致；
 5. `AGENTS.md` 的验证项是否仍成立（控制台无报错、canvas 正常、滑块齐全、预设可切换、交互符合本文件）。
