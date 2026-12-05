@@ -527,7 +527,7 @@ bobY = |sin(phase)| * bobScale
 六个独立弹簧：位移 `springX/Y/Z` 与旋转 `springRotX/Y/Z`，使用可叠加的 `StackedTimedSpring`；中心点偏移仍使用单次 `TimedSpring`。
 
 - 每次开火向对应轴追加一条独立包络；同一轴上的所有活动包络逐点相加，因此连续射击可以叠加并超过单发极值。
-- 开火时，所有仍活动的旧包络都会被重绘：取旧包络当前值作为新起点，丢弃它原来的斜率，在 `envelopeRetargetRatio × (attack + release)` 秒后的时间点回到 0；抵达该时间点后旧包络移除。`envelopeRetargetRatio` 默认 0.5，可调 0–1。
+- 开火时，所有仍活动的旧包络都会被重绘：取旧包络当前值作为新起点，丢弃它原来的斜率，在 `envelopeRetargetRatio × (attack + release)` 秒后的时间点回到 0；抵达该时间点后旧包络移除。`envelopeRetargetRatio` 默认 0.5，可调 0–3；大于 1 时旧包络终点在新包络结束之后（向前延长）。
 - 本次开火的新包络仍按正常规则追加：上升阶段（临界阻尼）`ω = SPRING_SETTLE / T`，`T = kickTime / 1000`（位移使用 `kickTimePos`）；`x(t) = amount·(1 - (1 + ωt)·e^(-ωt))`，在对应计时内到达约 99.3% 的单发包络峰值。
 - 回归阶段（临界阻尼）：`T = returnTime / 1000`（位移使用 `returnTimePos`），从上升段末端的值与速度继续衰减到 0；每条新包络在 `attack + release` 后移除，全部移除后该轴归零。
 - 每次开火：
@@ -743,7 +743,7 @@ raycaster.setFromCamera(rayTarget, camera)
 | `returnTime` | 旋转回归时间 (ms) | 20 | 400 | 10 |
 | `kickTimePos` | 位移上升时间 (ms) | 20 | 300 | 10 |
 | `returnTimePos` | 位移回归时间 (ms) | 20 | 400 | 10 |
-| `envelopeRetargetRatio` | 旧包络终点比例 (新包络时长) | 0 | 1 | 0.01 |
+| `envelopeRetargetRatio` | 旧包络终点比例 (新包络时长) | 0 | 3 | 0.01 |
 | `recenterDelay` | 回正延迟 (ms) | 0 | 2000 | 50 |
 | `twoStageRecovery` | 启用枪模二段回正 | — | — | 复选框 |
 | `recenterFastRatio` | 枪模二段快速比例 | 0.0 | 1.0 | 0.001 |

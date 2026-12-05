@@ -346,7 +346,7 @@ const DEFAULT_CONFIG = {
     returnTime: 160,         // 旋转后座回归零位用时 (ms)
     kickTimePos: 30,         // 位移后座上升（到达峰值）用时 (ms)
     returnTimePos: 160,      // 位移后座回归零位用时 (ms)
-    envelopeRetargetRatio: 0.5, // 开火时旧包络终点移到新包络时长的比例 (0-1)
+    envelopeRetargetRatio: 0.5, // 开火时旧包络终点移到新包络时长的比例 (0-3，>1 = 向前延长)
     recenterDelay: 300,      // 停火后开始回正的延迟 (ms)
     twoStageRecovery: true,  // 启用枪模二段回正
     recenterFastRatio: 0.7,  // 快速段比例 (0..1)
@@ -1936,7 +1936,7 @@ class StackedTimedSpring {
 
     const attack = Math.max(0.001, (attackMs ?? CONFIG.viewmodel.kickTime) / 1000);
     const release = Math.max(0.001, (returnMs ?? CONFIG.viewmodel.returnTime) / 1000);
-    const ratio = THREE.MathUtils.clamp(CONFIG.viewmodel.envelopeRetargetRatio ?? 0.5, 0, 1);
+    const ratio = THREE.MathUtils.clamp(CONFIG.viewmodel.envelopeRetargetRatio ?? 0.5, 0, 3);
     const retargetEnd = Math.max(0.001, ratio * (attack + release));
 
     let currentTotal = 0;
@@ -2400,7 +2400,7 @@ fViewmodel.add(CONFIG.viewmodel, 'randomYaw', 0.0, 0.03, 0.0001).name('偏航随
 fViewmodel.add(CONFIG.viewmodel, 'randomRoll', 0.0, 0.04, 0.0001).name('滚转随机范围');
 fViewmodel.add(CONFIG.viewmodel, 'kickTime', 20, 300, 10).name('旋转上升时间 (ms)');
 fViewmodel.add(CONFIG.viewmodel, 'returnTime', 20, 400, 10).name('旋转回归时间 (ms)');
-fViewmodel.add(CONFIG.viewmodel, 'envelopeRetargetRatio', 0, 1, 0.01).name('旧包络终点比例 (新包络时长)');
+fViewmodel.add(CONFIG.viewmodel, 'envelopeRetargetRatio', 0, 3, 0.01).name('旧包络终点比例 (新包络时长)');
 fViewmodel.add(CONFIG.viewmodel, 'recenterDelay', 0, 2000, 50).name('回正延迟 (ms)');
 const fVmTwoStage = fViewmodel.addFolder('枪模二段回正');
 fVmTwoStage.add(CONFIG.viewmodel, 'twoStageRecovery').name('启用枪模二段回正');
