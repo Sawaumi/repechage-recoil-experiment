@@ -79,6 +79,10 @@ AR (COD) 的出厂默认（`DEFAULT_CONFIG`）：
     "recoveryFastRatio": 0.7,
     "recoveryFastSpeed": 24,
     "recoverySlowSpeed": 3.5,
+    "slowStartMode": "fastEnd",
+    "slowStartTimer": 120,
+    "slowStartRatio": 0.7,
+    "slowDelay": 100,
     "crouchMult": 1,
     "adsMult": 1,
     "smoothingEnabled": false,
@@ -158,6 +162,10 @@ AR (COD) 的出厂默认（`DEFAULT_CONFIG`）：
     "recenterFastRatio": 0.7,
     "recenterFastSpeed": 45,
     "recenterSlowSpeed": 6,
+    "recenterSlowStartMode": "fastEnd",
+    "recenterSlowStartTimer": 120,
+    "recenterSlowStartRatio": 0.7,
+    "recenterSlowDelay": 100,
     "adsKickScale": 0.08,
     "swayAmount": 0.0024,
     "swayRotAmount": 0.003,
@@ -216,6 +224,7 @@ AR (COD) 的出厂默认（`DEFAULT_CONFIG`）：
   - 类型必须与默认值一致（number / boolean / string）；
   - number 必须是有限值；
   - `adsMode` 只接受 `hold` / `toggle`；
+  - `slowStartMode` / `recenterSlowStartMode` 只接受 `fastEnd` / `fastTimer` / `fastRatio`；
   - `vertCurve` / `horizCurve` 逐点校验并按新范围钳制；
   - 缺少的预设键回退出厂值；解析失败、存储不可用（隐私模式等）时静默回退。
 - 保存时机：本地开发下，所有值控件（滑块 / 复选框 / 下拉）、曲线拖拽/增删与预设切换都会立即：
@@ -393,7 +402,14 @@ fireTime      = min(1000, fireTime + curveStep)
 2. 注入：`alpha = 1 - exp(-kickSnappiness * dt)`，`step = pending * alpha` 加到相机与 `accumulatedPitch` / `accumulatedYaw`，并从 pending 扣除。
 3. 回正：仅由 `timeSinceLastShot * 1000 > recoveryDelay`（`recoveryDelay` 单位 ms）启动，**不再检查是否按住左键**；启动后 `shotCount = 0`，`accumulatedPitch` 与 `accumulatedYaw` 同步扣除。
    - 单段（`twoStageRecovery = false`）：按 `recoverySpeed` 指数衰减。
-   - 二段（`twoStageRecovery = true`）：回正开始时把当前 `accumulatedPitch/Yaw` 按 `recoveryFastRatio` 拆成快速池与缓慢池，之后分别以 `recoveryFastSpeed` / `recoverySlowSpeed` 指数衰减；新注入的后坐力按同样比例加入两池，鼠标压枪抵扣时两池按比例同步缩放。`recoveryFastRatio = 0.7` 表示约 70% 走快速段、30% 走缓慢段，快速段先完成，缓慢段形成长尾。
+   - 二段（`twoStageRecovery = true`）：回正开始时把当前 `accumulatedPitch/Yaw` 按 `recoveryFastRatio` 拆成快速池与缓慢池。
+     - 快速池从默认 `recoveryDelay` 后立即以 `recoveryFastSpeed` 指数衰减。
+     - 缓慢池在慢速段起点前保持不动；起点由 `slowStartMode` 选择：
+       - `fastEnd`：快速池剩余 ≤ 1%；
+       - `fastTimer`：快速段开始后经过 `slowStartTimer` ms；
+       - `fastRatio`：快速池完成 `slowStartRatio` 比例。
+     - 起点满足后再等待 `slowDelay` ms，缓慢池才开始以 `recoverySlowSpeed` 指数衰减。
+     - 新注入的后坐力按同样比例加入两池；鼠标压枪抵扣时两池与快速池初始参考值按比例同步缩放。
 4. 俯仰再次 clamp。
 
 ---
@@ -483,7 +499,11 @@ bobY = |sin(phase)| * bobScale
 - 枪体旋转 = `(弹簧值 + drift) × adsKickScale`；ADS 时随机扰动与后座一起按 `adsKickScale` 缩小。
 - 距上次开火 `timeSinceLastShot * 1000 > recenterDelay` 时（不检查是否按住左键），drift 回正到 0，实现总 viewmodel 回正。
 - 单段（`twoStageRecovery = false`）：以 `returnTime` 的时标指数回正。
-- 二段（`twoStageRecovery = true`）：回正开始时把当前 drift 按 `recenterFastRatio` 拆成快速池与缓慢池，分别以 `recenterFastSpeed` / `recenterSlowSpeed` 指数衰减；新开火会重置回正状态，下一次回正重新拆分。`recenterFastRatio = 0.7` 表示约 70% 快速、30% 缓慢。
+- 二段（`twoStageRecovery = true`）：回正开始时把当前 drift 按 `recenterFastRatio` 拆成快速池与缓慢池。
+  - 快速池从默认 `recenterDelay` 后立即以 `recenterFastSpeed` 指数衰减。
+  - 缓慢池在慢速段起点前保持不动；起点由 `recenterSlowStartMode` 选择：`fastEnd`（快速池剩余 ≤ 1%）、`fastTimer`（快速段开始后经过 `recenterSlowStartTimer` ms）、`fastRatio`（快速池完成 `recenterSlowStartRatio` 比例）。
+  - 起点满足后再等待 `recenterSlowDelay` ms，缓慢池才开始以 `recenterSlowSpeed` 衰减。
+  - 新开火会重置回正状态，下一次回正重新拆分。
 - 四个轴共用 `kickTime` / `returnTime`；`recenterDelay` 控制回正开始时间。
 
 每次开火（`fireShot`）：
@@ -601,7 +621,7 @@ raycaster.setFromCamera(rayTarget, camera)
 
 `new GUI({ title: '手感调参面板 (ESC解锁调节)', width: 320 })`；`maxHeight: 100vh`、纵向滚动；对 `pointerdown / mousedown / click / contextmenu / wheel` 阻止冒泡（**不拦截 mouseup**，否则滑块会黏住）。
 
-六个文件夹，共 **67 个滑块 + 10 个复选框 + 3 个下拉 + 1 个曲线编辑器**：
+六个文件夹，共 **73 个滑块 + 10 个复选框 + 5 个下拉 + 1 个曲线编辑器**：
 
 ### 预设（顶部，文件夹外）
 
@@ -630,6 +650,10 @@ raycaster.setFromCamera(rayTarget, camera)
 | `recoveryFastRatio` | 视角二段快速比例 | 0.0 | 1.0 | 0.01 |
 | `recoveryFastSpeed` | 视角二段快速速度 | 0.5 | 80.0 | 0.5 |
 | `recoverySlowSpeed` | 视角二段缓慢速度 | 0.2 | 20.0 | 0.1 |
+| `slowStartMode` | 慢速段起点 (fastEnd / fastTimer / fastRatio) | — | — | 下拉 |
+| `slowStartTimer` | 快速段计时 (ms) | 0 | 1000 | 10 |
+| `slowStartRatio` | 快速段完成比例 | 0.0 | 1.0 | 0.01 |
+| `slowDelay` | 慢速段独立延迟 (ms) | 0 | 1000 | 10 |
 | `crouchMult` | 下蹲减后坐倍率 | 0.3 | 1.0 | 0.02 |
 | `adsMult` | 开镜减后坐倍率 | 0.3 | 1.0 | 0.02 |
 | `smoothingEnabled` | 启用跟枪减抖 | — | — | 复选框 |
@@ -664,6 +688,10 @@ raycaster.setFromCamera(rayTarget, camera)
 | `recenterFastRatio` | 枪模二段快速比例 | 0.0 | 1.0 | 0.01 |
 | `recenterFastSpeed` | 枪模二段快速速度 | 0.5 | 80.0 | 0.5 |
 | `recenterSlowSpeed` | 枪模二段缓慢速度 | 0.2 | 20.0 | 0.1 |
+| `recenterSlowStartMode` | 慢速段起点 (fastEnd / fastTimer / fastRatio) | — | — | 下拉 |
+| `recenterSlowStartTimer` | 快速段计时 (ms) | 0 | 1000 | 10 |
+| `recenterSlowStartRatio` | 快速段完成比例 | 0.0 | 1.0 | 0.01 |
+| `recenterSlowDelay` | 慢速段独立延迟 (ms) | 0 | 1000 | 10 |
 | `adsKickScale` | 开镜扰动保留 | 0.0 | 1.0 | 0.01 |
 | `swayAmount` | 甩枪惯性 | 0.0 | 0.005 | 0.0002 |
 | `swayRotAmount` | 甩枪偏转幅度 | 0.0 | 0.008 | 0.0002 |
@@ -745,7 +773,7 @@ raycaster.setFromCamera(rayTarget, camera)
 推送前逐项确认，并更新本文件：
 
 1. 行为 / 参数 / 默认值是否与第 2.1 节一致；
-2. 面板滑块数量与范围是否与第 13 节一致（当前 67 滑块 + 10 复选框 + 3 下拉 + 曲线编辑器），六个预设是否与 2.3 节一致；
+2. 面板滑块数量与范围是否与第 13 节一致（当前 73 滑块 + 10 复选框 + 5 下拉 + 曲线编辑器），六个预设是否与 2.3 节一致；
 3. 新增或删除的交互、HUD、场景元素是否写入对应章节；
 4. 预设列表、localStorage key、迁移/合并规则与保存时机是否与第 2.2 / 2.3 节一致；
 5. `AGENTS.md` 的验证项是否仍成立（控制台无报错、canvas 正常、滑块齐全、预设可切换、交互符合本文件）。

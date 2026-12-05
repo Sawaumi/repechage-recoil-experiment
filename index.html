@@ -280,6 +280,10 @@ const DEFAULT_CONFIG = {
     recoveryFastRatio: 0.7,  // 快速段比例 (0..1)
     recoveryFastSpeed: 24,   // 快速段回正速度 (1/s)
     recoverySlowSpeed: 3.5,  // 缓慢段回正速度 (1/s)
+    slowStartMode: 'fastEnd',// 慢速段起点：fastEnd / fastTimer / fastRatio
+    slowStartTimer: 120,     // fastTimer 模式：快速段计时 (ms)
+    slowStartRatio: 0.7,     // fastRatio 模式：快速段完成比例 (0..1)
+    slowDelay: 100,          // 慢速段独立延迟 (ms)
     crouchMult: 1.0,         // 下蹲后坐力倍率
     adsMult: 1.0,            // 开镜后坐力倍率
     smoothingEnabled: false, // 跟枪减抖总开关（false = 关闭机制）
@@ -320,6 +324,10 @@ const DEFAULT_CONFIG = {
     recenterFastRatio: 0.7,  // 快速段比例 (0..1)
     recenterFastSpeed: 45,   // 快速段回正速度 (1/s)
     recenterSlowSpeed: 6,    // 缓慢段回正速度 (1/s)
+    recenterSlowStartMode: 'fastEnd', // 慢速段起点：fastEnd / fastTimer / fastRatio
+    recenterSlowStartTimer: 120,      // fastTimer 模式：快速段计时 (ms)
+    recenterSlowStartRatio: 0.7,      // fastRatio 模式：快速段完成比例 (0..1)
+    recenterSlowDelay: 100,           // 慢速段独立延迟 (ms)
     adsKickScale: 0.08,      // ADS 时枪模扰动保留比例（瞄具回中，仅留微小扰动）
     swayAmount: 0.0024,      // 甩枪惯性幅度
     swayRotAmount: 0.003,    // 甩枪时枪模的偏转角幅度（带动机瞄在画面内偏转）
@@ -818,6 +826,8 @@ function mergeSavedConfig(target, source) {
         if (saved === 'hold' || saved === 'toggle') target[key] = saved;
       } else if (key === 'fireMode') {
         if (saved === 'auto' || saved === 'semi') target[key] = saved;
+      } else if (key === 'slowStartMode' || key === 'recenterSlowStartMode') {
+        if (saved === 'fastEnd' || saved === 'fastTimer' || saved === 'fastRatio') target[key] = saved;
       } else {
         target[key] = saved;
       }
@@ -1673,6 +1683,11 @@ let camFastPitch = 0;
 let camSlowPitch = 0;
 let camFastYaw = 0;
 let camSlowYaw = 0;
+let camFastInitPitch = 0;
+let camFastInitYaw = 0;
+let camStageElapsed = 0;
+let camSlowStarted = false;
+let camSlowDelayTimer = -1;
 let vmTwoStageActive = false;
 let vmFastPitch = 0;
 let vmSlowPitch = 0;
@@ -1680,6 +1695,12 @@ let vmFastYaw = 0;
 let vmSlowYaw = 0;
 let vmFastRoll = 0;
 let vmSlowRoll = 0;
+let vmFastInitPitch = 0;
+let vmFastInitYaw = 0;
+let vmFastInitRoll = 0;
+let vmStageElapsed = 0;
+let vmSlowStarted = false;
+let vmSlowDelayTimer = -1;
 let fireTime = 0;          // 连续开火累计时间 (ms)，驱动后坐力曲线
 let fireCooldown = 0;
 
@@ -1841,6 +1862,10 @@ fCamTwoStage.add(CONFIG.recoil, 'twoStageRecovery').name('启用视角二段回�
 fCamTwoStage.add(CONFIG.recoil, 'recoveryFastRatio', 0.0, 1.0, 0.01).name('快速段比例');
 fCamTwoStage.add(CONFIG.recoil, 'recoveryFastSpeed', 0.5, 80.0, 0.5).name('快速段速度');
 fCamTwoStage.add(CONFIG.recoil, 'recoverySlowSpeed', 0.2, 20.0, 0.1).name('缓慢段速度');
+fCamTwoStage.add(CONFIG.recoil, 'slowStartMode', ['fastEnd', 'fastTimer', 'fastRatio']).name('慢速段起点');
+fCamTwoStage.add(CONFIG.recoil, 'slowStartTimer', 0, 1000, 10).name('快速段计时 (ms)');
+fCamTwoStage.add(CONFIG.recoil, 'slowStartRatio', 0.0, 1.0, 0.01).name('快速段完成比例');
+fCamTwoStage.add(CONFIG.recoil, 'slowDelay', 0, 1000, 10).name('慢速段独立延迟 (ms)');
 fCamTwoStage.open();
 fRecoil.add(CONFIG.recoil, 'crouchMult', 0.3, 1.0, 0.02).name('下蹲减后坐倍率');
 fRecoil.add(CONFIG.recoil, 'adsMult', 0.3, 1.0, 0.02).name('开镜减后坐倍率');
@@ -1871,6 +1896,10 @@ fVmTwoStage.add(CONFIG.viewmodel, 'twoStageRecovery').name('启用枪模二段�
 fVmTwoStage.add(CONFIG.viewmodel, 'recenterFastRatio', 0.0, 1.0, 0.01).name('快速段比例');
 fVmTwoStage.add(CONFIG.viewmodel, 'recenterFastSpeed', 0.5, 80.0, 0.5).name('快速段速度');
 fVmTwoStage.add(CONFIG.viewmodel, 'recenterSlowSpeed', 0.2, 20.0, 0.1).name('缓慢段速度');
+fVmTwoStage.add(CONFIG.viewmodel, 'recenterSlowStartMode', ['fastEnd', 'fastTimer', 'fastRatio']).name('慢速段起点');
+fVmTwoStage.add(CONFIG.viewmodel, 'recenterSlowStartTimer', 0, 1000, 10).name('快速段计时 (ms)');
+fVmTwoStage.add(CONFIG.viewmodel, 'recenterSlowStartRatio', 0.0, 1.0, 0.01).name('快速段完成比例');
+fVmTwoStage.add(CONFIG.viewmodel, 'recenterSlowDelay', 0, 1000, 10).name('慢速段独立延迟 (ms)');
 fVmTwoStage.open();
 fViewmodel.add(CONFIG.viewmodel, 'adsKickScale', 0.0, 1.0, 0.01).name('开镜扰动保留');
 fViewmodel.add(CONFIG.viewmodel, 'swayAmount', 0.0, 0.005, 0.0002).name('甩枪惯性');
@@ -2665,6 +2694,7 @@ function update(dt) {
       const scale = accumulatedPitch / prev;
       camFastPitch *= scale;
       camSlowPitch *= scale;
+      camFastInitPitch *= scale;
     }
   }
   if (dYaw !== 0 && accumulatedYaw !== 0 && Math.sign(dYaw) !== Math.sign(accumulatedYaw)) {
@@ -2675,6 +2705,7 @@ function update(dt) {
       const scale = accumulatedYaw / prev;
       camFastYaw *= scale;
       camSlowYaw *= scale;
+      camFastInitYaw *= scale;
     }
   }
 
@@ -2705,15 +2736,63 @@ function update(dt) {
         vmSlowYaw = driftYaw * (1 - ratio);
         vmFastRoll = driftRoll * ratio;
         vmSlowRoll = driftRoll * (1 - ratio);
+        vmFastInitPitch = vmFastPitch;
+        vmFastInitYaw = vmFastYaw;
+        vmFastInitRoll = vmFastRoll;
+        vmStageElapsed = 0;
+        vmSlowStarted = false;
+        vmSlowDelayTimer = -1;
       }
+
+      // 快速段：从默认回正延迟开始，立即指数衰减
       const kf = Math.exp(-Math.max(0, CONFIG.viewmodel.recenterFastSpeed) * dt);
-      const ks = Math.exp(-Math.max(0, CONFIG.viewmodel.recenterSlowSpeed) * dt);
       vmFastPitch *= kf;
-      vmSlowPitch *= ks;
       vmFastYaw *= kf;
-      vmSlowYaw *= ks;
       vmFastRoll *= kf;
-      vmSlowRoll *= ks;
+
+      // 快速段整体完成度（取各轴中最低者）
+      let progress = 1;
+      if (Math.abs(vmFastInitPitch) > 1e-9) {
+        progress = Math.min(progress, 1 - Math.abs(vmFastPitch / vmFastInitPitch));
+      }
+      if (Math.abs(vmFastInitYaw) > 1e-9) {
+        progress = Math.min(progress, 1 - Math.abs(vmFastYaw / vmFastInitYaw));
+      }
+      if (Math.abs(vmFastInitRoll) > 1e-9) {
+        progress = Math.min(progress, 1 - Math.abs(vmFastRoll / vmFastInitRoll));
+      }
+      progress = THREE.MathUtils.clamp(progress, 0, 1);
+
+      // 慢速段起点：快速段结束 / 快速段计时 / 快速段完成比例，再叠加慢速段独立延迟
+      vmStageElapsed += dt;
+      if (!vmSlowStarted) {
+        let startCond = false;
+        if (CONFIG.viewmodel.recenterSlowStartMode === 'fastTimer') {
+          startCond = vmStageElapsed >= Math.max(0, CONFIG.viewmodel.recenterSlowStartTimer) / 1000;
+        } else if (CONFIG.viewmodel.recenterSlowStartMode === 'fastRatio') {
+          startCond = progress >= THREE.MathUtils.clamp(CONFIG.viewmodel.recenterSlowStartRatio, 0, 1);
+        } else {
+          startCond = progress >= 0.99;
+        }
+        if (startCond) {
+          if (vmSlowDelayTimer < 0) {
+            vmSlowDelayTimer = Math.max(0, CONFIG.viewmodel.recenterSlowDelay) / 1000;
+          }
+          vmSlowDelayTimer -= dt;
+          if (vmSlowDelayTimer <= 0) vmSlowStarted = true;
+        } else {
+          vmSlowDelayTimer = -1;
+        }
+      }
+
+      // 缓慢段：未到起点前保持不动，到点后指数衰减
+      if (vmSlowStarted) {
+        const ks = Math.exp(-Math.max(0, CONFIG.viewmodel.recenterSlowSpeed) * dt);
+        vmSlowPitch *= ks;
+        vmSlowYaw *= ks;
+        vmSlowRoll *= ks;
+      }
+
       driftPitch = vmFastPitch + vmSlowPitch;
       driftYaw = vmFastYaw + vmSlowYaw;
       driftRoll = vmFastRoll + vmSlowRoll;
@@ -2747,6 +2826,8 @@ function update(dt) {
       camSlowPitch += stepP * (1 - ratio);
       camFastYaw += stepY * ratio;
       camSlowYaw += stepY * (1 - ratio);
+      camFastInitPitch += stepP * ratio;
+      camFastInitYaw += stepY * ratio;
     }
     pendingPitch -= stepP;
     pendingYaw -= stepY;
@@ -2763,13 +2844,58 @@ function update(dt) {
         camSlowPitch = accumulatedPitch * (1 - ratio);
         camFastYaw = accumulatedYaw * ratio;
         camSlowYaw = accumulatedYaw * (1 - ratio);
+        camFastInitPitch = camFastPitch;
+        camFastInitYaw = camFastYaw;
+        camStageElapsed = 0;
+        camSlowStarted = false;
+        camSlowDelayTimer = -1;
       }
+
+      // 快速段：从默认回正延迟开始，立即指数衰减
       const kf = Math.exp(-Math.max(0, CONFIG.recoil.recoveryFastSpeed) * dt);
-      const ks = Math.exp(-Math.max(0, CONFIG.recoil.recoverySlowSpeed) * dt);
       camFastPitch *= kf;
-      camSlowPitch *= ks;
       camFastYaw *= kf;
-      camSlowYaw *= ks;
+
+      // 快速段整体完成度（取各轴中最低者，确保所有轴都达到条件）
+      let progress = 1;
+      if (Math.abs(camFastInitPitch) > 1e-9) {
+        progress = Math.min(progress, 1 - Math.abs(camFastPitch / camFastInitPitch));
+      }
+      if (Math.abs(camFastInitYaw) > 1e-9) {
+        progress = Math.min(progress, 1 - Math.abs(camFastYaw / camFastInitYaw));
+      }
+      progress = THREE.MathUtils.clamp(progress, 0, 1);
+
+      // 慢速段起点：快速段结束 / 快速段计时 / 快速段完成比例，再叠加慢速段独立延迟
+      camStageElapsed += dt;
+      if (!camSlowStarted) {
+        let startCond = false;
+        if (CONFIG.recoil.slowStartMode === 'fastTimer') {
+          startCond = camStageElapsed >= Math.max(0, CONFIG.recoil.slowStartTimer) / 1000;
+        } else if (CONFIG.recoil.slowStartMode === 'fastRatio') {
+          startCond = progress >= THREE.MathUtils.clamp(CONFIG.recoil.slowStartRatio, 0, 1);
+        } else {
+          // fastEnd：快速段剩余 <= 1%
+          startCond = progress >= 0.99;
+        }
+        if (startCond) {
+          if (camSlowDelayTimer < 0) {
+            camSlowDelayTimer = Math.max(0, CONFIG.recoil.slowDelay) / 1000;
+          }
+          camSlowDelayTimer -= dt;
+          if (camSlowDelayTimer <= 0) camSlowStarted = true;
+        } else {
+          camSlowDelayTimer = -1;
+        }
+      }
+
+      // 缓慢段：未到起点前保持不动，到点后指数衰减
+      if (camSlowStarted) {
+        const ks = Math.exp(-Math.max(0, CONFIG.recoil.recoverySlowSpeed) * dt);
+        camSlowPitch *= ks;
+        camSlowYaw *= ks;
+      }
+
       const newPitch = camFastPitch + camSlowPitch;
       const newYaw = camFastYaw + camSlowYaw;
       const stepP = accumulatedPitch - newPitch;
