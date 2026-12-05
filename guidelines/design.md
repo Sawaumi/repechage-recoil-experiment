@@ -565,7 +565,7 @@ bobY = |sin(phase)| * bobScale
 - `viewmodelRecoilMult` 面板名称改为“其余倍率”（0–2，步长 0.001），只作用于旋转与随机扰动，默认 1.0。
 - 枪体位置 = `base + sway + bob + (springX, springY, springZ) × adsKickScale + pivotOffset`。
 - 枪体旋转 = `(旋转弹簧值 + drift) × adsKickScale`；ADS 时随机扰动、旋转后座与三轴位移一起按 `adsKickScale` 缩小。
-- 枪模二段回正：位移三轴与旋转三轴各自独立，一段使用该轴的默认 `StackedTimedSpring` 包络；满足起点判据后，二段从当前总值按固定速度线性降到 0，并清空该轴包络。
+- 枪模二段回正：位移三轴与旋转三轴各自独立，一段使用该轴的默认 `StackedTimedSpring` 包络；满足起点判据后，二段从当前总值按固定速度线性降到 0，并清空该轴包络。二段只在 `firing = false` 时评估；开火期间一段正常叠加，不会被二段冻结成 `base` 再继续叠新后坐。
   - 起点判据：`fastEnd` = `|spring| ≤ 1% × 本发峰值`；`fastTimer` = 距最近一次 kick 的时长 ≥ 计时；`fastRatio` = `|spring| ≤ ratio × 本发峰值`。ratio 的分母是本发该轴 kick 的包络峰值。
   - 位移组使用 `vmPosTailMode / vmPosTailTimer / vmPosTailRatio / vmPosTailSpeed`（m/s）；旋转组使用 `vmRotTailMode / vmRotTailTimer / vmRotTailRatio / vmRotTailSpeed`（rad/s）。
   - 旋转二段的总值 = `springRotX/Y/Z + driftPitch/Yaw/Roll`；触发后两者合并为同一个线性尾段，drift 归零。位移二段总值 = `springX/Y/Z`。

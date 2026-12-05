@@ -3628,7 +3628,7 @@ function updateViewmodelTails(dt) {
     }
 
     tail.sinceShot += dt;
-    if (useTwoStage && tail.peak > 1e-9 && tail.sinceShot >= posAttack) {
+    if (useTwoStage && !firing && tail.peak > 1e-9 && tail.sinceShot >= posAttack) {
       const ratio = Math.abs(spring.value) / tail.peak;
       const mode = CONFIG.viewmodel.vmPosTailMode;
       let start = false;
@@ -3671,7 +3671,7 @@ function updateViewmodelTails(dt) {
     }
 
     tail.sinceShot += dt;
-    if (useTwoStage && tail.peak > 1e-9 && tail.sinceShot >= rotAttack) {
+    if (useTwoStage && !firing && tail.peak > 1e-9 && tail.sinceShot >= rotAttack) {
       const ratio = Math.abs(spring.value) / tail.peak;
       const mode = CONFIG.viewmodel.vmRotTailMode;
       let start = false;
