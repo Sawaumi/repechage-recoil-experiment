@@ -239,6 +239,7 @@ const DEFAULT_CONFIG = {
     adsFov: 45,
     adsLerpSpeed: 10.0,      // 开镜速度
     adsMode: 'toggle',       // 开镜模式：hold = 按住右键，toggle = 按一下切换
+    holoFollowsBullet: false, // false = 子弹追全息准星；true = 开镜时全息准星追枪口弹着点（腰射不变）
     holoBulletFollow: 1.0,   // 开镜时子弹跟随全息瞄点的权重 (0 = 纯屏幕中心, 1 = 100% 跟随)
     hipBulletFollow: 1.0,    // 腰射时子弹跟随枪体指向的权重 (0 = 纯屏幕中心, 1 = 100% 跟随)
     holoRingDist: 60         // 全息外圈成像距离 (m)，调整时按比例缩放保持视觉大小
@@ -1141,6 +1142,8 @@ const gun = new THREE.Group();
 viewmodelRoot.add(gun);
 
 const sightY = 0.145;                                   // 全息镜窗口中心（枪模局部高度）
+const HOLO_DOT_BASE = new THREE.Vector3(0, sightY, -60); // 全息中心红点的基准局部位置
+const MUZZLE_LOCAL = new THREE.Vector3(0, 0.008, -0.66); // 枪口局部位置（枪管轴线前端）
 const hipPos = new THREE.Vector3(0.22, -0.22, -0.45);
 const adsPos = new THREE.Vector3(0.0, -sightY, -0.32);  // adsPos.y = -sightY，开镜时镜窗对到画面中心
 const hipRot = new THREE.Euler(0, 0, -0.012);            // 腰射也正对前方（仅保留轻微侧倾）
@@ -1302,7 +1305,7 @@ function applyHoloRingDist() {
   applyHoloRingDist();
 
   holoDot = new THREE.Mesh(new THREE.PlaneGeometry(1.68, 1.68), holoMat(makeHoloDotTexture()));
-  holoDot.position.set(0, sightY, -60);
+  holoDot.position.copy(HOLO_DOT_BASE);
   holoDot.renderOrder = 2;
   gun.add(holoDot);
 
@@ -1719,6 +1722,7 @@ fAim.add(CONFIG.aim, 'hipFov', 60, 110, 1).name('腰射 FOV');
 fAim.add(CONFIG.aim, 'adsFov', 30, 75, 1).name('开镜 FOV');
 fAim.add(CONFIG.aim, 'adsLerpSpeed', 5.0, 30.0, 1.0).name('开镜速度');
 fAim.add(CONFIG.aim, 'adsMode', ['hold', 'toggle']).name('开镜模式 (hold / toggle)');
+fAim.add(CONFIG.aim, 'holoFollowsBullet').name('全息准星跟随弹着点');
 fAim.add(CONFIG.aim, 'holoBulletFollow', 0.0, 1.0, 0.05).name('全息弹道跟随权重');
 fAim.add(CONFIG.aim, 'hipBulletFollow', 0.0, 1.0, 0.05).name('腰射跟随权重');
 fAim.add(CONFIG.aim, 'holoRingDist', 5, 60, 1).name('外圈成像距离')
@@ -2100,7 +2104,13 @@ const raycaster = new THREE.Raycaster();
 raycaster.far = 120;
 const centerNDC = new THREE.Vector2(0, 0);   // 腰射弹道 = 屏幕中心
 const rayTarget = new THREE.Vector2(0, 0);   // 实际射线 NDC（开镜跟随机瞄）
-const reticleNDC = new THREE.Vector3();
+const hipNDC = new THREE.Vector2(0, 0);
+const holoBaseWorld = new THREE.Vector3();
+const aimProj = new THREE.Vector3();
+const hipRayOrigin = new THREE.Vector3();
+const hipRayDir = new THREE.Vector3();
+const muzzleWorld = new THREE.Vector3();
+const muzzleDir = new THREE.Vector3();
 
 function flashTarget(mesh) {
   const mat = mesh.material;
@@ -2109,9 +2119,15 @@ function flashTarget(mesh) {
   targetFlash.push({ mat: mat, until: performance.now() + 80 });
 }
 
+// 全息红点的基准投影（始终使用未位移的基准点，避免“准星跟随弹着点”时产生反馈）
+function holoBaseNDC() {
+  holoBaseWorld.copy(HOLO_DOT_BASE).applyMatrix4(gun.matrixWorld);
+  return aimProj.copy(holoBaseWorld).project(camera);
+}
+
 function computeAimNDC() {
-  // 弹道按权重跟随枪体上的全息瞄点：腰射用 hipBulletFollow，开镜用 holoBulletFollow，
-  // 随 adsT 在两者之间过渡。
+  // 默认模式：弹道按权重跟随枪体上的全息瞄点，腰射用 hipBulletFollow、
+  // 开镜用 holoBulletFollow，随 adsT 在两者之间过渡。
   rayTarget.copy(centerNDC);
   const followWeight = THREE.MathUtils.lerp(
     CONFIG.aim.hipBulletFollow,
@@ -2119,18 +2135,55 @@ function computeAimNDC() {
     adsT
   );
   if (holoDot && followWeight > 0.01) {
-    holoDot.getWorldPosition(reticleNDC).project(camera);
+    const ndc = holoBaseNDC();
     rayTarget.set(
-      THREE.MathUtils.lerp(0, reticleNDC.x, followWeight),
-      THREE.MathUtils.lerp(0, reticleNDC.y, followWeight)
+      THREE.MathUtils.lerp(0, ndc.x, followWeight),
+      THREE.MathUtils.lerp(0, ndc.y, followWeight)
     );
   }
   return rayTarget;
 }
 
-function hitscan() {
+function computeHipAimNDC() {
+  // 腰射弹道保持原有逻辑；即使开镜时全息点被移到弹着点，也不会污染腰射基准。
+  hipNDC.copy(centerNDC);
+  const followWeight = CONFIG.aim.hipBulletFollow;
+  if (holoDot && followWeight > 0.01) {
+    const ndc = holoBaseNDC();
+    hipNDC.set(
+      THREE.MathUtils.lerp(0, ndc.x, followWeight),
+      THREE.MathUtils.lerp(0, ndc.y, followWeight)
+    );
+  }
+  return hipNDC;
+}
+
+// 统一设置弹道射线：
+// - 默认：从相机出发，按权重追全息红点（原逻辑）。
+// - holoFollowsBullet：腰射保持原逻辑；开镜从枪口沿枪管方向发射，并随 adsT 混合。
+function updateAimRay() {
   camera.updateMatrixWorld(true);
-  raycaster.setFromCamera(computeAimNDC(), camera);
+  gun.updateMatrixWorld(true);
+
+  if (!CONFIG.aim.holoFollowsBullet) {
+    raycaster.setFromCamera(computeAimNDC(), camera);
+    return;
+  }
+
+  raycaster.setFromCamera(computeHipAimNDC(), camera);
+  if (adsT <= 0.001) return;
+
+  hipRayOrigin.copy(raycaster.ray.origin);
+  hipRayDir.copy(raycaster.ray.direction);
+  muzzleWorld.copy(MUZZLE_LOCAL).applyMatrix4(gun.matrixWorld);
+  muzzleDir.set(0, 0, -1).transformDirection(gun.matrixWorld);
+
+  raycaster.ray.origin.lerpVectors(hipRayOrigin, muzzleWorld, adsT);
+  raycaster.ray.direction.copy(hipRayDir).lerp(muzzleDir, adsT).normalize();
+}
+
+function hitscan() {
+  updateAimRay();
   const hits = raycaster.intersectObjects(collidables, false);
   if (!hits.length) return;
 
@@ -2150,10 +2203,9 @@ function hitscan() {
   }
 }
 
-// 实际预测命中点：与开火完全相同的射线（含瞄具跟随权重），每帧投影到 HUD
+// 实际预测命中点：与开火完全相同的射线，每帧投影到 HUD
 function updateImpactMarker() {
-  camera.updateMatrixWorld(true);
-  raycaster.setFromCamera(computeAimNDC(), camera);
+  updateAimRay();
   const hits = raycaster.intersectObjects(collidables, false);
   if (!hits.length) {
     impactEl.style.opacity = '0';
@@ -2164,6 +2216,56 @@ function updateImpactMarker() {
   const y = (-p.y * 0.5 + 0.5) * window.innerHeight;
   impactEl.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
   impactEl.style.opacity = '1';
+}
+
+/* ---- 全息准星跟随弹着点（仅开镜） ---- */
+const holoRaycaster = new THREE.Raycaster();
+const holoTargetNDC = new THREE.Vector2();
+const holoTargetVec = new THREE.Vector3();
+const holoRayOriginLocal = new THREE.Vector3();
+const holoRayDirLocal = new THREE.Vector3();
+const holoGunInverse = new THREE.Matrix4();
+const holoDotDisplaced = new THREE.Vector3();
+
+function updateHoloReticle() {
+  if (!holoDot) return;
+  if (!CONFIG.aim.holoFollowsBullet || adsT <= 0.001) {
+    holoDot.position.copy(HOLO_DOT_BASE);
+    return;
+  }
+
+  // 用当前帧的完整层级更新，保证准星落点与画面一致
+  yawObject.updateMatrixWorld(true);
+
+  // 用与开火完全相同的射线求真实弹着点；弹着点随目标距离产生视差，
+  // 必须投影真实命中点，不能用枪口射线的远端近似。
+  updateAimRay();
+  const hits = raycaster.intersectObjects(collidables, false);
+  if (hits.length) {
+    holoTargetVec.copy(hits[0].point);
+  } else {
+    holoTargetVec.copy(raycaster.ray.origin)
+      .addScaledVector(raycaster.ray.direction, raycaster.far);
+  }
+  holoTargetVec.project(camera);
+
+  // 求 gun 局部 z = 基准平面 上、投影到该 NDC 的点，保持红点视觉大小不变
+  holoTargetNDC.set(holoTargetVec.x, holoTargetVec.y);
+  holoRaycaster.setFromCamera(holoTargetNDC, camera);
+  holoGunInverse.copy(gun.matrixWorld).invert();
+  holoRayOriginLocal.copy(holoRaycaster.ray.origin).applyMatrix4(holoGunInverse);
+  holoRayDirLocal.copy(holoRaycaster.ray.direction).transformDirection(holoGunInverse);
+
+  const denom = holoRayDirLocal.z;
+  if (Math.abs(denom) > 1e-6) {
+    const t = (HOLO_DOT_BASE.z - holoRayOriginLocal.z) / denom;
+    if (t > 0) {
+      holoDotDisplaced.copy(holoRayOriginLocal).addScaledVector(holoRayDirLocal, t);
+      holoDot.position.copy(HOLO_DOT_BASE).lerp(holoDotDisplaced, adsT);
+      return;
+    }
+  }
+  holoDot.position.copy(HOLO_DOT_BASE);
 }
 
 /* =====================================================================
@@ -2537,7 +2639,10 @@ function update(dt) {
   frameDX = 0;
   frameDY = 0;
 
-  /* ---- 12.14 实际预测命中点 ---- */
+  /* ---- 12.14 全息准星跟随弹着点（仅开镜） ---- */
+  updateHoloReticle();
+
+  /* ---- 12.15 实际预测命中点 ---- */
   updateImpactMarker();
 }
 
