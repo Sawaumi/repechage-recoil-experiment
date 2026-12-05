@@ -77,6 +77,7 @@ AR (COD) 的出厂默认（`DEFAULT_CONFIG`）：
     "showCenterCross": true
   },
   "recoil": {
+    "enabled": true,
     "rpm": 850,
     "fireMode": "auto",
     "firstShotMult": 1.85,
@@ -160,6 +161,7 @@ AR (COD) 的出厂默认（`DEFAULT_CONFIG`）：
     ]
   },
   "viewmodel": {
+    "recoilEnabled": true,
     "viewmodelPosX": 0,
     "viewmodelPosY": 0,
     "viewmodelPosZ": 0,
@@ -414,6 +416,8 @@ dPitch    =  frameDY * sens
 
 状态：`pendingPitch`、`pendingYaw`、`accumulatedPitch`、`accumulatedYaw`、`shotCount`、`timeSinceLastShot`、`fireCooldown`、`fireMode`、`semiShotQueued`。
 
+- `recoil.enabled` 是视角后坐总开关。关闭时不注入 `pendingPitch/Yaw`、不执行自动回正；从开切到关时立即从相机扣掉当前 `accumulatedPitch/Yaw`，并清空 pending 与二段回正状态。鼠标视角本身不受影响。
+
 开火节奏：`fireCooldown = 60 / rpm`；`auto` 时按住左键、冷却结束即触发 `fireShot()`；`semi` 时每次按下左键排队一发，冷却结束后触发并清除队列。
 
 单发倍率：
@@ -547,6 +551,8 @@ bobY = |sin(phase)| * bobScale
 ## 8. Viewmodel 后座与随机扰动
 
 六个独立弹簧：位移 `springX/Y/Z` 与旋转 `springRotX/Y/Z`，使用可叠加的 `StackedTimedSpring`；中心点偏移仍使用单次 `TimedSpring`。
+
+- `viewmodel.recoilEnabled` 是枪模后坐总开关。关闭时清空六个弹簧、drift、二段尾段与 `fovPunch`；`fireShot` 不再追加 kick / drift，也不再增加逼近 x。sway / bob 属于移动反馈，不受该开关影响。
 
 - 每次开火向对应轴追加一条独立包络；同一轴上的所有活动包络逐点相加，因此连续射击可以叠加并超过单发极值。
 - 开火时，若 `envelopeRetargetPos`（位移）/ `envelopeRetargetRot`（旋转）开启，所有仍活动的旧包络都会被重绘：取旧包络当前值作为新起点，丢弃它原来的斜率，在 `envelopeRetargetRatio × (attack + release)` 秒后的时间点回到 0；抵达该时间点后旧包络移除。`envelopeRetargetRatio` 默认 0.5，可调 0–3；大于 1 时旧包络终点在新包络结束之后（向前延长）。关闭对应开关后，旧包络按原斜率继续。
@@ -700,7 +706,7 @@ raycaster.setFromCamera(rayTarget, camera)
 
 `new GUI({ title: '手感调参面板 (ESC解锁调节)', width: 320 })`；`maxHeight: 100vh`、纵向滚动；对 `pointerdown / mousedown / click / contextmenu / wheel` 阻止冒泡（**不拦截 mouseup**，否则滑块会黏住）。
 
-六个文件夹，共 **108 个滑块 + 15 个复选框 + 9 个下拉 + 1 个曲线编辑器**：
+六个文件夹，共 **108 个滑块 + 17 个复选框 + 9 个下拉 + 1 个曲线编辑器**：
 
 - 悬浮任意控件时，在鼠标旁显示该控件对应的代码路径（如 `CONFIG.viewmodel.kickZ`）；位移 / 旋转逼近的 a/b/c 显示当前所选函数实际写入的键（如 `CONFIG.viewmodel.envelopeApproachPosF1A`）。
 
@@ -717,6 +723,7 @@ raycaster.setFromCamera(rayTarget, camera)
 
 | 参数 | 名称 | min | max | step |
 | :--- | :--- | :---: | :---: | :---: |
+| `enabled` | 启用视角后坐 | — | — | 复选框 |
 | `rpm` | 射速 (RPM) | 0.1 | 1200 | 0.05 |
 | `fireMode` | 开火模式 (auto / semi) | — | — | 下拉 |
 | `firstShotMult` | 首发射击倍率 | 1.0 | 3.0 | 0.05 |
@@ -755,6 +762,7 @@ raycaster.setFromCamera(rayTarget, camera)
 
 | 参数 | 名称 | min | max | step |
 | :--- | :--- | :---: | :---: | :---: |
+| `recoilEnabled` | 启用枪模后坐 | — | — | 复选框 |
 | `viewmodelPosX` | 腰射位置 X (m) | -0.5 | 0.5 | 0.001 |
 | `viewmodelPosY` | 腰射位置 Y (m) | -0.5 | 0.5 | 0.001 |
 | `viewmodelPosZ` | 腰射位置 Z (m) | -0.5 | 0.5 | 0.001 |
@@ -889,6 +897,7 @@ raycaster.setFromCamera(rayTarget, camera)
 - 枪模二段回正是每轴总值：一段为默认包络，满足起点判据后二段按固定线性速度到 0；位移速度 m/s、旋转速度 rad/s。旋转总值包含 spring + drift，二段触发时两者合并。新开火打断尾段时，旧尾段值冻结为 `base`，新包络叠加在 `base` 上，下一次二段再一起线性回 0。
 - 六轴后座包络为线性叠加，不设单发上限；旧包络重绘由位移 / 旋转开关分别控制，开火时旧包络会在 `envelopeRetargetRatio × 新包络时长` 处归零。包络逼近的 `x` 会随停火按 `envelopeApproachDecayTime` 线性衰减，因此连发节奏会影响下一发的幅度与回归时长。
 - 负向 kick 使用带符号减法合成，与当前包络直接相加，不会先归零再跳变。
+- `recoil.enabled = false` 会立即移除当前相机后坐偏移；`viewmodel.recoilEnabled = false` 会清空枪模 spring / drift / 尾段，但保留 sway / bob。
 - 视角后坐的短停重开采用“烘焙”策略：停顿超过 `recoveryDelay` 后重新开火，当前相机位置成为新基准，旧后坐不再继续回正；新一轮二段回正只处理本次连发。枪模二段回正不受此影响。
 - 垂直后坐包含固定 + 随机两部分；水平后坐包含固定（带符号）+ 随机两部分。
 - 项目没有自动化测试；手感与视觉验收由用户人工完成。

@@ -307,6 +307,7 @@ const DEFAULT_CONFIG = {
     showCenterCross: true    // 显示屏幕中心空心十字
   },
   recoil: {
+    enabled: true,           // 总开关：视角后坐
     rpm: 850,                // 射速 (发/分钟)
     fireMode: 'auto',        // 开火模式：auto = 按住连发，semi = 每次点击一发
     firstShotMult: 1.85,     // 首发射击后坐力倍率
@@ -351,6 +352,7 @@ const DEFAULT_CONFIG = {
     ]
   },
   viewmodel: {
+    recoilEnabled: true,     // 总开关：枪模后坐
     viewmodelPosX: 0,        // 腰射枪模位置偏移 X (m)
     viewmodelPosY: 0,        // 腰射枪模位置偏移 Y (m)
     viewmodelPosZ: 0,        // 腰射枪模位置偏移 Z (m)
@@ -2402,6 +2404,7 @@ gui.add(presetState, 'preset', PRESET_LABELS)
   .onChange(switchPreset);
 
 const fRecoil = gui.addFolder('Recoil (压枪博弈)');
+const recoilEnabledController = fRecoil.add(CONFIG.recoil, 'enabled').name('启用视角后坐');
 const rpmController = fRecoil.add(CONFIG.recoil, 'rpm', 0.1, 1200, 0.05).name('射速 (RPM)');
 fRecoil.add(CONFIG.recoil, 'fireMode', ['auto', 'semi']).name('开火模式 (auto / semi)');
 fRecoil.add(CONFIG.recoil, 'firstShotMult', 1.0, 3.0, 0.05).name('首发射击倍率');
@@ -2436,6 +2439,7 @@ fCurve.open();
 setupCurveEditor(fCurve);
 
 const fViewmodel = gui.addFolder('Viewmodel (枪模弹簧与反馈)');
+const vmRecoilEnabledController = fViewmodel.add(CONFIG.viewmodel, 'recoilEnabled').name('启用枪模后坐');
 const fVmPos = fViewmodel.addFolder('Viewmodel 位置 (腰射)');
 fVmPos.add(CONFIG.viewmodel, 'viewmodelPosX', -0.5, 0.5, 0.001).name('腰射位置 X (m)');
 fVmPos.add(CONFIG.viewmodel, 'viewmodelPosY', -0.5, 0.5, 0.001).name('腰射位置 Y (m)');
@@ -2612,6 +2616,9 @@ function switchPreset(label) {
   activePreset = label;
   presetState.preset = label;
   deepAssign(CONFIG, structuredClone(PRESETS[label]));
+  syncApproachViews();
+  applyRecoilEnabled();
+  applyViewmodelRecoilEnabled();
   refreshGui();
   applyHoloRingDist();
   applySightHeight();
@@ -2703,6 +2710,8 @@ function applyImportedBundle(raw) {
   presetState.preset = activePreset;
   deepAssign(CONFIG, structuredClone(PRESETS[activePreset]));
   syncApproachViews();
+  applyRecoilEnabled();
+  applyViewmodelRecoilEnabled();
   refreshGui();
   applyHoloRingDist();
   applySightHeight();
@@ -2721,6 +2730,8 @@ const actions = {
     const factory = FACTORY_PRESETS[activePreset] || DEFAULT_CONFIG;
     deepAssign(CONFIG, structuredClone(factory));
     syncApproachViews();
+    applyRecoilEnabled();
+    applyViewmodelRecoilEnabled();
     refreshGui();
     applyHoloRingDist();
     applySightHeight();
@@ -2809,6 +2820,14 @@ sightOffsetZC.onChange(() => {
 });
 reticleModeController.onChange(() => {
   applyReticleMode();
+  saveConfig();
+});
+recoilEnabledController.onChange(() => {
+  applyRecoilEnabled();
+  saveConfig();
+});
+vmRecoilEnabledController.onChange(() => {
+  applyViewmodelRecoilEnabled();
   saveConfig();
 });
 [posFuncC, rotFuncC].forEach((c) => {
@@ -3472,8 +3491,13 @@ function fireShot() {
     camSlowStarted = false;
     camSlowDelayTimer = -1;
   }
+  const vmRecoilOn = CONFIG.viewmodel.recoilEnabled !== false;
   shotCount++;
-  approachX += 1;
+  if (vmRecoilOn) {
+    approachX += 1;
+  } else {
+    approachX = 0;
+  }
   approachDecayStartX = 0;
   approachDecayElapsed = 0;
   // 开火移速惩罚：每次开火只刷新持续时间，不叠加
@@ -3497,10 +3521,11 @@ function fireShot() {
   const shotYaw = (CONFIG.recoil.horizontalFixed +
     (Math.random() * 2 - 1) * CONFIG.recoil.horizontalRange) * mult * smoothMult * curveHoriz;
 
-  pendingPitch += shotPitch;
-  pendingYaw += shotYaw;
-
-  fireTime = Math.min(RECOIL_CURVE_MAX, fireTime + CONFIG.recoil.curveStep);
+  if (CONFIG.recoil.enabled) {
+    pendingPitch += shotPitch;
+    pendingYaw += shotYaw;
+    fireTime = Math.min(RECOIL_CURVE_MAX, fireTime + CONFIG.recoil.curveStep);
+  }
 
   timeSinceLastShot = 0;
 
@@ -3508,9 +3533,11 @@ function fireShot() {
   const vmRecoil = Math.max(0, CONFIG.viewmodel.viewmodelRecoilMult ?? 1);
 
   // 随机扰动：每发累加，不随弹簧回归；停火后由 recenterDelay 触发回正
-  driftPitch += (Math.random() * 2 - 1) * CONFIG.viewmodel.randomPitch * vmRecoil;
-  driftYaw += (Math.random() * 2 - 1) * CONFIG.viewmodel.randomYaw * vmRecoil;
-  driftRoll += (Math.random() * 2 - 1) * CONFIG.viewmodel.randomRoll * vmRecoil;
+  if (vmRecoilOn) {
+    driftPitch += (Math.random() * 2 - 1) * CONFIG.viewmodel.randomPitch * vmRecoil;
+    driftYaw += (Math.random() * 2 - 1) * CONFIG.viewmodel.randomYaw * vmRecoil;
+    driftRoll += (Math.random() * 2 - 1) * CONFIG.viewmodel.randomRoll * vmRecoil;
+  }
 
   // 枪体位移：X/Y/Z 各自独立倍率，不受“其余倍率”影响
   const kickXMult = Math.max(0, CONFIG.viewmodel.viewmodelKickXMult ?? 1);
@@ -3533,16 +3560,16 @@ function fireShot() {
   const rotRelease = CONFIG.viewmodel.returnTime * approachRot;
   const retargetPos = CONFIG.viewmodel.envelopeRetargetPos !== false;
   const retargetRot = CONFIG.viewmodel.envelopeRetargetRot !== false;
-  const posAmounts = [
+  const posAmounts = vmRecoilOn ? [
     CONFIG.viewmodel.kickX * kickXMult * approachPos,
     CONFIG.viewmodel.kickY * kickYMult * approachPos,
     CONFIG.viewmodel.kickZ * kickZMult * approachPos
-  ];
-  const rotAmounts = [
+  ] : [0, 0, 0];
+  const rotAmounts = vmRecoilOn ? [
     CONFIG.viewmodel.kickPitch * vmRecoil * approachRot,
     (Math.random() < 0.5 ? -1 : 1) * CONFIG.viewmodel.kickYaw * vmRecoil * approachRot,
     (Math.random() < 0.5 ? -1 : 1) * CONFIG.viewmodel.kickRoll * vmRecoil * approachRot
-  ];
+  ] : [0, 0, 0];
   const rotDriftNow = [driftPitch, driftYaw, driftRoll];
 
   for (let i = 0; i < 3; i++) {
@@ -3578,7 +3605,7 @@ function fireShot() {
   springRotX.kick(rotAmounts[0], rotAttack, rotRelease, retargetRot);
   springRotY.kick(rotAmounts[1], rotAttack, rotRelease, retargetRot);
   springRotZ.kick(rotAmounts[2], rotAttack, rotRelease, retargetRot);
-  fovPunch = CONFIG.viewmodel.fovPunch;
+  fovPunch = vmRecoilOn ? CONFIG.viewmodel.fovPunch : 0;
 
   // 中心点偏移：每次开火用本次 viewmodel 后坐峰值方向更新目标
   const offsetPitch = (springRotX.target + driftPitch) * CONFIG.aim.centerOffsetPitchRatio;
@@ -3599,6 +3626,59 @@ function fireShot() {
    12. 主循环
    ===================================================================== */
 const HALF_PI_LIMIT = Math.PI / 2 - 0.05;
+
+function applyRecoilEnabled() {
+  if (CONFIG.recoil.enabled) {
+    shotCount = 0;
+    fireTime = 0;
+    return;
+  }
+  // 关闭视角后坐：立即移除当前相机后坐偏移，并清空所有回正状态
+  pitchObject.rotation.x -= accumulatedPitch;
+  yawObject.rotation.y -= accumulatedYaw;
+  pitchObject.rotation.x = THREE.MathUtils.clamp(pitchObject.rotation.x, -HALF_PI_LIMIT, HALF_PI_LIMIT);
+  accumulatedPitch = 0;
+  accumulatedYaw = 0;
+  pendingPitch = 0;
+  pendingYaw = 0;
+  shotCount = 0;
+  fireTime = 0;
+  camTwoStageActive = false;
+  camFastPitch = 0;
+  camSlowPitch = 0;
+  camFastYaw = 0;
+  camSlowYaw = 0;
+  camFastInitPitch = 0;
+  camFastInitYaw = 0;
+  camStageElapsed = 0;
+  camSlowStarted = false;
+  camSlowDelayTimer = -1;
+}
+
+function applyViewmodelRecoilEnabled() {
+  approachX = 0;
+  approachDecayStartX = 0;
+  approachDecayElapsed = 0;
+  if (CONFIG.viewmodel.recoilEnabled) return;
+  // 关闭枪模后坐：清空六个弹簧、drift、二段尾段与 FOV punch
+  for (const spring of [springX, springY, springZ, springRotX, springRotY, springRotZ]) {
+    spring.envelopes.length = 0;
+    spring.value = 0;
+    spring.velocity = 0;
+    spring.target = 0;
+  }
+  driftPitch = 0;
+  driftYaw = 0;
+  driftRoll = 0;
+  for (const tail of [...posTails, ...rotTails]) {
+    tail.active = false;
+    tail.value = 0;
+    tail.base = 0;
+    tail.peak = 0;
+    tail.sinceShot = 0;
+  }
+  fovPunch = 0;
+}
 
 function updateViewmodelTails(dt) {
   const useTwoStage = !!CONFIG.viewmodel.twoStageRecovery;
@@ -3791,29 +3871,31 @@ function update(dt) {
   }
 
   /* ---- 12.3 后坐力注入 ---- */
-  const injectAlpha = 1 - Math.exp(-CONFIG.recoil.kickSnappiness * dt);
-  if (Math.abs(pendingPitch) > 1e-5 || Math.abs(pendingYaw) > 1e-5) {
-    const stepP = pendingPitch * injectAlpha;
-    const stepY = pendingYaw * injectAlpha;
-    pitchObject.rotation.x += stepP;
-    yawObject.rotation.y += stepY;
-    accumulatedPitch += stepP;
-    accumulatedYaw += stepY;
-    if (camTwoStageActive) {
-      const ratio = THREE.MathUtils.clamp(CONFIG.recoil.recoveryFastRatio, 0, 1);
-      camFastPitch += stepP * ratio;
-      camSlowPitch += stepP * (1 - ratio);
-      camFastYaw += stepY * ratio;
-      camSlowYaw += stepY * (1 - ratio);
-      camFastInitPitch += stepP * ratio;
-      camFastInitYaw += stepY * ratio;
+  if (CONFIG.recoil.enabled) {
+    const injectAlpha = 1 - Math.exp(-CONFIG.recoil.kickSnappiness * dt);
+    if (Math.abs(pendingPitch) > 1e-5 || Math.abs(pendingYaw) > 1e-5) {
+      const stepP = pendingPitch * injectAlpha;
+      const stepY = pendingYaw * injectAlpha;
+      pitchObject.rotation.x += stepP;
+      yawObject.rotation.y += stepY;
+      accumulatedPitch += stepP;
+      accumulatedYaw += stepY;
+      if (camTwoStageActive) {
+        const ratio = THREE.MathUtils.clamp(CONFIG.recoil.recoveryFastRatio, 0, 1);
+        camFastPitch += stepP * ratio;
+        camSlowPitch += stepP * (1 - ratio);
+        camFastYaw += stepY * ratio;
+        camSlowYaw += stepY * (1 - ratio);
+        camFastInitPitch += stepP * ratio;
+        camFastInitYaw += stepY * ratio;
+      }
+      pendingPitch -= stepP;
+      pendingYaw -= stepY;
     }
-    pendingPitch -= stepP;
-    pendingYaw -= stepY;
   }
 
   /* ---- 12.4 自动回正（垂直 + 水平） ---- */
-  if (timeSinceLastShot * 1000 > CONFIG.recoil.recoveryDelay) {
+  if (CONFIG.recoil.enabled && timeSinceLastShot * 1000 > CONFIG.recoil.recoveryDelay) {
     shotCount = 0;
     if (CONFIG.recoil.twoStageRecovery && firing) {
       camTwoStageActive = false;
