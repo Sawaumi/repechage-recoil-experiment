@@ -189,6 +189,7 @@ AR (COD) 的出厂默认（`DEFAULT_CONFIG`）：
     "envelopeApproachRot": false,
     "envelopeApproachAPos": 1.0,
     "envelopeApproachARot": 1.0,
+    "envelopeApproachMult": 1.0,
     "envelopeApproachDecayTime": 400,
     "recenterDelay": 300,
     "twoStageRecovery": true,
@@ -537,7 +538,7 @@ bobY = |sin(phase)| * bobScale
 - 开火时，若 `envelopeRetargetPos`（位移）/ `envelopeRetargetRot`（旋转）开启，所有仍活动的旧包络都会被重绘：取旧包络当前值作为新起点，丢弃它原来的斜率，在 `envelopeRetargetRatio × (attack + release)` 秒后的时间点回到 0；抵达该时间点后旧包络移除。`envelopeRetargetRatio` 默认 0.5，可调 0–3；大于 1 时旧包络终点在新包络结束之后（向前延长）。关闭对应开关后，旧包络按原斜率继续。
 - 本次开火的新包络仍按正常规则追加：上升阶段（临界阻尼）`ω = SPRING_SETTLE / T`，`T = kickTime / 1000`（位移使用 `kickTimePos`）；`x(t) = amount·(1 - (1 + ωt)·e^(-ωt))`，在对应计时内到达约 99.3% 的单发包络峰值。
 - 回归阶段（临界阻尼）：`T = returnTime / 1000`（位移使用 `returnTimePos`），从上升段末端的值与速度继续衰减到 0；每条新包络在 `attack + release` 后移除，全部移除后该轴归零。
-- 包络逼近：位移 / 旋转分别由 `envelopeApproachPos` / `envelopeApproachRot` 开关。`x` 为当前连发发数，每次开火 +1；停火后按 `envelopeApproachDecayTime`（ms）线性降到 0。`y = 1 - a/(x+a)`，位移用 `envelopeApproachAPos`，旋转用 `envelopeApproachARot`；`y` 乘本次 kick 值与回归时间，上升时间不变。
+- 包络逼近：位移 / 旋转分别由 `envelopeApproachPos` / `envelopeApproachRot` 开关。`x` 为当前连发发数，每次开火 +1；停火后按 `envelopeApproachDecayTime`（ms）线性降到 0。`y = (1 - a/(x+a)) × envelopeApproachMult`，位移用 `envelopeApproachAPos`，旋转用 `envelopeApproachARot`；`envelopeApproachMult` 默认 1.0，范围 0–5，步长 0.001。`y` 乘本次 kick 值与回归时间，上升时间不变。开启任一逼近开关时，HUD 显示当前 `x` 与对应轴的 `y`。
 - 包络合成使用带符号加法：负向 kick 直接与当前包络相减，不会先归零再跳变，因此负向偏航 / 滚转会反向平滑过渡。
 - 每次开火：
   1. **三轴位移**：`springX.kick(kickX * viewmodelKickXMult × approachPos)`、`springY.kick(kickY * viewmodelKickYMult × approachPos)`、`springZ.kick(kickZ * viewmodelKickZMult × approachPos)`；三个倍率互相独立，且**不受** `viewmodelRecoilMult` 影响。
@@ -668,6 +669,7 @@ raycaster.setFromCamera(rayTarget, camera)
 - 屏幕中心空心十字：`#center-cross`，30×30 SVG 加号轮廓（`fill:none`、描边），固定在视口中心，不随 ADS 淡出；开关 `CONFIG.aim.showCenterCross`（默认 true），关闭时 `display:none`。
 - 预测命中点：见 9.1，开关 `showImpactPoint`。
 - 左下状态：`STAND / CROUCH` 与 `HIP / ADS`。
+- 包络逼近调试：`#debug-approach` 位于左下状态上方；任一 `envelopeApproachPos` / `envelopeApproachRot` 开启时显示当前 `X` 与对应轴的 `Y`（已乘 `envelopeApproachMult`），关闭时隐藏。
 - 未锁定时显示操作提示；`toast` 用于重置 / 复制反馈。
 
 ---
@@ -676,7 +678,7 @@ raycaster.setFromCamera(rayTarget, camera)
 
 `new GUI({ title: '手感调参面板 (ESC解锁调节)', width: 320 })`；`maxHeight: 100vh`、纵向滚动；对 `pointerdown / mousedown / click / contextmenu / wheel` 阻止冒泡（**不拦截 mouseup**，否则滑块会黏住）。
 
-六个文件夹，共 **104 个滑块 + 15 个复选框 + 5 个下拉 + 1 个曲线编辑器**：
+六个文件夹，共 **105 个滑块 + 15 个复选框 + 5 个下拉 + 1 个曲线编辑器**：
 
 ### 预设（顶部，文件夹外）
 
@@ -759,6 +761,7 @@ raycaster.setFromCamera(rayTarget, camera)
 | `envelopeApproachAPos` | 逼近系数 a (位移) | 0 | 10 | 0.05 |
 | `envelopeApproachRot` | 包络逼近 (旋转) | — | — | 复选框 |
 | `envelopeApproachARot` | 逼近系数 a (旋转) | 0 | 10 | 0.05 |
+| `envelopeApproachMult` | 包络逼近倍率 | 0 | 5 | 0.001 |
 | `envelopeApproachDecayTime` | 逼近衰减时间 (ms) | 0 | 2000 | 10 |
 | `recenterDelay` | 回正延迟 (ms) | 0 | 2000 | 50 |
 | `twoStageRecovery` | 启用枪模二段回正 | — | — | 复选框 |
@@ -867,7 +870,7 @@ raycaster.setFromCamera(rayTarget, camera)
 推送前逐项确认，并更新本文件：
 
 1. 行为 / 参数 / 默认值是否与第 2.1 节一致；
-2. 面板滑块数量与范围是否与第 13 节一致（当前 104 滑块 + 15 复选框 + 5 下拉 + 曲线编辑器），六个预设是否与 2.3 节一致；
+2. 面板滑块数量与范围是否与第 13 节一致（当前 105 滑块 + 15 复选框 + 5 下拉 + 曲线编辑器），六个预设是否与 2.3 节一致；
 3. 新增或删除的交互、HUD、场景元素是否写入对应章节；
 4. 预设列表、localStorage key、迁移/合并规则与保存时机是否与第 2.2 / 2.3 节一致；
 5. `AGENTS.md` 的验证项是否仍成立（控制台无报错、canvas 正常、滑块齐全、预设可切换、交互符合本文件）。

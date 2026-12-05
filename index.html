@@ -92,6 +92,18 @@
     text-transform: none; color: rgba(190, 210, 230, .55);
   }
 
+  /* ---------- envelope approach debug ---------- */
+  #debug-approach {
+    position: fixed; left: 16px; bottom: 78px; z-index: 11;
+    display: none; padding: 6px 10px;
+    background: rgba(6, 12, 18, .72);
+    border-left: 2px solid rgba(120, 190, 255, .55);
+    border-radius: 3px;
+    font-family: ui-monospace, Consolas, monospace;
+    font-size: 11px; line-height: 1.55; letter-spacing: .02em;
+    color: #9fd0ff; white-space: pre; pointer-events: none;
+  }
+
   /* ---------- hint ---------- */
   #hint {
     position: fixed; inset: 0; z-index: 20; pointer-events: none;
@@ -205,6 +217,7 @@
     <div class="line1"><span id="stance">STAND</span><span class="sep">·</span><span id="aimstate">HIP</span></div>
     <div class="line2">WASD 移动 · CTRL / C 下蹲 · 左键 开火 · 右键 开镜 · ESC 解锁鼠标</div>
   </div>
+  <div id="debug-approach"></div>
 </div>
 
 <div id="hint">
@@ -353,6 +366,7 @@ const DEFAULT_CONFIG = {
     envelopeApproachRot: false, // 旋转：启用包络逼近倍率
     envelopeApproachAPos: 1.0,  // 位移逼近系数 a（y = 1 - a/(x+a)）
     envelopeApproachARot: 1.0,  // 旋转逼近系数 a（y = 1 - a/(x+a)）
+    envelopeApproachMult: 1.0,  // 包络逼近倍率：y 再乘此值 (0-5)
     envelopeApproachDecayTime: 400, // 停火后 x 线性降到 0 的用时 (ms)
     recenterDelay: 300,      // 停火后开始回正的延迟 (ms)
     twoStageRecovery: true,  // 启用枪模二段回正
@@ -2227,6 +2241,7 @@ const stanceEl = document.getElementById('stance');
 const aimstateEl = document.getElementById('aimstate');
 const hintEl = document.getElementById('hint');
 const toastEl = document.getElementById('toast');
+const approachDebugEl = document.getElementById('debug-approach');
 const importModalEl = document.getElementById('import-modal');
 const importTextEl = document.getElementById('im-text');
 
@@ -2430,6 +2445,7 @@ fEnvelope.add(CONFIG.viewmodel, 'envelopeApproachPos').name('包络逼近 (位�
 fEnvelope.add(CONFIG.viewmodel, 'envelopeApproachAPos', 0, 10, 0.05).name('逼近系数 a (位移)');
 fEnvelope.add(CONFIG.viewmodel, 'envelopeApproachRot').name('包络逼近 (旋转)');
 fEnvelope.add(CONFIG.viewmodel, 'envelopeApproachARot', 0, 10, 0.05).name('逼近系数 a (旋转)');
+fEnvelope.add(CONFIG.viewmodel, 'envelopeApproachMult', 0, 5, 0.001).name('包络逼近倍率');
 fEnvelope.add(CONFIG.viewmodel, 'envelopeApproachDecayTime', 0, 2000, 10).name('逼近衰减时间 (ms)');
 fEnvelope.open();
 fViewmodel.add(CONFIG.viewmodel, 'recenterDelay', 0, 2000, 50).name('回正延迟 (ms)');
@@ -3213,11 +3229,47 @@ function sampleRecoilCurve(points, t) {
     (s3 - s2) * dt * m[i + 1];
 }
 
-function envelopeApproachMultiplier(enabled, a, x) {
-  if (!enabled) return 1;
+function envelopeApproachBaseY(a, x) {
   const aa = Math.max(0, Number.isFinite(a) ? a : 1);
   if (aa <= 0) return 1;
   return THREE.MathUtils.clamp(1 - aa / (x + aa), 0, 1);
+}
+
+function envelopeApproachMultiplier(enabled, a, x, mult) {
+  if (!enabled) return 1;
+  const m = Math.max(0, Number.isFinite(mult) ? mult : 1);
+  return envelopeApproachBaseY(a, x) * m;
+}
+
+let lastApproachDebugText = '';
+function updateApproachDebug() {
+  const posOn = !!CONFIG.viewmodel.envelopeApproachPos;
+  const rotOn = !!CONFIG.viewmodel.envelopeApproachRot;
+  if (!posOn && !rotOn) {
+    if (approachDebugEl.style.display !== 'none') approachDebugEl.style.display = 'none';
+    lastApproachDebugText = '';
+    return;
+  }
+
+  const x = Math.max(0, approachX);
+  const mult = Math.max(0, Number.isFinite(CONFIG.viewmodel.envelopeApproachMult)
+    ? CONFIG.viewmodel.envelopeApproachMult
+    : 1);
+  const lines = [`X  ${x.toFixed(2)}`];
+  if (posOn) {
+    const y = envelopeApproachBaseY(CONFIG.viewmodel.envelopeApproachAPos, x) * mult;
+    lines.push(`Y 位移  ${y.toFixed(3)}`);
+  }
+  if (rotOn) {
+    const y = envelopeApproachBaseY(CONFIG.viewmodel.envelopeApproachARot, x) * mult;
+    lines.push(`Y 旋转  ${y.toFixed(3)}`);
+  }
+  const text = lines.join('\n');
+  if (text !== lastApproachDebugText) {
+    approachDebugEl.textContent = text;
+    lastApproachDebugText = text;
+  }
+  if (approachDebugEl.style.display !== 'block') approachDebugEl.style.display = 'block';
 }
 
 function fireShot() {
@@ -3269,12 +3321,14 @@ function fireShot() {
   const approachPos = envelopeApproachMultiplier(
     CONFIG.viewmodel.envelopeApproachPos,
     CONFIG.viewmodel.envelopeApproachAPos,
-    x
+    x,
+    CONFIG.viewmodel.envelopeApproachMult
   );
   const approachRot = envelopeApproachMultiplier(
     CONFIG.viewmodel.envelopeApproachRot,
     CONFIG.viewmodel.envelopeApproachARot,
-    x
+    x,
+    CONFIG.viewmodel.envelopeApproachMult
   );
   const posAttack = CONFIG.viewmodel.kickTimePos;
   const posRelease = CONFIG.viewmodel.returnTimePos * approachPos;
@@ -3385,6 +3439,7 @@ function update(dt) {
     approachDecayStartX = 0;
     approachDecayElapsed = 0;
   }
+  updateApproachDebug();
 
   // 停火后经过 recenterDelay 开始回正随机扰动；二段回正期间继续射击则取消全部回正
   if (timeSinceLastShot * 1000 > CONFIG.viewmodel.recenterDelay) {
