@@ -342,8 +342,10 @@ const DEFAULT_CONFIG = {
     randomPitch: 0.003,      // 俯仰随机扰动范围 (rad/发，累积不回归)
     randomYaw: 0.003,        // 偏航随机扰动范围 (rad/发)
     randomRoll: 0.002,       // 滚转随机扰动范围 (rad/发)
-    kickTime: 30,            // 后座上升（到达峰值）用时 (ms)
-    returnTime: 160,         // 后座回归零位用时 (ms)
+    kickTime: 30,            // 旋转后座上升（到达峰值）用时 (ms)
+    returnTime: 160,         // 旋转后座回归零位用时 (ms)
+    kickTimePos: 30,         // 位移后座上升（到达峰值）用时 (ms)
+    returnTimePos: 160,      // 位移后座回归零位用时 (ms)
     recenterDelay: 300,      // 停火后开始回正的延迟 (ms)
     twoStageRecovery: true,  // 启用枪模二段回正
     recenterFastRatio: 0.7,  // 快速段比例 (0..1)
@@ -488,6 +490,8 @@ function buildFactoryPresets() {
           "randomRoll": 0.003,
           "kickTime": 35,
           "returnTime": 190,
+          "kickTimePos": 35,
+          "returnTimePos": 190,
           "recenterDelay": 350,
           "adsKickScale": 0.12,
           "swayAmount": 0.002,
@@ -616,6 +620,7 @@ function buildFactoryPresets() {
           "randomYaw": 0.0012,
           "randomRoll": 0.0017,
           "returnTime": 120,
+          "returnTimePos": 120,
           "recenterDelay": 200,
           "twoStageRecovery": false,
           "recenterFastSpeed": 55.5,
@@ -722,6 +727,8 @@ function buildFactoryPresets() {
           "randomRoll": 0.003,
           "kickTime": 24,
           "returnTime": 130,
+          "kickTimePos": 24,
+          "returnTimePos": 130,
           "recenterDelay": 260,
           "adsKickScale": 0.06,
           "swayAmount": 0.003,
@@ -785,6 +792,8 @@ function buildFactoryPresets() {
           "randomRoll": 0.003,
           "kickTime": 28,
           "returnTime": 150,
+          "kickTimePos": 28,
+          "returnTimePos": 150,
           "adsKickScale": 0.1,
           "swayAmount": 0.0026,
           "swayRotAmount": 0.0032,
@@ -875,6 +884,7 @@ function buildFactoryPresets() {
           "randomYaw": 0.001,
           "randomRoll": 0.001,
           "returnTime": 260,
+          "returnTimePos": 260,
           "adsKickScale": 0.05,
           "swayAmount": 0.003,
           "swayRotAmount": 0.0004,
@@ -2247,6 +2257,8 @@ fVmKick.add(CONFIG.viewmodel, 'kickY', -0.15, 0.15, 0.0001).name('位移 Y (m)')
 fVmKick.add(CONFIG.viewmodel, 'viewmodelKickYMult', 0, 2, 0.001).name('Y 倍率');
 fVmKick.add(CONFIG.viewmodel, 'kickZ', 0.0, 0.15, 0.0001).name('位移 Z (m)');
 fVmKick.add(CONFIG.viewmodel, 'viewmodelKickZMult', 0, 2, 0.001).name('Z 倍率');
+fVmKick.add(CONFIG.viewmodel, 'kickTimePos', 20, 300, 10).name('位移上升时间 (ms)');
+fVmKick.add(CONFIG.viewmodel, 'returnTimePos', 20, 400, 10).name('位移回归时间 (ms)');
 fVmKick.open();
 fViewmodel.add(CONFIG.viewmodel, 'kickPitch', 0.0, 0.3, 0.0001).name('枪体俯仰后座');
 fViewmodel.add(CONFIG.viewmodel, 'kickYaw', 0.0, 0.15, 0.0001).name('枪体偏航后座');
@@ -2255,8 +2267,8 @@ fViewmodel.add(CONFIG.viewmodel, 'viewmodelRecoilMult', 0, 2, 0.001).name('其�
 fViewmodel.add(CONFIG.viewmodel, 'randomPitch', 0.0, 0.03, 0.0001).name('俯仰随机范围');
 fViewmodel.add(CONFIG.viewmodel, 'randomYaw', 0.0, 0.03, 0.0001).name('偏航随机范围');
 fViewmodel.add(CONFIG.viewmodel, 'randomRoll', 0.0, 0.04, 0.0001).name('滚转随机范围');
-fViewmodel.add(CONFIG.viewmodel, 'kickTime', 20, 300, 10).name('后座上升时间 (ms)');
-fViewmodel.add(CONFIG.viewmodel, 'returnTime', 20, 400, 10).name('后座回归时间 (ms)');
+fViewmodel.add(CONFIG.viewmodel, 'kickTime', 20, 300, 10).name('旋转上升时间 (ms)');
+fViewmodel.add(CONFIG.viewmodel, 'returnTime', 20, 400, 10).name('旋转回归时间 (ms)');
 fViewmodel.add(CONFIG.viewmodel, 'recenterDelay', 0, 2000, 50).name('回正延迟 (ms)');
 const fVmTwoStage = fViewmodel.addFolder('枪模二段回正');
 fVmTwoStage.add(CONFIG.viewmodel, 'twoStageRecovery').name('启用枪模二段回正');
@@ -3444,9 +3456,9 @@ function update(dt) {
   }
 
   /* ---- 12.9 枪模弹簧 / 甩枪 / 步频 ---- */
-  springX.update(dt);
-  springY.update(dt);
-  springZ.update(dt);
+  springX.update(dt, CONFIG.viewmodel.kickTimePos, CONFIG.viewmodel.returnTimePos);
+  springY.update(dt, CONFIG.viewmodel.kickTimePos, CONFIG.viewmodel.returnTimePos);
+  springZ.update(dt, CONFIG.viewmodel.kickTimePos, CONFIG.viewmodel.returnTimePos);
   springRotX.update(dt);
   springRotY.update(dt);
   springRotZ.update(dt);

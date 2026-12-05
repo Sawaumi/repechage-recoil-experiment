@@ -180,6 +180,8 @@ AR (COD) 的出厂默认（`DEFAULT_CONFIG`）：
     "randomRoll": 0.002,
     "kickTime": 30,
     "returnTime": 160,
+    "kickTimePos": 30,
+    "returnTimePos": 160,
     "recenterDelay": 300,
     "twoStageRecovery": true,
     "recenterFastRatio": 0.7,
@@ -310,6 +312,7 @@ AR (COD) 的出厂默认（`DEFAULT_CONFIG`）：
 | recoil | `rpm 95.4`、`firstShotMult 1`、`verticalKick 0.06`、`verticalRandom 0.01`、`horizontalRange 0.04`、`horizontalFixed 0`、`kickSnappiness 52`、`recoveryDelay 320`、`recoverySpeed 4`、`curveStep 100`、`curveDecay 1200`、`vertCurve [{0,2.2},{100,1.6},{300,1.2},{600,1},{1000,0.8}]`、`horizCurve [{0,0.4},{150,-0.3},{350,0.5},{600,0.2},{1000,0.1}]` |
 | viewmodel | `kickPitch 0.16`、`kickYaw 0.06`、`kickRoll 0.1`、`randomPitch 0.001`、`randomYaw 0.001`、`randomRoll 0.001`、`returnTime 260`、`adsKickScale 0.05`、`swayAmount 0.003`、`swayRotAmount 0.0004`、`bobAmp 0.023`、`fovPunch 1.7` |
 
+- 位移与旋转计时拆分后，各预设的 `kickTimePos` / `returnTimePos` 与其原有 `kickTime` / `returnTime` 取相同值（AK 35/190、AR (JE) 30/120、SMG (TTF2) 24/130、SMG (DL) 28/150、SG (DL) 30/260；AR (COD) 使用默认 30/160），因此拆分前后初始手感一致。
 - 切换预设会保留每个预设各自的调参（内存 + 本地存储）；`Reset Preset` 只重置当前预设。
 - 线上不持久化，切换仅对当前会话有效。
 
@@ -522,8 +525,8 @@ bobY = |sin(phase)| * bobScale
 
 六个独立弹簧：位移 `springX/Y/Z` 与旋转 `springRotX/Y/Z`，使用 `TimedSpring` 解析解。
 
-- 上升阶段（临界阻尼）：`ω = SPRING_SETTLE / T`，`T = kickTime / 1000`；`x(t) = target + (A + B·t)·e^(-ωt)`，`A = x0 - target`，`B = v0 + ω·A`；在 `kickTime` 内到达约 99.3%。
-- 回归阶段（临界阻尼）：`T = returnTime / 1000`，目标为 0；在 `returnTime` 内回到约 99.3% 的零位。
+- 上升阶段（临界阻尼）：`ω = SPRING_SETTLE / T`，`T = kickTime / 1000`（位移使用 `kickTimePos`）；`x(t) = target + (A + B·t)·e^(-ωt)`，`A = x0 - target`，`B = v0 + ω·A`；在对应计时内到达约 99.3%。
+- 回归阶段（临界阻尼）：`T = returnTime / 1000`（位移使用 `returnTimePos`），目标为 0；在对应计时内回到约 99.3% 的零位。
 - 每次开火：
   1. **三轴位移**：`springX.kick(kickX * viewmodelKickXMult)`、`springY.kick(kickY * viewmodelKickYMult)`、`springZ.kick(kickZ * viewmodelKickZMult)`；三个倍率互相独立，且**不受** `viewmodelRecoilMult` 影响。
   2. **旋转**：`springRotX/Y/Z` 的目标为 `kickPitch / ±kickYaw / ±kickRoll × viewmodelRecoilMult`。
@@ -538,7 +541,7 @@ bobY = |sin(phase)| * bobScale
   - 缓慢池在慢速段起点前保持不动；起点由 `recenterSlowStartMode` 选择：`fastEnd`（快速池剩余 ≤ 1%）、`fastTimer`（快速段开始后经过 `recenterSlowStartTimer` ms）、`fastRatio`（快速池完成 `recenterSlowStartRatio` 比例）。
   - 起点满足后再等待 `recenterSlowDelay` ms，缓慢池才开始以 `recenterSlowSpeed` 衰减。
   - 二段回正期间若继续射击（`firing = true`），立即取消快速/慢速段状态；停火并经过默认 `recenterDelay` 后重新拆分。回正目标始终是 drift 归零，即枪模最初开火前的静止位置。
-- 四个轴共用 `kickTime` / `returnTime`；`recenterDelay` 控制回正开始时间。
+- 位移三轴 `springX/Y/Z` 使用 `kickTimePos` / `returnTimePos`；旋转三轴 `springRotX/Y/Z` 使用 `kickTime` / `returnTime`。两套计时互相独立。`recenterDelay` 控制旋转 drift 的回正开始时间。
 
 每次开火（`fireShot`）：
 
@@ -661,7 +664,7 @@ raycaster.setFromCamera(rayTarget, camera)
 
 `new GUI({ title: '手感调参面板 (ESC解锁调节)', width: 320 })`；`maxHeight: 100vh`、纵向滚动；对 `pointerdown / mousedown / click / contextmenu / wheel` 阻止冒泡（**不拦截 mouseup**，否则滑块会黏住）。
 
-六个文件夹，共 **98 个滑块 + 11 个复选框 + 5 个下拉 + 1 个曲线编辑器**：
+六个文件夹，共 **100 个滑块 + 11 个复选框 + 5 个下拉 + 1 个曲线编辑器**：
 
 ### 预设（顶部，文件夹外）
 
@@ -733,8 +736,10 @@ raycaster.setFromCamera(rayTarget, camera)
 | `randomPitch` | 俯仰随机范围 | 0.0 | 0.03 | 0.0001 |
 | `randomYaw` | 偏航随机范围 | 0.0 | 0.03 | 0.0001 |
 | `randomRoll` | 滚转随机范围 | 0.0 | 0.04 | 0.0001 |
-| `kickTime` | 后座上升时间 (ms) | 20 | 300 | 10 |
-| `returnTime` | 后座回归时间 (ms) | 20 | 400 | 10 |
+| `kickTime` | 旋转上升时间 (ms) | 20 | 300 | 10 |
+| `returnTime` | 旋转回归时间 (ms) | 20 | 400 | 10 |
+| `kickTimePos` | 位移上升时间 (ms) | 20 | 300 | 10 |
+| `returnTimePos` | 位移回归时间 (ms) | 20 | 400 | 10 |
 | `recenterDelay` | 回正延迟 (ms) | 0 | 2000 | 50 |
 | `twoStageRecovery` | 启用枪模二段回正 | — | — | 复选框 |
 | `recenterFastRatio` | 枪模二段快速比例 | 0.0 | 1.0 | 0.001 |
@@ -829,7 +834,7 @@ raycaster.setFromCamera(rayTarget, camera)
 - 开启 `holoFollowsBullet` 后，开镜弹着点由 `impactFollowScreen` 在枪身枪管与屏幕中心之间混合；全息准星整体再按 `holoBulletFollow` 跟随该弹着点。默认两者都为 1，因此准星与弹着点都在屏幕中心；红点保持在外圈中心，腰射仍保持默认的加权混合。
 - 全息分化与枪模共用 `gun` 变换，枪体任何旋转/位移都会带动瞄点与预测命中点；开镜时以护木为旋转轴反解并补偿 kick，净扰动只保留 `adsKickScale`。
 - GLB 自带分化是固定在镜片上的贴图，不参与 `holoFollowsBullet` 的弹着点跟随；需要跟随效果时关闭 `useModelReticle`，使用页面可调分化。
-- `kickTime` / `returnTime` 单位为 ms，目前为四轴共用；回归只作用于后座弹簧，随机扰动累积不回归；停火 `recenterDelay` 后随机扰动以 `returnTime` 的时标回正。
+- `kickTime` / `returnTime` 控制旋转三轴，`kickTimePos` / `returnTimePos` 控制位移三轴，单位均为 ms；回归只作用于后座弹簧，随机扰动累积不回归；停火 `recenterDelay` 后随机扰动以 `returnTime` 的时标回正。
 - 垂直后坐包含固定 + 随机两部分；水平后坐包含固定（带符号）+ 随机两部分。
 - 项目没有自动化测试；手感与视觉验收由用户人工完成。
 
@@ -840,7 +845,7 @@ raycaster.setFromCamera(rayTarget, camera)
 推送前逐项确认，并更新本文件：
 
 1. 行为 / 参数 / 默认值是否与第 2.1 节一致；
-2. 面板滑块数量与范围是否与第 13 节一致（当前 98 滑块 + 11 复选框 + 5 下拉 + 曲线编辑器），六个预设是否与 2.3 节一致；
+2. 面板滑块数量与范围是否与第 13 节一致（当前 100 滑块 + 11 复选框 + 5 下拉 + 曲线编辑器），六个预设是否与 2.3 节一致；
 3. 新增或删除的交互、HUD、场景元素是否写入对应章节；
 4. 预设列表、localStorage key、迁移/合并规则与保存时机是否与第 2.2 / 2.3 节一致；
 5. `AGENTS.md` 的验证项是否仍成立（控制台无报错、canvas 正常、滑块齐全、预设可切换、交互符合本文件）。
