@@ -664,12 +664,12 @@ raycaster.setFromCamera(rayTarget, camera)
 | `recoveryDelay` | 回正延迟 (ms) | 0 | 400 | 10 |
 | `recoverySpeed` | 回正速度 | 1.0 | 25.0 | 0.5 |
 | `twoStageRecovery` | 启用视角二段回正 | — | — | 复选框 |
-| `recoveryFastRatio` | 视角二段快速比例 | 0.0 | 1.0 | 0.01 |
+| `recoveryFastRatio` | 视角二段快速比例 | 0.0 | 1.0 | 0.001 |
 | `recoveryFastSpeed` | 视角二段快速速度 | 0.5 | 80.0 | 0.5 |
 | `recoverySlowSpeed` | 视角二段缓慢速度 | 0.2 | 20.0 | 0.1 |
 | `slowStartMode` | 慢速段起点 (fastEnd / fastTimer / fastRatio) | — | — | 下拉 |
 | `slowStartTimer` | 快速段计时 (ms) | 0 | 1000 | 10 |
-| `slowStartRatio` | 快速段完成比例 | 0.0 | 1.0 | 0.01 |
+| `slowStartRatio` | 快速段完成比例 | 0.0 | 1.0 | 0.001 |
 | `slowDelay` | 慢速段独立延迟 (ms) | 0 | 1000 | 10 |
 | `crouchMult` | 下蹲减后坐倍率 | 0.3 | 1.0 | 0.02 |
 | `adsMult` | 开镜减后坐倍率 | 0.3 | 1.0 | 0.02 |
@@ -706,12 +706,12 @@ raycaster.setFromCamera(rayTarget, camera)
 | `returnTime` | 后座回归时间 (ms) | 20 | 400 | 10 |
 | `recenterDelay` | 回正延迟 (ms) | 0 | 2000 | 50 |
 | `twoStageRecovery` | 启用枪模二段回正 | — | — | 复选框 |
-| `recenterFastRatio` | 枪模二段快速比例 | 0.0 | 1.0 | 0.01 |
+| `recenterFastRatio` | 枪模二段快速比例 | 0.0 | 1.0 | 0.001 |
 | `recenterFastSpeed` | 枪模二段快速速度 | 0.5 | 80.0 | 0.5 |
 | `recenterSlowSpeed` | 枪模二段缓慢速度 | 0.2 | 20.0 | 0.1 |
 | `recenterSlowStartMode` | 慢速段起点 (fastEnd / fastTimer / fastRatio) | — | — | 下拉 |
 | `recenterSlowStartTimer` | 快速段计时 (ms) | 0 | 1000 | 10 |
-| `recenterSlowStartRatio` | 快速段完成比例 | 0.0 | 1.0 | 0.01 |
+| `recenterSlowStartRatio` | 快速段完成比例 | 0.0 | 1.0 | 0.001 |
 | `recenterSlowDelay` | 慢速段独立延迟 (ms) | 0 | 1000 | 10 |
 | `adsKickScale` | 开镜扰动保留 | 0.0 | 1.0 | 0.01 |
 | `swayAmount` | 甩枪惯性 | 0.0 | 0.005 | 0.0002 |
@@ -758,8 +758,8 @@ raycaster.setFromCamera(rayTarget, camera)
 | `holoFollowsBullet` | 全息准星跟随弹着点 | — | — | 复选框 |
 | `holoBulletFollow` | 全息准星跟随权重 | 0.0 | 1.0 | 0.05 |
 | `impactFollowScreen` | 弹着点跟随屏幕中心权重 | 0.0 | 1.0 | 0.05 |
-| `centerOffsetPitchRatio` | 中心点偏移俯仰比例 | -10 | 10 | 0.01 |
-| `centerOffsetRollRatio` | 中心点偏移滚转比例 | -10 | 10 | 0.01 |
+| `centerOffsetPitchRatio` | 中心点偏移俯仰比例 | 0 | 1 | 0.001 |
+| `centerOffsetRollRatio` | 中心点偏移滚转比例 | 0 | 1 | 0.001 |
 | `centerOffsetAttackTime` | 中心点偏移启动时长 (ms) | 10 | 500 | 1 |
 | `centerOffsetReturnTime` | 中心点偏移回归时长 (ms) | 20 | 1000 | 1 |
 | `hipBulletFollow` | 腰射跟随权重 | 0.0 | 1.0 | 0.05 |
