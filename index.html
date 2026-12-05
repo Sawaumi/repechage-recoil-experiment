@@ -275,7 +275,11 @@ const DEFAULT_CONFIG = {
     horizontalFixed: -0.004, // 固定水平后坐 (rad，带符号)
     kickSnappiness: 9.0,     // 后坐力注入速度（越大越脆）
     recoveryDelay: 140,      // 停火后开始回正的延迟 (ms)
-    recoverySpeed: 11.5,     // 自动回正速度
+    recoverySpeed: 11.5,     // 单段自动回正速度
+    twoStageRecovery: true,  // 启用视角二段回正
+    recoveryFastRatio: 0.7,  // 快速段比例 (0..1)
+    recoveryFastSpeed: 24,   // 快速段回正速度 (1/s)
+    recoverySlowSpeed: 3.5,  // 缓慢段回正速度 (1/s)
     crouchMult: 1.0,         // 下蹲后坐力倍率
     adsMult: 1.0,            // 开镜后坐力倍率
     smoothingEnabled: false, // 跟枪减抖总开关（false = 关闭机制）
@@ -312,6 +316,10 @@ const DEFAULT_CONFIG = {
     kickTime: 30,            // 后座上升（到达峰值）用时 (ms)
     returnTime: 160,         // 后座回归零位用时 (ms)
     recenterDelay: 300,      // 停火后开始回正的延迟 (ms)
+    twoStageRecovery: true,  // 启用枪模二段回正
+    recenterFastRatio: 0.7,  // 快速段比例 (0..1)
+    recenterFastSpeed: 45,   // 快速段回正速度 (1/s)
+    recenterSlowSpeed: 6,    // 缓慢段回正速度 (1/s)
     adsKickScale: 0.08,      // ADS 时枪模扰动保留比例（瞄具回中，仅留微小扰动）
     swayAmount: 0.0024,      // 甩枪惯性幅度
     swayRotAmount: 0.003,    // 甩枪时枪模的偏转角幅度（带动机瞄在画面内偏转）
@@ -1659,6 +1667,19 @@ let accumulatedPitch = 0;
 let accumulatedYaw = 0;
 let shotCount = 0;
 let timeSinceLastShot = 999;
+// 二段回正状态：快速段 + 缓慢段
+let camTwoStageActive = false;
+let camFastPitch = 0;
+let camSlowPitch = 0;
+let camFastYaw = 0;
+let camSlowYaw = 0;
+let vmTwoStageActive = false;
+let vmFastPitch = 0;
+let vmSlowPitch = 0;
+let vmFastYaw = 0;
+let vmSlowYaw = 0;
+let vmFastRoll = 0;
+let vmSlowRoll = 0;
 let fireTime = 0;          // 连续开火累计时间 (ms)，驱动后坐力曲线
 let fireCooldown = 0;
 
@@ -1815,6 +1836,12 @@ fRecoil.add(CONFIG.recoil, 'horizontalFixed', -0.02, 0.02, 0.001).name('固定�
 fRecoil.add(CONFIG.recoil, 'kickSnappiness', 5.0, 60.0, 1.0).name('注入脆度');
 fRecoil.add(CONFIG.recoil, 'recoveryDelay', 0, 400, 10).name('回正延迟 (ms)');
 fRecoil.add(CONFIG.recoil, 'recoverySpeed', 1.0, 25.0, 0.5).name('回正速度');
+const fCamTwoStage = fRecoil.addFolder('视角二段回正');
+fCamTwoStage.add(CONFIG.recoil, 'twoStageRecovery').name('启用视角二段回正');
+fCamTwoStage.add(CONFIG.recoil, 'recoveryFastRatio', 0.0, 1.0, 0.01).name('快速段比例');
+fCamTwoStage.add(CONFIG.recoil, 'recoveryFastSpeed', 0.5, 80.0, 0.5).name('快速段速度');
+fCamTwoStage.add(CONFIG.recoil, 'recoverySlowSpeed', 0.2, 20.0, 0.1).name('缓慢段速度');
+fCamTwoStage.open();
 fRecoil.add(CONFIG.recoil, 'crouchMult', 0.3, 1.0, 0.02).name('下蹲减后坐倍率');
 fRecoil.add(CONFIG.recoil, 'adsMult', 0.3, 1.0, 0.02).name('开镜减后坐倍率');
 fRecoil.add(CONFIG.recoil, 'smoothingEnabled').name('启用跟枪减抖');
@@ -1839,6 +1866,12 @@ fViewmodel.add(CONFIG.viewmodel, 'randomRoll', 0.0, 0.04, 0.001).name('滚转随
 fViewmodel.add(CONFIG.viewmodel, 'kickTime', 20, 300, 10).name('后座上升时间 (ms)');
 fViewmodel.add(CONFIG.viewmodel, 'returnTime', 20, 400, 10).name('后座回归时间 (ms)');
 fViewmodel.add(CONFIG.viewmodel, 'recenterDelay', 0, 2000, 50).name('回正延迟 (ms)');
+const fVmTwoStage = fViewmodel.addFolder('枪模二段回正');
+fVmTwoStage.add(CONFIG.viewmodel, 'twoStageRecovery').name('启用枪模二段回正');
+fVmTwoStage.add(CONFIG.viewmodel, 'recenterFastRatio', 0.0, 1.0, 0.01).name('快速段比例');
+fVmTwoStage.add(CONFIG.viewmodel, 'recenterFastSpeed', 0.5, 80.0, 0.5).name('快速段速度');
+fVmTwoStage.add(CONFIG.viewmodel, 'recenterSlowSpeed', 0.2, 20.0, 0.1).name('缓慢段速度');
+fVmTwoStage.open();
 fViewmodel.add(CONFIG.viewmodel, 'adsKickScale', 0.0, 1.0, 0.01).name('开镜扰动保留');
 fViewmodel.add(CONFIG.viewmodel, 'swayAmount', 0.0, 0.005, 0.0002).name('甩枪惯性');
 fViewmodel.add(CONFIG.viewmodel, 'swayRotAmount', 0.0, 0.008, 0.0002).name('甩枪偏转幅度');
@@ -2625,12 +2658,24 @@ function update(dt) {
 
   // 压枪抵消：鼠标反向移动时抵扣对应轴的后坐，不越过零位
   if (dPitch !== 0 && accumulatedPitch !== 0 && Math.sign(dPitch) !== Math.sign(accumulatedPitch)) {
-    const nextPitch = accumulatedPitch + dPitch;
-    accumulatedPitch = Math.sign(nextPitch) === Math.sign(accumulatedPitch) ? nextPitch : 0;
+    const prev = accumulatedPitch;
+    const nextPitch = prev + dPitch;
+    accumulatedPitch = Math.sign(nextPitch) === Math.sign(prev) ? nextPitch : 0;
+    if (camTwoStageActive && prev !== 0) {
+      const scale = accumulatedPitch / prev;
+      camFastPitch *= scale;
+      camSlowPitch *= scale;
+    }
   }
   if (dYaw !== 0 && accumulatedYaw !== 0 && Math.sign(dYaw) !== Math.sign(accumulatedYaw)) {
-    const nextYaw = accumulatedYaw + dYaw;
-    accumulatedYaw = Math.sign(nextYaw) === Math.sign(accumulatedYaw) ? nextYaw : 0;
+    const prev = accumulatedYaw;
+    const nextYaw = prev + dYaw;
+    accumulatedYaw = Math.sign(nextYaw) === Math.sign(prev) ? nextYaw : 0;
+    if (camTwoStageActive && prev !== 0) {
+      const scale = accumulatedYaw / prev;
+      camFastYaw *= scale;
+      camSlowYaw *= scale;
+    }
   }
 
   /* ---- 12.2 开火节奏 ---- */
@@ -2650,14 +2695,41 @@ function update(dt) {
 
   // 停火后经过 recenterDelay 开始回正随机扰动
   if (timeSinceLastShot * 1000 > CONFIG.viewmodel.recenterDelay) {
-    const recenterRate = 7 / Math.max(0.02, CONFIG.viewmodel.returnTime / 1000);
-    const recenterAlpha = 1 - Math.exp(-recenterRate * dt);
-    driftPitch -= driftPitch * recenterAlpha;
-    driftYaw -= driftYaw * recenterAlpha;
-    driftRoll -= driftRoll * recenterAlpha;
+    if (CONFIG.viewmodel.twoStageRecovery) {
+      if (!vmTwoStageActive) {
+        vmTwoStageActive = true;
+        const ratio = THREE.MathUtils.clamp(CONFIG.viewmodel.recenterFastRatio, 0, 1);
+        vmFastPitch = driftPitch * ratio;
+        vmSlowPitch = driftPitch * (1 - ratio);
+        vmFastYaw = driftYaw * ratio;
+        vmSlowYaw = driftYaw * (1 - ratio);
+        vmFastRoll = driftRoll * ratio;
+        vmSlowRoll = driftRoll * (1 - ratio);
+      }
+      const kf = Math.exp(-Math.max(0, CONFIG.viewmodel.recenterFastSpeed) * dt);
+      const ks = Math.exp(-Math.max(0, CONFIG.viewmodel.recenterSlowSpeed) * dt);
+      vmFastPitch *= kf;
+      vmSlowPitch *= ks;
+      vmFastYaw *= kf;
+      vmSlowYaw *= ks;
+      vmFastRoll *= kf;
+      vmSlowRoll *= ks;
+      driftPitch = vmFastPitch + vmSlowPitch;
+      driftYaw = vmFastYaw + vmSlowYaw;
+      driftRoll = vmFastRoll + vmSlowRoll;
+    } else {
+      vmTwoStageActive = false;
+      const recenterRate = 7 / Math.max(0.02, CONFIG.viewmodel.returnTime / 1000);
+      const recenterAlpha = 1 - Math.exp(-recenterRate * dt);
+      driftPitch -= driftPitch * recenterAlpha;
+      driftYaw -= driftYaw * recenterAlpha;
+      driftRoll -= driftRoll * recenterAlpha;
+    }
     if (Math.abs(driftPitch) < 1e-5) driftPitch = 0;
     if (Math.abs(driftYaw) < 1e-5) driftYaw = 0;
     if (Math.abs(driftRoll) < 1e-5) driftRoll = 0;
+  } else {
+    vmTwoStageActive = false;
   }
 
   /* ---- 12.3 后坐力注入 ---- */
@@ -2669,6 +2741,13 @@ function update(dt) {
     yawObject.rotation.y += stepY;
     accumulatedPitch += stepP;
     accumulatedYaw += stepY;
+    if (camTwoStageActive) {
+      const ratio = THREE.MathUtils.clamp(CONFIG.recoil.recoveryFastRatio, 0, 1);
+      camFastPitch += stepP * ratio;
+      camSlowPitch += stepP * (1 - ratio);
+      camFastYaw += stepY * ratio;
+      camSlowYaw += stepY * (1 - ratio);
+    }
     pendingPitch -= stepP;
     pendingYaw -= stepY;
   }
@@ -2676,18 +2755,49 @@ function update(dt) {
   /* ---- 12.4 自动回正（垂直 + 水平） ---- */
   if (timeSinceLastShot * 1000 > CONFIG.recoil.recoveryDelay) {
     shotCount = 0;
-    if (Math.abs(accumulatedPitch) > 1e-5) {
-      const recoverStep = accumulatedPitch * (1 - Math.exp(-CONFIG.recoil.recoverySpeed * dt));
-      pitchObject.rotation.x -= recoverStep;
-      accumulatedPitch -= recoverStep;
+    if (CONFIG.recoil.twoStageRecovery) {
+      if (!camTwoStageActive) {
+        camTwoStageActive = true;
+        const ratio = THREE.MathUtils.clamp(CONFIG.recoil.recoveryFastRatio, 0, 1);
+        camFastPitch = accumulatedPitch * ratio;
+        camSlowPitch = accumulatedPitch * (1 - ratio);
+        camFastYaw = accumulatedYaw * ratio;
+        camSlowYaw = accumulatedYaw * (1 - ratio);
+      }
+      const kf = Math.exp(-Math.max(0, CONFIG.recoil.recoveryFastSpeed) * dt);
+      const ks = Math.exp(-Math.max(0, CONFIG.recoil.recoverySlowSpeed) * dt);
+      camFastPitch *= kf;
+      camSlowPitch *= ks;
+      camFastYaw *= kf;
+      camSlowYaw *= ks;
+      const newPitch = camFastPitch + camSlowPitch;
+      const newYaw = camFastYaw + camSlowYaw;
+      const stepP = accumulatedPitch - newPitch;
+      const stepY = accumulatedYaw - newYaw;
+      pitchObject.rotation.x -= stepP;
+      yawObject.rotation.y -= stepY;
+      accumulatedPitch = newPitch;
+      accumulatedYaw = newYaw;
       if (Math.abs(accumulatedPitch) < 1e-6) accumulatedPitch = 0;
-    }
-    if (Math.abs(accumulatedYaw) > 1e-5) {
-      const recoverStepY = accumulatedYaw * (1 - Math.exp(-CONFIG.recoil.recoverySpeed * dt));
-      yawObject.rotation.y -= recoverStepY;
-      accumulatedYaw -= recoverStepY;
       if (Math.abs(accumulatedYaw) < 1e-6) accumulatedYaw = 0;
+    } else {
+      camTwoStageActive = false;
+      const recoverAlpha = 1 - Math.exp(-CONFIG.recoil.recoverySpeed * dt);
+      if (Math.abs(accumulatedPitch) > 1e-5) {
+        const recoverStep = accumulatedPitch * recoverAlpha;
+        pitchObject.rotation.x -= recoverStep;
+        accumulatedPitch -= recoverStep;
+        if (Math.abs(accumulatedPitch) < 1e-6) accumulatedPitch = 0;
+      }
+      if (Math.abs(accumulatedYaw) > 1e-5) {
+        const recoverStepY = accumulatedYaw * recoverAlpha;
+        yawObject.rotation.y -= recoverStepY;
+        accumulatedYaw -= recoverStepY;
+        if (Math.abs(accumulatedYaw) < 1e-6) accumulatedYaw = 0;
+      }
     }
+  } else {
+    camTwoStageActive = false;
   }
 
   pitchObject.rotation.x = THREE.MathUtils.clamp(pitchObject.rotation.x, -HALF_PI_LIMIT, HALF_PI_LIMIT);

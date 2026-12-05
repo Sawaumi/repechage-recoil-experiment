@@ -75,6 +75,10 @@ AR (COD) 的出厂默认（`DEFAULT_CONFIG`）：
     "kickSnappiness": 9,
     "recoveryDelay": 140,
     "recoverySpeed": 11.5,
+    "twoStageRecovery": true,
+    "recoveryFastRatio": 0.7,
+    "recoveryFastSpeed": 24,
+    "recoverySlowSpeed": 3.5,
     "crouchMult": 1,
     "adsMult": 1,
     "smoothingEnabled": false,
@@ -150,6 +154,10 @@ AR (COD) 的出厂默认（`DEFAULT_CONFIG`）：
     "kickTime": 30,
     "returnTime": 160,
     "recenterDelay": 300,
+    "twoStageRecovery": true,
+    "recenterFastRatio": 0.7,
+    "recenterFastSpeed": 45,
+    "recenterSlowSpeed": 6,
     "adsKickScale": 0.08,
     "swayAmount": 0.0024,
     "swayRotAmount": 0.003,
@@ -383,7 +391,9 @@ fireTime      = min(1000, fireTime + curveStep)
 
 1. 玩家鼠标输入写入 `yawObject.rotation.y` / `pitchObject.rotation.x`；鼠标反向移动时抵扣对应轴的后坐（`accumulatedPitch` / `accumulatedYaw`），不越过零位。
 2. 注入：`alpha = 1 - exp(-kickSnappiness * dt)`，`step = pending * alpha` 加到相机与 `accumulatedPitch` / `accumulatedYaw`，并从 pending 扣除。
-3. 回正：仅由 `timeSinceLastShot * 1000 > recoveryDelay`（`recoveryDelay` 单位 ms）启动，**不再检查是否按住左键**；启动后 `shotCount = 0`，`accumulatedPitch` 与 `accumulatedYaw` 同时按 `recoverySpeed` 指数衰减，并同步扣除相机 pitch / yaw。
+3. 回正：仅由 `timeSinceLastShot * 1000 > recoveryDelay`（`recoveryDelay` 单位 ms）启动，**不再检查是否按住左键**；启动后 `shotCount = 0`，`accumulatedPitch` 与 `accumulatedYaw` 同步扣除。
+   - 单段（`twoStageRecovery = false`）：按 `recoverySpeed` 指数衰减。
+   - 二段（`twoStageRecovery = true`）：回正开始时把当前 `accumulatedPitch/Yaw` 按 `recoveryFastRatio` 拆成快速池与缓慢池，之后分别以 `recoveryFastSpeed` / `recoverySlowSpeed` 指数衰减；新注入的后坐力按同样比例加入两池，鼠标压枪抵扣时两池按比例同步缩放。`recoveryFastRatio = 0.7` 表示约 70% 走快速段、30% 走缓慢段，快速段先完成，缓慢段形成长尾。
 4. 俯仰再次 clamp。
 
 ---
@@ -471,7 +481,9 @@ bobY = |sin(phase)| * bobScale
   1. **固定后座**：给弹簧设置目标 `kickZ` / `kickPitch` / `±kickYaw` / `±kickRoll`，由弹簧上升再回归 0；
   2. **随机扰动**：累积 `driftPitch/Yaw/Roll += ±randomPitch/Yaw/Roll`，不随弹簧回归。
 - 枪体旋转 = `(弹簧值 + drift) × adsKickScale`；ADS 时随机扰动与后座一起按 `adsKickScale` 缩小。
-- 距上次开火 `timeSinceLastShot * 1000 > recenterDelay` 时（不检查是否按住左键），drift 以 `returnTime` 的时标指数回正到 0，实现总 viewmodel 回正。
+- 距上次开火 `timeSinceLastShot * 1000 > recenterDelay` 时（不检查是否按住左键），drift 回正到 0，实现总 viewmodel 回正。
+- 单段（`twoStageRecovery = false`）：以 `returnTime` 的时标指数回正。
+- 二段（`twoStageRecovery = true`）：回正开始时把当前 drift 按 `recenterFastRatio` 拆成快速池与缓慢池，分别以 `recenterFastSpeed` / `recenterSlowSpeed` 指数衰减；新开火会重置回正状态，下一次回正重新拆分。`recenterFastRatio = 0.7` 表示约 70% 快速、30% 缓慢。
 - 四个轴共用 `kickTime` / `returnTime`；`recenterDelay` 控制回正开始时间。
 
 每次开火（`fireShot`）：
@@ -589,7 +601,7 @@ raycaster.setFromCamera(rayTarget, camera)
 
 `new GUI({ title: '手感调参面板 (ESC解锁调节)', width: 320 })`；`maxHeight: 100vh`、纵向滚动；对 `pointerdown / mousedown / click / contextmenu / wheel` 阻止冒泡（**不拦截 mouseup**，否则滑块会黏住）。
 
-六个文件夹，共 **61 个滑块 + 8 个复选框 + 3 个下拉 + 1 个曲线编辑器**：
+六个文件夹，共 **67 个滑块 + 10 个复选框 + 3 个下拉 + 1 个曲线编辑器**：
 
 ### 预设（顶部，文件夹外）
 
@@ -614,6 +626,10 @@ raycaster.setFromCamera(rayTarget, camera)
 | `kickSnappiness` | 注入脆度 | 5.0 | 60.0 | 1.0 |
 | `recoveryDelay` | 回正延迟 (ms) | 0 | 400 | 10 |
 | `recoverySpeed` | 回正速度 | 1.0 | 25.0 | 0.5 |
+| `twoStageRecovery` | 启用视角二段回正 | — | — | 复选框 |
+| `recoveryFastRatio` | 视角二段快速比例 | 0.0 | 1.0 | 0.01 |
+| `recoveryFastSpeed` | 视角二段快速速度 | 0.5 | 80.0 | 0.5 |
+| `recoverySlowSpeed` | 视角二段缓慢速度 | 0.2 | 20.0 | 0.1 |
 | `crouchMult` | 下蹲减后坐倍率 | 0.3 | 1.0 | 0.02 |
 | `adsMult` | 开镜减后坐倍率 | 0.3 | 1.0 | 0.02 |
 | `smoothingEnabled` | 启用跟枪减抖 | — | — | 复选框 |
@@ -644,6 +660,10 @@ raycaster.setFromCamera(rayTarget, camera)
 | `kickTime` | 后座上升时间 (ms) | 20 | 300 | 10 |
 | `returnTime` | 后座回归时间 (ms) | 20 | 400 | 10 |
 | `recenterDelay` | 回正延迟 (ms) | 0 | 2000 | 50 |
+| `twoStageRecovery` | 启用枪模二段回正 | — | — | 复选框 |
+| `recenterFastRatio` | 枪模二段快速比例 | 0.0 | 1.0 | 0.01 |
+| `recenterFastSpeed` | 枪模二段快速速度 | 0.5 | 80.0 | 0.5 |
+| `recenterSlowSpeed` | 枪模二段缓慢速度 | 0.2 | 20.0 | 0.1 |
 | `adsKickScale` | 开镜扰动保留 | 0.0 | 1.0 | 0.01 |
 | `swayAmount` | 甩枪惯性 | 0.0 | 0.005 | 0.0002 |
 | `swayRotAmount` | 甩枪偏转幅度 | 0.0 | 0.008 | 0.0002 |
@@ -725,7 +745,7 @@ raycaster.setFromCamera(rayTarget, camera)
 推送前逐项确认，并更新本文件：
 
 1. 行为 / 参数 / 默认值是否与第 2.1 节一致；
-2. 面板滑块数量与范围是否与第 13 节一致（当前 61 滑块 + 8 复选框 + 3 下拉 + 曲线编辑器），六个预设是否与 2.3 节一致；
+2. 面板滑块数量与范围是否与第 13 节一致（当前 67 滑块 + 10 复选框 + 3 下拉 + 曲线编辑器），六个预设是否与 2.3 节一致；
 3. 新增或删除的交互、HUD、场景元素是否写入对应章节；
 4. 预设列表、localStorage key、迁移/合并规则与保存时机是否与第 2.2 / 2.3 节一致；
 5. `AGENTS.md` 的验证项是否仍成立（控制台无报错、canvas 正常、滑块齐全、预设可切换、交互符合本文件）。
