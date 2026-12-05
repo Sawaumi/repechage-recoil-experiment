@@ -155,6 +155,9 @@ AR (COD) 的出厂默认（`DEFAULT_CONFIG`）：
     "viewmodelPosX": 0,
     "viewmodelPosY": 0,
     "viewmodelPosZ": 0,
+    "viewmodelAdsPosX": 0,
+    "viewmodelAdsPosY": 0,
+    "viewmodelAdsPosZ": 0,
     "kickX": 0,
     "kickY": 0,
     "kickZ": 0.055,
@@ -448,7 +451,8 @@ fireTime      = min(1000, fireTime + curveStep)
 - 默认无增高桥：`sightHeight = 0.145` 时镜框直接坐在枪身导轨上；枪身所有非瞄具部件整体上移 `GUN_BODY_RAISE = 0.067`。
 - 瞄准镜高度可调 `sightHeight`（0.145–0.28）：镜框/玻璃/全息整体上移，`adsPos.y = -sightHeight` 保持开镜对准；镜框与导轨之间的支架 `sightSupport` 自动伸长，保证抬高后不悬空。
 - 枪身新增枪托本体（`matPoly`，约 `0.055 × 0.085 × 0.11`，z 中心 `0.19`）与后托垫（`matDark`，约 `0.065 × 0.105 × 0.022`，z 中心 `0.255`），位于缓冲管后方。
-- `viewmodelPosX/Y/Z` 为腰射位置偏移（m），按 `(1 - adsT)` 加到 `base` 上；开镜时偏移归零，不影响 ADS 镜窗对齐。默认 0。
+- `viewmodelPosX/Y/Z` 为腰射位置偏移（m），按 `(1 - adsT)` 加到 `base` 上；开镜时归零。
+- `viewmodelAdsPosX/Y/Z` 为开镜位置偏移（m），按 `adsT` 加到 `base` 上；默认 0。两者独立，互不影响。
 - `holoRing` 只画细圆环 + 四向刻度；`holoDot` 只画中心红点；两者 `renderOrder = 2`、`depthTest: false`、`toneMapped: false`、`fog: false`、`EqualStencilFunc`，只在模板窗口内显示。
 - 两平面均挂在 `gun` 上，枪体任何偏移/旋转都会带动全息分化。
 - 外圈距离滑块：`holoRingDist` 改变 `holoRing.position.z = -dist` 并 `scale = dist / 15`，保持视觉大小。
@@ -646,7 +650,7 @@ raycaster.setFromCamera(rayTarget, camera)
 
 `new GUI({ title: '手感调参面板 (ESC解锁调节)', width: 320 })`；`maxHeight: 100vh`、纵向滚动；对 `pointerdown / mousedown / click / contextmenu / wheel` 阻止冒泡（**不拦截 mouseup**，否则滑块会黏住）。
 
-六个文件夹，共 **87 个滑块 + 10 个复选框 + 5 个下拉 + 1 个曲线编辑器**：
+六个文件夹，共 **90 个滑块 + 10 个复选框 + 5 个下拉 + 1 个曲线编辑器**：
 
 ### 预设（顶部，文件夹外）
 
@@ -702,6 +706,9 @@ raycaster.setFromCamera(rayTarget, camera)
 | `viewmodelPosX` | 腰射位置 X (m) | -0.5 | 0.5 | 0.001 |
 | `viewmodelPosY` | 腰射位置 Y (m) | -0.5 | 0.5 | 0.001 |
 | `viewmodelPosZ` | 腰射位置 Z (m) | -0.5 | 0.5 | 0.001 |
+| `viewmodelAdsPosX` | 开镜位置 X (m) | -0.5 | 0.5 | 0.001 |
+| `viewmodelAdsPosY` | 开镜位置 Y (m) | -0.5 | 0.5 | 0.001 |
+| `viewmodelAdsPosZ` | 开镜位置 Z (m) | -0.5 | 0.5 | 0.001 |
 | `kickX` | 位移 X (m) | -0.15 | 0.15 | 0.0001 |
 | `kickY` | 位移 Y (m) | -0.15 | 0.15 | 0.0001 |
 | `kickZ` | 位移 Z (m) | 0.0 | 0.15 | 0.0001 |
@@ -812,7 +819,7 @@ raycaster.setFromCamera(rayTarget, camera)
 推送前逐项确认，并更新本文件：
 
 1. 行为 / 参数 / 默认值是否与第 2.1 节一致；
-2. 面板滑块数量与范围是否与第 13 节一致（当前 87 滑块 + 10 复选框 + 5 下拉 + 曲线编辑器），六个预设是否与 2.3 节一致；
+2. 面板滑块数量与范围是否与第 13 节一致（当前 90 滑块 + 10 复选框 + 5 下拉 + 曲线编辑器），六个预设是否与 2.3 节一致；
 3. 新增或删除的交互、HUD、场景元素是否写入对应章节；
 4. 预设列表、localStorage key、迁移/合并规则与保存时机是否与第 2.2 / 2.3 节一致；
 5. `AGENTS.md` 的验证项是否仍成立（控制台无报错、canvas 正常、滑块齐全、预设可切换、交互符合本文件）。

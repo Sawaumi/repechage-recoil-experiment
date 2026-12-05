@@ -314,9 +314,12 @@ const DEFAULT_CONFIG = {
     ]
   },
   viewmodel: {
-    viewmodelPosX: 0,        // 枪模位置偏移 X (m)
-    viewmodelPosY: 0,        // 枪模位置偏移 Y (m)
-    viewmodelPosZ: 0,        // 枪模位置偏移 Z (m)
+    viewmodelPosX: 0,        // 腰射枪模位置偏移 X (m)
+    viewmodelPosY: 0,        // 腰射枪模位置偏移 Y (m)
+    viewmodelPosZ: 0,        // 腰射枪模位置偏移 Z (m)
+    viewmodelAdsPosX: 0,     // 开镜枪模位置偏移 X (m)
+    viewmodelAdsPosY: 0,     // 开镜枪模位置偏移 Y (m)
+    viewmodelAdsPosZ: 0,     // 开镜枪模位置偏移 Z (m)
     kickX: 0,                // 枪身后座位移 X (m)
     kickY: 0,                // 枪身后座位移 Y (m)
     kickZ: 0.055,            // 枪身后座位移 Z (m)
@@ -1942,6 +1945,11 @@ fVmPos.add(CONFIG.viewmodel, 'viewmodelPosX', -0.5, 0.5, 0.001).name('腰射位�
 fVmPos.add(CONFIG.viewmodel, 'viewmodelPosY', -0.5, 0.5, 0.001).name('腰射位置 Y (m)');
 fVmPos.add(CONFIG.viewmodel, 'viewmodelPosZ', -0.5, 0.5, 0.001).name('腰射位置 Z (m)');
 fVmPos.open();
+const fVmAdsPos = fViewmodel.addFolder('Viewmodel 位置 (开镜)');
+fVmAdsPos.add(CONFIG.viewmodel, 'viewmodelAdsPosX', -0.5, 0.5, 0.001).name('开镜位置 X (m)');
+fVmAdsPos.add(CONFIG.viewmodel, 'viewmodelAdsPosY', -0.5, 0.5, 0.001).name('开镜位置 Y (m)');
+fVmAdsPos.add(CONFIG.viewmodel, 'viewmodelAdsPosZ', -0.5, 0.5, 0.001).name('开镜位置 Z (m)');
+fVmAdsPos.open();
 const fVmKick = fViewmodel.addFolder('后座位移三轴');
 fVmKick.add(CONFIG.viewmodel, 'kickX', -0.15, 0.15, 0.0001).name('位移 X (m)');
 fVmKick.add(CONFIG.viewmodel, 'viewmodelKickXMult', 0, 2, 0.001).name('X 倍率');
@@ -3152,10 +3160,13 @@ function update(dt) {
   const vmPosX = CONFIG.viewmodel.viewmodelPosX || 0;
   const vmPosY = CONFIG.viewmodel.viewmodelPosY || 0;
   const vmPosZ = CONFIG.viewmodel.viewmodelPosZ || 0;
-  const vmPosScale = 1 - adsT; // 位置偏移只作用于腰射，开镜时归零
-  const baseX = THREE.MathUtils.lerp(hipPos.x, adsPos.x, adsT) + vmPosX * vmPosScale;
-  const baseY = THREE.MathUtils.lerp(hipPos.y, adsPos.y, adsT) + vmPosY * vmPosScale;
-  const baseZ = THREE.MathUtils.lerp(hipPos.z, adsPos.z, adsT) + vmPosZ * vmPosScale;
+  const vmAdsPosX = CONFIG.viewmodel.viewmodelAdsPosX || 0;
+  const vmAdsPosY = CONFIG.viewmodel.viewmodelAdsPosY || 0;
+  const vmAdsPosZ = CONFIG.viewmodel.viewmodelAdsPosZ || 0;
+  const vmPosScale = 1 - adsT; // 腰射偏移在开镜时归零
+  const baseX = THREE.MathUtils.lerp(hipPos.x, adsPos.x, adsT) + vmPosX * vmPosScale + vmAdsPosX * adsT;
+  const baseY = THREE.MathUtils.lerp(hipPos.y, adsPos.y, adsT) + vmPosY * vmPosScale + vmAdsPosY * adsT;
+  const baseZ = THREE.MathUtils.lerp(hipPos.z, adsPos.z, adsT) + vmPosZ * vmPosScale + vmAdsPosZ * adsT;
 
   // 开镜时反解并补偿枪模扰动：net kick = spring * kickScale（仅留微小扰动）。
   // 三个旋转轴各自围绕自己的 Pivot 旋转：X 俯仰、Y 偏航、Z 滚转。
