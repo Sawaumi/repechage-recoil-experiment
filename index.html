@@ -497,11 +497,37 @@ function buildFactoryPresets() {
     // AR (JE): overrides relative to AR (COD)
     'AR (JE)': make(
       {
+        "aim": {
+          "hipFov": 95,
+          "adsFov": 54,
+          "holoFollowsBullet": true,
+          "centerOffsetPitchRatio": 0.141,
+          "centerOffsetRollRatio": 0.011,
+          "centerOffsetReturnTime": 217,
+          "holoRingSize": 2,
+          "holoRingThickness": 9,
+          "holoDotSize": 0.73,
+          "holoCrossLength": 54,
+          "holoCrossThickness": 9,
+          "showImpactPoint": false,
+          "showCenterCross": false
+        },
         "recoil": {
           "rpm": 600,
-          "verticalKick": 0.011,
+          "firstShotMult": 1.4,
+          "verticalKick": 0.007,
+          "verticalRandom": 0.001,
+          "horizontalRange": 0.001,
           "horizontalFixed": -0.012,
-          "recoveryDelay": 100,
+          "recoveryDelay": 160,
+          "recoveryFastRatio": 0.81,
+          "recoveryFastSpeed": 18.5,
+          "recoverySlowSpeed": 4.2,
+          "slowStartMode": "fastTimer",
+          "slowStartTimer": 240,
+          "slowDelay": 0,
+          "crouchMult": 0.8,
+          "adsMult": 0.8,
           "curveStep": 50,
           "vertCurve": [
             {
@@ -525,8 +551,8 @@ function buildFactoryPresets() {
               "v": 1.05393
             },
             {
-              "t": 999.089778,
-              "v": 0.697998
+              "t": 999.0897781073149,
+              "v": 1.3081675384004239
             }
           ],
           "horizCurve": [
@@ -539,18 +565,72 @@ function buildFactoryPresets() {
               "v": 0.265795
             },
             {
-              "t": 304.915066,
-              "v": 1.486134
+              "t": 278.2160384214062,
+              "v": 0.8759641485699152
             },
             {
-              "t": 358.313121,
-              "v": 0.520032
+              "t": 391.68690485344734,
+              "v": 0.23805883375264836
             },
             {
-              "t": 518.507285,
-              "v": 0.1641
+              "t": 508.49514970996034,
+              "v": -0.039290088718220595
+            },
+            {
+              "t": 605.2791240196425,
+              "v": -0.6494595802436436
+            },
+            {
+              "t": 745.4490178474581,
+              "v": 0.07627118644067821
+            },
+            {
+              "t": 882.2815332508019,
+              "v": 0.48305084745762716
+            },
+            {
+              "t": 989.0776428338994,
+              "v": 0.3305084745762712
             }
           ]
+        },
+        "viewmodel": {
+          "viewmodelPosX": -0.151,
+          "viewmodelPosY": 0.004,
+          "viewmodelPosZ": 0.1,
+          "viewmodelAdsPosZ": 0.151,
+          "kickX": 0.0091,
+          "kickY": 0.0117,
+          "kickZ": 0.0951,
+          "viewmodelKickXMult": 0.143,
+          "viewmodelKickYMult": 0.143,
+          "viewmodelKickZMult": 1.009,
+          "kickPitch": 0.0776,
+          "kickYaw": 0.0137,
+          "kickRoll": 0.0426,
+          "viewmodelRecoilMult": 0.551,
+          "randomPitch": 0.001,
+          "randomYaw": 0.0012,
+          "randomRoll": 0.0017,
+          "returnTime": 120,
+          "recenterDelay": 200,
+          "twoStageRecovery": false,
+          "recenterFastSpeed": 55.5,
+          "recenterSlowStartMode": "fastTimer",
+          "recenterSlowStartTimer": 180,
+          "recenterSlowStartRatio": 0.85,
+          "adsKickScale": 0.4,
+          "pivotPitchY": -0.035,
+          "pivotPitchZ": 0.47,
+          "pivotYawY": 0.02,
+          "pivotYawZ": 0.3,
+          "pivotRollY": 0.055,
+          "pivotRollZ": 0.22,
+          "sightHeight": 0.175,
+          "sightOffsetY": -0.001,
+          "sightOffsetZ": -0.058,
+          "viewmodelFov": 87,
+          "fovPunch": 0.5
         }
       }
     ),
