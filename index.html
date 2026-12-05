@@ -362,11 +362,22 @@ const DEFAULT_CONFIG = {
     envelopeRetargetRatio: 0.5, // 开火时旧包络终点移到新包络时长的比例 (0-3，>1 = 向前延长)
     envelopeRetargetPos: true,  // 位移：开火时重绘旧包络终点
     envelopeRetargetRot: true,  // 旋转：开火时重绘旧包络终点
-    envelopeApproachPos: false, // 位移：启用包络逼近倍率
-    envelopeApproachRot: false, // 旋转：启用包络逼近倍率
-    envelopeApproachAPos: 1.0,  // 位移逼近系数 a（y = 1 - a/(x+a)）
-    envelopeApproachARot: 1.0,  // 旋转逼近系数 a（y = 1 - a/(x+a)）
-    envelopeApproachMult: 1.0,  // 包络逼近倍率：y 再乘此值 (0-5)
+    envelopeApproachPos: false, // 位移：启用包络逼近
+    envelopeApproachRot: false, // 旋转：启用包络逼近
+    envelopeApproachFuncPos: '倒数逼近', // 位移逼近函数
+    envelopeApproachFuncRot: '倒数逼近', // 旋转逼近函数
+    envelopeApproachPosF1A: 1.0, // 位移 倒数逼近 增长系数 a
+    envelopeApproachPosF1B: 0.0, // 位移 倒数逼近 起始倍率 b
+    envelopeApproachPosF1C: 1.0, // 位移 倒数逼近 增长幅度 c
+    envelopeApproachPosF2A: 1.0, // 位移 指数逼近 增长系数 a
+    envelopeApproachPosF2B: 0.0, // 位移 指数逼近 起始倍率 b
+    envelopeApproachPosF2C: 1.0, // 位移 指数逼近 增长幅度 c
+    envelopeApproachRotF1A: 1.0, // 旋转 倒数逼近 增长系数 a
+    envelopeApproachRotF1B: 0.0, // 旋转 倒数逼近 起始倍率 b
+    envelopeApproachRotF1C: 1.0, // 旋转 倒数逼近 增长幅度 c
+    envelopeApproachRotF2A: 1.0, // 旋转 指数逼近 增长系数 a
+    envelopeApproachRotF2B: 0.0, // 旋转 指数逼近 起始倍率 b
+    envelopeApproachRotF2C: 1.0, // 旋转 指数逼近 增长幅度 c
     envelopeApproachDecayTime: 400, // 停火后 x 线性降到 0 的用时 (ms)
     recenterDelay: 300,      // 停火后开始回正的延迟 (ms)
     twoStageRecovery: true,  // 启用枪模二段回正
@@ -2202,6 +2213,9 @@ let shotCount = 0;
 let approachX = 0;             // 包络逼近的连发发数，停火后线性衰减
 let approachDecayStartX = 0;   // 本次停火衰减的起始 x
 let approachDecayElapsed = 0;  // 本次停火已衰减时间（秒）
+const APPROACH_FUNCS = ['倒数逼近', '指数逼近'];
+const approachViewPos = { a: 1, b: 0, c: 1 };
+const approachViewRot = { a: 1, b: 0, c: 1 };
 let timeSinceLastShot = 999;
 // 二段回正状态：快速段 + 缓慢段
 let camTwoStageActive = false;
@@ -2437,15 +2451,25 @@ fViewmodel.add(CONFIG.viewmodel, 'randomYaw', 0.0, 0.03, 0.0001).name('偏航随
 fViewmodel.add(CONFIG.viewmodel, 'randomRoll', 0.0, 0.04, 0.0001).name('滚转随机范围');
 fViewmodel.add(CONFIG.viewmodel, 'kickTime', 20, 300, 10).name('旋转上升时间 (ms)');
 fViewmodel.add(CONFIG.viewmodel, 'returnTime', 20, 400, 10).name('旋转回归时间 (ms)');
+syncApproachViews();
 const fEnvelope = fViewmodel.addFolder('包络叠加 / 逼近');
 fEnvelope.add(CONFIG.viewmodel, 'envelopeRetargetRatio', 0, 3, 0.01).name('旧包络终点比例 (新包络时长)');
 fEnvelope.add(CONFIG.viewmodel, 'envelopeRetargetPos').name('重绘旧包络终点 (位移)');
 fEnvelope.add(CONFIG.viewmodel, 'envelopeRetargetRot').name('重绘旧包络终点 (旋转)');
 fEnvelope.add(CONFIG.viewmodel, 'envelopeApproachPos').name('包络逼近 (位移)');
-fEnvelope.add(CONFIG.viewmodel, 'envelopeApproachAPos', 0, 10, 0.05).name('逼近系数 a (位移)');
+const fEnvelopePos = fEnvelope.addFolder('位移逼近参数');
+const posFuncC = fEnvelopePos.add(CONFIG.viewmodel, 'envelopeApproachFuncPos', APPROACH_FUNCS).name('逼近函数');
+const posAC = fEnvelopePos.add(approachViewPos, 'a', 0, 10, 0.001).name('增长系数 a');
+const posBC = fEnvelopePos.add(approachViewPos, 'b', 0, 10, 0.001).name('起始倍率 b');
+const posCC = fEnvelopePos.add(approachViewPos, 'c', 0, 10, 0.001).name('增长幅度 c');
+fEnvelopePos.open();
 fEnvelope.add(CONFIG.viewmodel, 'envelopeApproachRot').name('包络逼近 (旋转)');
-fEnvelope.add(CONFIG.viewmodel, 'envelopeApproachARot', 0, 10, 0.05).name('逼近系数 a (旋转)');
-fEnvelope.add(CONFIG.viewmodel, 'envelopeApproachMult', 0, 5, 0.001).name('包络逼近倍率');
+const fEnvelopeRot = fEnvelope.addFolder('旋转逼近参数');
+const rotFuncC = fEnvelopeRot.add(CONFIG.viewmodel, 'envelopeApproachFuncRot', APPROACH_FUNCS).name('逼近函数');
+const rotAC = fEnvelopeRot.add(approachViewRot, 'a', 0, 10, 0.001).name('增长系数 a');
+const rotBC = fEnvelopeRot.add(approachViewRot, 'b', 0, 10, 0.001).name('起始倍率 b');
+const rotCC = fEnvelopeRot.add(approachViewRot, 'c', 0, 10, 0.001).name('增长幅度 c');
+fEnvelopeRot.open();
 fEnvelope.add(CONFIG.viewmodel, 'envelopeApproachDecayTime', 0, 2000, 10).name('逼近衰减时间 (ms)');
 fEnvelope.open();
 fViewmodel.add(CONFIG.viewmodel, 'recenterDelay', 0, 2000, 50).name('回正延迟 (ms)');
@@ -2654,6 +2678,7 @@ function applyImportedBundle(raw) {
   activePreset = bundle.active;
   presetState.preset = activePreset;
   deepAssign(CONFIG, structuredClone(PRESETS[activePreset]));
+  syncApproachViews();
   refreshGui();
   applyHoloRingDist();
   applySightHeight();
@@ -2671,6 +2696,7 @@ const actions = {
     // 只重置当前预设到它的出厂值
     const factory = FACTORY_PRESETS[activePreset] || DEFAULT_CONFIG;
     deepAssign(CONFIG, structuredClone(factory));
+    syncApproachViews();
     refreshGui();
     applyHoloRingDist();
     applySightHeight();
@@ -2760,6 +2786,25 @@ sightOffsetZC.onChange(() => {
 reticleModeController.onChange(() => {
   applyReticleMode();
   saveConfig();
+});
+[posFuncC, rotFuncC].forEach((c) => {
+  c.onChange(() => {
+    syncApproachViews();
+    refreshGui();
+    saveConfig();
+  });
+});
+[posAC, posBC, posCC].forEach((c) => {
+  c.onChange(() => {
+    writeApproachParams('pos', currentApproachFunc('pos'), approachViewPos);
+    saveConfig();
+  });
+});
+[rotAC, rotBC, rotCC].forEach((c) => {
+  c.onChange(() => {
+    writeApproachParams('rot', currentApproachFunc('rot'), approachViewRot);
+    saveConfig();
+  });
 });
 [
   holoRingSizeC, holoRingThickC, holoDotSizeC,
@@ -3229,16 +3274,51 @@ function sampleRecoilCurve(points, t) {
     (s3 - s2) * dt * m[i + 1];
 }
 
-function envelopeApproachBaseY(a, x) {
-  const aa = Math.max(0, Number.isFinite(a) ? a : 1);
-  if (aa <= 0) return 1;
-  return THREE.MathUtils.clamp(1 - aa / (x + aa), 0, 1);
+function approachFuncSuffix(func) {
+  return func === APPROACH_FUNCS[1] ? 'F2' : 'F1';
 }
 
-function envelopeApproachMultiplier(enabled, a, x, mult) {
-  if (!enabled) return 1;
-  const m = Math.max(0, Number.isFinite(mult) ? mult : 1);
-  return envelopeApproachBaseY(a, x) * m;
+function approachParamPrefix(axis, func) {
+  const axisKey = axis === 'pos' ? 'Pos' : 'Rot';
+  return `envelopeApproach${axisKey}${approachFuncSuffix(func)}`;
+}
+
+function currentApproachFunc(axis) {
+  const key = axis === 'pos' ? 'envelopeApproachFuncPos' : 'envelopeApproachFuncRot';
+  const func = CONFIG.viewmodel[key];
+  return APPROACH_FUNCS.includes(func) ? func : APPROACH_FUNCS[0];
+}
+
+function getApproachParams(axis, func) {
+  const prefix = approachParamPrefix(axis, func);
+  return {
+    a: CONFIG.viewmodel[prefix + 'A'] ?? 1,
+    b: CONFIG.viewmodel[prefix + 'B'] ?? 0,
+    c: CONFIG.viewmodel[prefix + 'C'] ?? 1
+  };
+}
+
+function writeApproachParams(axis, func, view) {
+  const prefix = approachParamPrefix(axis, func);
+  CONFIG.viewmodel[prefix + 'A'] = view.a;
+  CONFIG.viewmodel[prefix + 'B'] = view.b;
+  CONFIG.viewmodel[prefix + 'C'] = view.c;
+}
+
+function syncApproachViews() {
+  Object.assign(approachViewPos, getApproachParams('pos', currentApproachFunc('pos')));
+  Object.assign(approachViewRot, getApproachParams('rot', currentApproachFunc('rot')));
+}
+
+function envelopeApproachY(a, b, c, x, func) {
+  const aa = Math.max(0, Number.isFinite(a) ? a : 1);
+  const bb = Math.max(0, Number.isFinite(b) ? b : 0);
+  const cc = Math.max(0, Number.isFinite(c) ? c : 1);
+  if (aa <= 0) return cc + bb;
+  if (func === APPROACH_FUNCS[1]) {
+    return cc + bb - cc * Math.exp(-x / aa);
+  }
+  return cc + bb - (cc * aa) / (x + aa);
 }
 
 let lastApproachDebugText = '';
@@ -3252,16 +3332,17 @@ function updateApproachDebug() {
   }
 
   const x = Math.max(0, approachX);
-  const mult = Math.max(0, Number.isFinite(CONFIG.viewmodel.envelopeApproachMult)
-    ? CONFIG.viewmodel.envelopeApproachMult
-    : 1);
   const lines = [`X  ${x.toFixed(2)}`];
   if (posOn) {
-    const y = envelopeApproachBaseY(CONFIG.viewmodel.envelopeApproachAPos, x) * mult;
+    const func = currentApproachFunc('pos');
+    const p = getApproachParams('pos', func);
+    const y = envelopeApproachY(p.a, p.b, p.c, x, func);
     lines.push(`Y 位移  ${y.toFixed(3)}`);
   }
   if (rotOn) {
-    const y = envelopeApproachBaseY(CONFIG.viewmodel.envelopeApproachARot, x) * mult;
+    const func = currentApproachFunc('rot');
+    const p = getApproachParams('rot', func);
+    const y = envelopeApproachY(p.a, p.b, p.c, x, func);
     lines.push(`Y 旋转  ${y.toFixed(3)}`);
   }
   const text = lines.join('\n');
@@ -3318,18 +3399,16 @@ function fireShot() {
   const kickYMult = Math.max(0, CONFIG.viewmodel.viewmodelKickYMult ?? 1);
   const kickZMult = Math.max(0, CONFIG.viewmodel.viewmodelKickZMult ?? 1);
   const x = Math.max(1, approachX);
-  const approachPos = envelopeApproachMultiplier(
-    CONFIG.viewmodel.envelopeApproachPos,
-    CONFIG.viewmodel.envelopeApproachAPos,
-    x,
-    CONFIG.viewmodel.envelopeApproachMult
-  );
-  const approachRot = envelopeApproachMultiplier(
-    CONFIG.viewmodel.envelopeApproachRot,
-    CONFIG.viewmodel.envelopeApproachARot,
-    x,
-    CONFIG.viewmodel.envelopeApproachMult
-  );
+  const posFunc = currentApproachFunc('pos');
+  const rotFunc = currentApproachFunc('rot');
+  const posApproachParams = getApproachParams('pos', posFunc);
+  const rotApproachParams = getApproachParams('rot', rotFunc);
+  const approachPos = CONFIG.viewmodel.envelopeApproachPos
+    ? envelopeApproachY(posApproachParams.a, posApproachParams.b, posApproachParams.c, x, posFunc)
+    : 1;
+  const approachRot = CONFIG.viewmodel.envelopeApproachRot
+    ? envelopeApproachY(rotApproachParams.a, rotApproachParams.b, rotApproachParams.c, x, rotFunc)
+    : 1;
   const posAttack = CONFIG.viewmodel.kickTimePos;
   const posRelease = CONFIG.viewmodel.returnTimePos * approachPos;
   const rotAttack = CONFIG.viewmodel.kickTime;
