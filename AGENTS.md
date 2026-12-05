@@ -22,7 +22,7 @@
 
 1. 浏览器控制台无报错；
 2. canvas 正常渲染，枪模与靶场可见；
-3. 调参面板 101 个滑块、11 个复选框齐全，顶部预设下拉含 AK (CS) / AR (COD) / AR (JE) / SMG (TTF2) / SMG (DL) / SG (DL) 六项且切换正常，开屏默认 AR (JE)；Export All / Import All 可用；
+3. 调参面板 104 个滑块、15 个复选框齐全，顶部预设下拉含 AK (CS) / AR (COD) / AR (JE) / SMG (TTF2) / SMG (DL) / SG (DL) 六项且切换正常，开屏默认 AR (JE)；Export All / Import All 可用；
 4. 受影响的交互（开火 / 后坐力 / ADS / 移动等）符合规范。
 
 项目没有自动化测试；手感验收由用户人工完成。

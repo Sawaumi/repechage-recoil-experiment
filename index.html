@@ -347,6 +347,13 @@ const DEFAULT_CONFIG = {
     kickTimePos: 30,         // 位移后座上升（到达峰值）用时 (ms)
     returnTimePos: 160,      // 位移后座回归零位用时 (ms)
     envelopeRetargetRatio: 0.5, // 开火时旧包络终点移到新包络时长的比例 (0-3，>1 = 向前延长)
+    envelopeRetargetPos: true,  // 位移：开火时重绘旧包络终点
+    envelopeRetargetRot: true,  // 旋转：开火时重绘旧包络终点
+    envelopeApproachPos: false, // 位移：启用包络逼近倍率
+    envelopeApproachRot: false, // 旋转：启用包络逼近倍率
+    envelopeApproachAPos: 1.0,  // 位移逼近系数 a（y = 1 - a/(x+a)）
+    envelopeApproachARot: 1.0,  // 旋转逼近系数 a（y = 1 - a/(x+a)）
+    envelopeApproachDecayTime: 400, // 停火后 x 线性降到 0 的用时 (ms)
     recenterDelay: 300,      // 停火后开始回正的延迟 (ms)
     twoStageRecovery: true,  // 启用枪模二段回正
     recenterFastRatio: 0.7,  // 快速段比例 (0..1)
@@ -1931,11 +1938,23 @@ class StackedTimedSpring {
     return (a + b * tr) * e;
   }
 
-  kick(amount, attackMs, returnMs) {
+  kick(amount, attackMs, returnMs, retargetEnabled = true) {
     if (!Number.isFinite(amount) || Math.abs(amount) < 1e-9) return;
 
     const attack = Math.max(0.001, (attackMs ?? CONFIG.viewmodel.kickTime) / 1000);
     const release = Math.max(0.001, (returnMs ?? CONFIG.viewmodel.returnTime) / 1000);
+
+    if (!retargetEnabled) {
+      let currentTotal = 0;
+      for (const env of this.envelopes) {
+        currentTotal += this._valueAt(env, attack, release);
+      }
+      this.envelopes.push({ amount, t: 0, retarget: null });
+      this.value = currentTotal;
+      this.target = currentTotal + amount;
+      return;
+    }
+
     const ratio = THREE.MathUtils.clamp(CONFIG.viewmodel.envelopeRetargetRatio ?? 0.5, 0, 3);
     const retargetEnd = Math.max(0.001, ratio * (attack + release));
 
@@ -2166,6 +2185,9 @@ let pendingYaw = 0;
 let accumulatedPitch = 0;
 let accumulatedYaw = 0;
 let shotCount = 0;
+let approachX = 0;             // 包络逼近的连发发数，停火后线性衰减
+let approachDecayStartX = 0;   // 本次停火衰减的起始 x
+let approachDecayElapsed = 0;  // 本次停火已衰减时间（秒）
 let timeSinceLastShot = 999;
 // 二段回正状态：快速段 + 缓慢段
 let camTwoStageActive = false;
@@ -2400,7 +2422,16 @@ fViewmodel.add(CONFIG.viewmodel, 'randomYaw', 0.0, 0.03, 0.0001).name('偏航随
 fViewmodel.add(CONFIG.viewmodel, 'randomRoll', 0.0, 0.04, 0.0001).name('滚转随机范围');
 fViewmodel.add(CONFIG.viewmodel, 'kickTime', 20, 300, 10).name('旋转上升时间 (ms)');
 fViewmodel.add(CONFIG.viewmodel, 'returnTime', 20, 400, 10).name('旋转回归时间 (ms)');
-fViewmodel.add(CONFIG.viewmodel, 'envelopeRetargetRatio', 0, 3, 0.01).name('旧包络终点比例 (新包络时长)');
+const fEnvelope = fViewmodel.addFolder('包络叠加 / 逼近');
+fEnvelope.add(CONFIG.viewmodel, 'envelopeRetargetRatio', 0, 3, 0.01).name('旧包络终点比例 (新包络时长)');
+fEnvelope.add(CONFIG.viewmodel, 'envelopeRetargetPos').name('重绘旧包络终点 (位移)');
+fEnvelope.add(CONFIG.viewmodel, 'envelopeRetargetRot').name('重绘旧包络终点 (旋转)');
+fEnvelope.add(CONFIG.viewmodel, 'envelopeApproachPos').name('包络逼近 (位移)');
+fEnvelope.add(CONFIG.viewmodel, 'envelopeApproachAPos', 0, 10, 0.05).name('逼近系数 a (位移)');
+fEnvelope.add(CONFIG.viewmodel, 'envelopeApproachRot').name('包络逼近 (旋转)');
+fEnvelope.add(CONFIG.viewmodel, 'envelopeApproachARot', 0, 10, 0.05).name('逼近系数 a (旋转)');
+fEnvelope.add(CONFIG.viewmodel, 'envelopeApproachDecayTime', 0, 2000, 10).name('逼近衰减时间 (ms)');
+fEnvelope.open();
 fViewmodel.add(CONFIG.viewmodel, 'recenterDelay', 0, 2000, 50).name('回正延迟 (ms)');
 const fVmTwoStage = fViewmodel.addFolder('枪模二段回正');
 fVmTwoStage.add(CONFIG.viewmodel, 'twoStageRecovery').name('启用枪模二段回正');
@@ -3182,8 +3213,18 @@ function sampleRecoilCurve(points, t) {
     (s3 - s2) * dt * m[i + 1];
 }
 
+function envelopeApproachMultiplier(enabled, a, x) {
+  if (!enabled) return 1;
+  const aa = Math.max(0, Number.isFinite(a) ? a : 1);
+  if (aa <= 0) return 1;
+  return THREE.MathUtils.clamp(1 - aa / (x + aa), 0, 1);
+}
+
 function fireShot() {
   shotCount++;
+  approachX += 1;
+  approachDecayStartX = 0;
+  approachDecayElapsed = 0;
   // 开火移速惩罚：每次开火只刷新持续时间，不叠加
   firePenaltyTimer = Math.max(0, CONFIG.move.firingMovePenaltyDuration || 0) / 1000;
 
@@ -3224,18 +3265,31 @@ function fireShot() {
   const kickXMult = Math.max(0, CONFIG.viewmodel.viewmodelKickXMult ?? 1);
   const kickYMult = Math.max(0, CONFIG.viewmodel.viewmodelKickYMult ?? 1);
   const kickZMult = Math.max(0, CONFIG.viewmodel.viewmodelKickZMult ?? 1);
+  const x = Math.max(1, approachX);
+  const approachPos = envelopeApproachMultiplier(
+    CONFIG.viewmodel.envelopeApproachPos,
+    CONFIG.viewmodel.envelopeApproachAPos,
+    x
+  );
+  const approachRot = envelopeApproachMultiplier(
+    CONFIG.viewmodel.envelopeApproachRot,
+    CONFIG.viewmodel.envelopeApproachARot,
+    x
+  );
   const posAttack = CONFIG.viewmodel.kickTimePos;
-  const posRelease = CONFIG.viewmodel.returnTimePos;
+  const posRelease = CONFIG.viewmodel.returnTimePos * approachPos;
   const rotAttack = CONFIG.viewmodel.kickTime;
-  const rotRelease = CONFIG.viewmodel.returnTime;
-  springX.kick(CONFIG.viewmodel.kickX * kickXMult, posAttack, posRelease);
-  springY.kick(CONFIG.viewmodel.kickY * kickYMult, posAttack, posRelease);
-  springZ.kick(CONFIG.viewmodel.kickZ * kickZMult, posAttack, posRelease);
+  const rotRelease = CONFIG.viewmodel.returnTime * approachRot;
+  const retargetPos = CONFIG.viewmodel.envelopeRetargetPos !== false;
+  const retargetRot = CONFIG.viewmodel.envelopeRetargetRot !== false;
+  springX.kick(CONFIG.viewmodel.kickX * kickXMult * approachPos, posAttack, posRelease, retargetPos);
+  springY.kick(CONFIG.viewmodel.kickY * kickYMult * approachPos, posAttack, posRelease, retargetPos);
+  springZ.kick(CONFIG.viewmodel.kickZ * kickZMult * approachPos, posAttack, posRelease, retargetPos);
 
   // 枪体旋转：俯仰 / 偏航 / 滚转，受“其余倍率”影响
-  springRotX.kick(CONFIG.viewmodel.kickPitch * vmRecoil, rotAttack, rotRelease);
-  springRotY.kick((Math.random() < 0.5 ? -1 : 1) * CONFIG.viewmodel.kickYaw * vmRecoil, rotAttack, rotRelease);
-  springRotZ.kick((Math.random() < 0.5 ? -1 : 1) * CONFIG.viewmodel.kickRoll * vmRecoil, rotAttack, rotRelease);
+  springRotX.kick(CONFIG.viewmodel.kickPitch * vmRecoil * approachRot, rotAttack, rotRelease, retargetRot);
+  springRotY.kick((Math.random() < 0.5 ? -1 : 1) * CONFIG.viewmodel.kickYaw * vmRecoil * approachRot, rotAttack, rotRelease, retargetRot);
+  springRotZ.kick((Math.random() < 0.5 ? -1 : 1) * CONFIG.viewmodel.kickRoll * vmRecoil * approachRot, rotAttack, rotRelease, retargetRot);
   fovPunch = CONFIG.viewmodel.fovPunch;
 
   // 中心点偏移：每次开火用本次 viewmodel 后坐峰值方向更新目标
@@ -3310,6 +3364,26 @@ function update(dt) {
   }
   if (!firing && fireTime > 0) {
     fireTime = Math.max(0, fireTime - CONFIG.recoil.curveDecay * dt);
+  }
+
+  // 包络逼近 x：停火后按“逼近衰减时间”线性降到 0
+  if (!firing && approachX > 0) {
+    if (approachDecayStartX <= 0) {
+      approachDecayStartX = approachX;
+      approachDecayElapsed = 0;
+    }
+    const decaySec = Math.max(0.001, (CONFIG.viewmodel.envelopeApproachDecayTime ?? 400) / 1000);
+    approachDecayElapsed += dt;
+    const t = Math.min(1, approachDecayElapsed / decaySec);
+    approachX = approachDecayStartX * (1 - t);
+    if (t >= 1) {
+      approachX = 0;
+      approachDecayStartX = 0;
+      approachDecayElapsed = 0;
+    }
+  } else if (firing) {
+    approachDecayStartX = 0;
+    approachDecayElapsed = 0;
   }
 
   // 停火后经过 recenterDelay 开始回正随机扰动；二段回正期间继续射击则取消全部回正
