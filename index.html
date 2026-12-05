@@ -270,7 +270,8 @@ const DEFAULT_CONFIG = {
     holoRingSize: 1.4,       // 外圈大小倍率
     holoRingThickness: 14,   // 外圈厚度（贴图线宽）
     holoDotSize: 1.5,        // 红点大小倍率
-    holoCrossLength: 56,     // 十字线段总长度（贴图像素单位，中点锁定在环上）
+    holoCrossMode: 'center', // 十字位置：center = 中点在环上；outward = 从环向外；inward = 从环向内
+    holoCrossLength: 56,     // 十字线段总长度（贴图像素单位）
     holoCrossThickness: 12,  // 十字厚度
     showImpactPoint: true,   // 显示实际落点指示器（准星上的红点）
     showCenterCross: true    // 显示屏幕中心空心十字
@@ -1407,24 +1408,30 @@ function applyHoloRingDist() {
   holoRing.scale.set(s, s, 1);
 }
 
-// 十字四段：中点固定在圆环半径上，向内外各延伸总长的一半。
-// 用独立平面而不是画进贴图，长度不受贴图边界裁剪，可任意加长。
+// 十字四段：用独立平面而不是画进贴图，长度不受贴图边界裁剪，可任意加长。
+// center  = 中点在环上，向内外各延伸总长的一半；
+// outward = 从环线向外延伸整段长度，不进入圆环内部；
+// inward  = 从环线向内延伸整段长度，不超出圆环外部。
 function applyHoloCross() {
   if (!holoCross) return;
   const px = 0.42 / 256;                  // 贴图 1px 对应的 holoRing 局部长度
   const ringR = 112 * px;                 // 圆环半径（与贴图 ringR 一致）
   const len = Math.max(0, CONFIG.aim.holoCrossLength) * px;
   const thick = Math.max(0.0001, CONFIG.aim.holoCrossThickness * px);
+  const mode = CONFIG.aim.holoCrossMode;
+  let offset = ringR;                     // 线段中点距圆心
+  if (mode === 'outward') offset = ringR + len / 2;
+  else if (mode === 'inward') offset = ringR - len / 2;
   holoCross.visible = len > 0.0001;
   holoCross.children.forEach((seg, i) => {
     const vertical = i < 2;
     const sign = i % 2 === 0 ? -1 : 1;
     if (vertical) {
       seg.scale.set(thick, len, 1);
-      seg.position.set(0, sign * ringR, 0);
+      seg.position.set(0, sign * offset, 0);
     } else {
       seg.scale.set(len, thick, 1);
-      seg.position.set(sign * ringR, 0, 0);
+      seg.position.set(sign * offset, 0, 0);
     }
   });
 }
@@ -2352,6 +2359,11 @@ const fHoloStyle = fAim.addFolder('全息准星样式');
 const holoRingSizeC = fHoloStyle.add(CONFIG.aim, 'holoRingSize', 0.5, 3.0, 0.01).name('外圈大小');
 const holoRingThickC = fHoloStyle.add(CONFIG.aim, 'holoRingThickness', 2, 20, 1).name('外圈厚度');
 const holoDotSizeC = fHoloStyle.add(CONFIG.aim, 'holoDotSize', 0.3, 3.0, 0.01).name('红点大小');
+const holoCrossModeC = fHoloStyle.add(CONFIG.aim, 'holoCrossMode', {
+  '中点 (环上)': 'center',
+  '向外 (不进入内部)': 'outward',
+  '向内 (不进入外部)': 'inward'
+}).name('十字位置');
 const holoCrossLengthC = fHoloStyle.add(CONFIG.aim, 'holoCrossLength', 0, 1000, 1).name('十字长度');
 const holoCrossThickC = fHoloStyle.add(CONFIG.aim, 'holoCrossThickness', 1, 64, 1).name('十字厚度');
 fHoloStyle.open();
@@ -2583,7 +2595,7 @@ sightOffsetZC.onChange(() => {
 });
 [
   holoRingSizeC, holoRingThickC, holoDotSizeC,
-  holoCrossLengthC, holoCrossThickC
+  holoCrossModeC, holoCrossLengthC, holoCrossThickC
 ].forEach((c) => {
   c.onChange(() => {
     applyHoloStyle();
