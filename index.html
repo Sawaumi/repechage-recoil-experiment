@@ -1276,20 +1276,22 @@ function makeHoloRingTexture() {
   const ctx = c.getContext('2d');
   ctx.clearRect(0, 0, 256, 256);
   ctx.strokeStyle = '#e01f1f';
-  ctx.lineWidth = 14;
+  ctx.lineWidth = 16;
 
   const ringR = 118;
   ctx.beginPath();
   ctx.arc(128, 128, ringR, 0, Math.PI * 2);
   ctx.stroke();
 
-  const tickStart = 100;
-  const tickEnd = 126;
+  // 环内十字
+  ctx.lineWidth = 12;
+  const crossIn = 40;
+  const crossOut = 118;
   [
-    [128, 128 - tickStart, 128, 128 - tickEnd],
-    [128, 128 + tickStart, 128, 128 + tickEnd],
-    [128 - tickStart, 128, 128 - tickEnd, 128],
-    [128 + tickStart, 128, 128 + tickEnd, 128]
+    [128, 128 - crossIn, 128, 128 - crossOut],
+    [128, 128 + crossIn, 128, 128 + crossOut],
+    [128 - crossIn, 128, 128 - crossOut, 128],
+    [128 + crossIn, 128, 128 + crossOut, 128]
   ].forEach(([x1, y1, x2, y2]) => {
     ctx.beginPath();
     ctx.moveTo(x1, y1);
@@ -1325,7 +1327,7 @@ function applyHoloRingDist() {
   if (!holoRing) return;
   const dist = CONFIG.aim.holoRingDist;
   holoRing.position.set(0, CONFIG.viewmodel.sightHeight, -dist);
-  const s = dist / 15;
+  const s = (dist / 15) * 1.3;
   holoRing.scale.set(s, s, 1);
 }
 
@@ -1475,6 +1477,7 @@ function applySightHeight() {
 
   holoDot = new THREE.Mesh(new THREE.PlaneGeometry(1.68, 1.68), holoMat(makeHoloDotTexture()));
   holoDot.position.copy(HOLO_DOT_BASE);
+  holoDot.scale.set(1.5, 1.5, 1);
   holoDot.renderOrder = 2;
   gun.add(holoDot);
 
