@@ -66,6 +66,12 @@ AR (COD) 的出厂默认（`DEFAULT_CONFIG`）：
     "centerOffsetReturnTime": 160,
     "hipBulletFollow": 1,
     "holoRingDist": 60,
+    "holoRingSize": 1.3,
+    "holoRingThickness": 16,
+    "holoDotSize": 1.5,
+    "holoCrossInner": 40,
+    "holoCrossOuter": 110,
+    "holoCrossThickness": 12,
     "showImpactPoint": true,
     "showCenterCross": true
   },
@@ -455,7 +461,7 @@ fireTime      = min(1000, fireTime + curveStep)
 - 枪托本体约 `0.060 × 0.090 × 0.12`（z 中心 `0.23`）、后托垫 `0.070 × 0.110 × 0.022`（z 中心 `0.30`）、贴腮 `0.045 × 0.020 × 0.09`（z 中心 `0.24`），位于缓冲管后方。
 - `viewmodelPosX/Y/Z` 为腰射位置偏移（m），按 `(1 - adsT)` 加到 `base` 上；开镜时归零。
 - `viewmodelAdsPosX/Y/Z` 为开镜位置偏移（m），按 `adsT` 加到 `base` 上；默认 0。两者独立，互不影响。
-- `holoRing` 画粗圆环 + 环内十字（贴图半径 `118/256`、环线宽 `16`、十字线宽 `12`）；`applyHoloRingDist` 的平面缩放额外乘 `1.3`，直径约为镜窗宽度的 1/4；`holoDot` 画较大的中心红点（贴图半径 `28/256`，平面额外放大 `1.5` 倍）；两者 `renderOrder = 2`、`depthTest: false`、`toneMapped: false`、`fog: false`、`EqualStencilFunc`，只在模板窗口内显示。
+- `holoRing` 画粗圆环 + 环内十字；样式可调：`holoRingSize`（外圈大小，默认 1.3）、`holoRingThickness`（外圈线宽，默认 16）、`holoDotSize`（红点大小倍率，默认 1.5）、`holoCrossInner`（十字内长度，默认 40）、`holoCrossOuter`（十字外长度，默认 110）、`holoCrossThickness`（十字厚度，默认 12）。贴图半径固定 `118/256`，十字外端自动钳制在环内缘。两者 `renderOrder = 2`、`depthTest: false`、`toneMapped: false`、`fog: false`、`EqualStencilFunc`，只在模板窗口内显示。
 - 两平面均挂在 `gun` 上，枪体任何偏移/旋转都会带动全息分化。
 - 外圈距离滑块：`holoRingDist` 改变 `holoRing.position.z = -dist` 并 `scale = dist / 15`，保持视觉大小。
 - `holoDot` 的基准位置是 `HOLO_DOT_BASE = (0, sightY, -60)`；默认模式下固定在此处，作为弹道参考点。
@@ -654,7 +660,7 @@ raycaster.setFromCamera(rayTarget, camera)
 
 `new GUI({ title: '手感调参面板 (ESC解锁调节)', width: 320 })`；`maxHeight: 100vh`、纵向滚动；对 `pointerdown / mousedown / click / contextmenu / wheel` 阻止冒泡（**不拦截 mouseup**，否则滑块会黏住）。
 
-六个文件夹，共 **91 个滑块 + 10 个复选框 + 5 个下拉 + 1 个曲线编辑器**：
+六个文件夹，共 **97 个滑块 + 10 个复选框 + 5 个下拉 + 1 个曲线编辑器**：
 
 ### 预设（顶部，文件夹外）
 
@@ -789,6 +795,12 @@ raycaster.setFromCamera(rayTarget, camera)
 | `centerOffsetReturnTime` | 中心点偏移回归时长 (ms) | 20 | 1000 | 1 |
 | `hipBulletFollow` | 腰射跟随权重 | 0.0 | 1.0 | 0.05 |
 | `holoRingDist` | 外圈成像距离 | 5 | 60 | 1 |
+| `holoRingSize` | 外圈大小 | 0.5 | 3.0 | 0.01 |
+| `holoRingThickness` | 外圈厚度 | 2 | 20 | 1 |
+| `holoDotSize` | 红点大小 | 0.3 | 3.0 | 0.01 |
+| `holoCrossInner` | 十字内长度 | 0 | 118 | 1 |
+| `holoCrossOuter` | 十字外长度 | 0 | 118 | 1 |
+| `holoCrossThickness` | 十字厚度 | 1 | 24 | 1 |
 | `showImpactPoint` | 显示实际落点 | — | — | 复选框 |
 | `showCenterCross` | 显示中心空心十字 | — | — | 复选框 |
 
@@ -824,7 +836,7 @@ raycaster.setFromCamera(rayTarget, camera)
 推送前逐项确认，并更新本文件：
 
 1. 行为 / 参数 / 默认值是否与第 2.1 节一致；
-2. 面板滑块数量与范围是否与第 13 节一致（当前 91 滑块 + 10 复选框 + 5 下拉 + 曲线编辑器），六个预设是否与 2.3 节一致；
+2. 面板滑块数量与范围是否与第 13 节一致（当前 97 滑块 + 10 复选框 + 5 下拉 + 曲线编辑器），六个预设是否与 2.3 节一致；
 3. 新增或删除的交互、HUD、场景元素是否写入对应章节；
 4. 预设列表、localStorage key、迁移/合并规则与保存时机是否与第 2.2 / 2.3 节一致；
 5. `AGENTS.md` 的验证项是否仍成立（控制台无报错、canvas 正常、滑块齐全、预设可切换、交互符合本文件）。
