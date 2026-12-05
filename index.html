@@ -267,10 +267,10 @@ const DEFAULT_CONFIG = {
     centerOffsetReturnTime: 160, // 中心点偏移回归时长 (ms)
     hipBulletFollow: 1.0,    // 腰射时子弹跟随枪体指向的权重 (0 = 纯屏幕中心, 1 = 100% 跟随)
     holoRingDist: 60,        // 全息外圈成像距离 (m)，调整时按比例缩放保持视觉大小
-    holoRingSize: 1.3,       // 外圈大小倍率
-    holoRingThickness: 16,   // 外圈厚度（贴图线宽）
+    holoRingSize: 1.4,       // 外圈大小倍率
+    holoRingThickness: 14,   // 外圈厚度（贴图线宽）
     holoDotSize: 1.5,        // 红点大小倍率
-    holoCrossLength: 16,     // 十字线段总长度（中点锁定在环上）
+    holoCrossLength: 28,     // 十字线段总长度（中点锁定在环上）
     holoCrossThickness: 12,  // 十字厚度
     showImpactPoint: true,   // 显示实际落点指示器（准星上的红点）
     showCenterCross: true    // 显示屏幕中心空心十字
@@ -1285,7 +1285,7 @@ function makeHoloRingTexture() {
   ctx.strokeStyle = '#e01f1f';
   ctx.lineWidth = CONFIG.aim.holoRingThickness;
 
-  const ringR = 118;
+  const ringR = 112;
   ctx.beginPath();
   ctx.arc(128, 128, ringR, 0, Math.PI * 2);
   ctx.stroke();
@@ -2245,7 +2245,7 @@ const fHoloStyle = fAim.addFolder('全息准星样式');
 const holoRingSizeC = fHoloStyle.add(CONFIG.aim, 'holoRingSize', 0.5, 3.0, 0.01).name('外圈大小');
 const holoRingThickC = fHoloStyle.add(CONFIG.aim, 'holoRingThickness', 2, 20, 1).name('外圈厚度');
 const holoDotSizeC = fHoloStyle.add(CONFIG.aim, 'holoDotSize', 0.3, 3.0, 0.01).name('红点大小');
-const holoCrossLengthC = fHoloStyle.add(CONFIG.aim, 'holoCrossLength', 0, 20, 1).name('十字长度');
+const holoCrossLengthC = fHoloStyle.add(CONFIG.aim, 'holoCrossLength', 0, 40, 1).name('十字长度');
 const holoCrossThickC = fHoloStyle.add(CONFIG.aim, 'holoCrossThickness', 1, 24, 1).name('十字厚度');
 fHoloStyle.open();
 fAim.add(CONFIG.aim, 'showImpactPoint').name('显示实际落点');

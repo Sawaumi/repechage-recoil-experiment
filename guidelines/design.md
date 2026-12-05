@@ -66,10 +66,10 @@ AR (COD) 的出厂默认（`DEFAULT_CONFIG`）：
     "centerOffsetReturnTime": 160,
     "hipBulletFollow": 1,
     "holoRingDist": 60,
-    "holoRingSize": 1.3,
-    "holoRingThickness": 16,
+    "holoRingSize": 1.4,
+    "holoRingThickness": 14,
     "holoDotSize": 1.5,
-    "holoCrossLength": 16,
+    "holoCrossLength": 28,
     "holoCrossThickness": 12,
     "showImpactPoint": true,
     "showCenterCross": true
@@ -462,7 +462,7 @@ fireTime      = min(1000, fireTime + curveStep)
 - 枪托本体约 `0.060 × 0.090 × 0.12`（z 中心 `0.23`）、后托垫 `0.070 × 0.110 × 0.022`（z 中心 `0.30`）、贴腮 `0.045 × 0.020 × 0.09`（z 中心 `0.24`），位于缓冲管后方。
 - `viewmodelPosX/Y/Z` 为腰射位置偏移（m），按 `(1 - adsT)` 加到 `base` 上；开镜时归零。
 - `viewmodelAdsPosX/Y/Z` 为开镜位置偏移（m），按 `adsT` 加到 `base` 上；默认 0。两者独立，互不影响。
-- `holoRing` 画粗圆环 + 十字；样式可调：`holoRingSize`（外圈大小，默认 1.3）、`holoRingThickness`（外圈线宽，默认 16）、`holoDotSize`（红点大小倍率，默认 1.5）、`holoCrossLength`（十字线段总长度，默认 16）、`holoCrossThickness`（十字厚度，默认 12）。贴图半径固定 `118/256`；十字四段的中点锁定在圆环上，向内外各延伸长度的一半。两者 `renderOrder = 2`、`depthTest: false`、`toneMapped: false`、`fog: false`、`EqualStencilFunc`，只在模板窗口内显示。
+- `holoRing` 画粗圆环 + 十字；样式可调：`holoRingSize`（外圈大小，默认 1.4）、`holoRingThickness`（外圈线宽，默认 14）、`holoDotSize`（红点大小倍率，默认 1.5）、`holoCrossLength`（十字线段总长度，默认 28）、`holoCrossThickness`（十字厚度，默认 12）。贴图半径固定 `112/256`；十字四段的中点锁定在圆环上，向内外各延伸长度的一半，因此会明显穿出环线。两者 `renderOrder = 2`、`depthTest: false`、`toneMapped: false`、`fog: false`、`EqualStencilFunc`，只在模板窗口内显示。
 - 两平面均挂在 `gun` 上，枪体任何偏移/旋转都会带动全息分化。
 - 外圈距离滑块：`holoRingDist` 改变 `holoRing.position.z = -dist` 并 `scale = dist / 15`，保持视觉大小。
 - `holoDot` 的基准位置是 `HOLO_DOT_BASE = (0, sightY, -60)`；默认模式下固定在此处，作为弹道参考点。
@@ -801,7 +801,7 @@ raycaster.setFromCamera(rayTarget, camera)
 | `holoRingSize` | 外圈大小 | 0.5 | 3.0 | 0.01 |
 | `holoRingThickness` | 外圈厚度 | 2 | 20 | 1 |
 | `holoDotSize` | 红点大小 | 0.3 | 3.0 | 0.01 |
-| `holoCrossLength` | 十字长度 | 0 | 20 | 1 |
+| `holoCrossLength` | 十字长度 | 0 | 40 | 1 |
 | `holoCrossThickness` | 十字厚度 | 1 | 24 | 1 |
 | `showImpactPoint` | 显示实际落点 | — | — | 复选框 |
 | `showCenterCross` | 显示中心空心十字 | — | — | 复选框 |
