@@ -365,6 +365,9 @@ const DEFAULT_CONFIG = {
     viewmodelKickXMult: 1.0, // 位移 X 独立倍率
     viewmodelKickYMult: 1.0, // 位移 Y 独立倍率
     viewmodelKickZMult: 1.0, // 位移 Z 独立倍率
+    randomKickX: 0,          // 位移随机范围 X (m/发，±)
+    randomKickY: 0,          // 位移随机范围 Y (m/发，±)
+    randomKickZ: 0,          // 位移随机范围 Z (m/发，±)
     kickPitch: 0.06,         // 枪体俯仰后座 (rad，向上)
     kickYaw: 0.02,           // 枪体偏航后座 (rad，随机左右)
     kickRoll: 0.03,          // 枪体滚转后座 (rad，随机左右)
@@ -2453,10 +2456,13 @@ fVmAdsPos.open();
 const fVmKick = fViewmodel.addFolder('后座位移三轴');
 fVmKick.add(CONFIG.viewmodel, 'kickX', -0.15, 0.15, 0.0001).name('位移 X (m)');
 fVmKick.add(CONFIG.viewmodel, 'viewmodelKickXMult', 0, 2, 0.001).name('X 倍率');
+fVmKick.add(CONFIG.viewmodel, 'randomKickX', 0, 0.05, 0.0001).name('随机 X (±m)');
 fVmKick.add(CONFIG.viewmodel, 'kickY', -0.15, 0.15, 0.0001).name('位移 Y (m)');
 fVmKick.add(CONFIG.viewmodel, 'viewmodelKickYMult', 0, 2, 0.001).name('Y 倍率');
+fVmKick.add(CONFIG.viewmodel, 'randomKickY', 0, 0.05, 0.0001).name('随机 Y (±m)');
 fVmKick.add(CONFIG.viewmodel, 'kickZ', 0.0, 0.15, 0.0001).name('位移 Z (m)');
 fVmKick.add(CONFIG.viewmodel, 'viewmodelKickZMult', 0, 2, 0.001).name('Z 倍率');
+fVmKick.add(CONFIG.viewmodel, 'randomKickZ', 0, 0.05, 0.0001).name('随机 Z (±m)');
 fVmKick.add(CONFIG.viewmodel, 'kickTimePos', 20, 300, 10).name('位移上升时间 (ms)');
 fVmKick.add(CONFIG.viewmodel, 'returnTimePos', 20, 400, 10).name('位移回归时间 (ms)');
 fVmKick.open();
@@ -3560,10 +3566,15 @@ function fireShot() {
   const rotRelease = CONFIG.viewmodel.returnTime * approachRot;
   const retargetPos = CONFIG.viewmodel.envelopeRetargetPos !== false;
   const retargetRot = CONFIG.viewmodel.envelopeRetargetRot !== false;
+  // 位移随机量：每发在 (-r, r) 内均匀取值，直接并入本次 kick 金额。
+  // 通过 StackedTimedSpring.kick 与现有包络叠加，不重置当前位移/包络，避免跳变。
+  const kickRandomX = (Math.random() * 2 - 1) * Math.max(0, CONFIG.viewmodel.randomKickX || 0);
+  const kickRandomY = (Math.random() * 2 - 1) * Math.max(0, CONFIG.viewmodel.randomKickY || 0);
+  const kickRandomZ = (Math.random() * 2 - 1) * Math.max(0, CONFIG.viewmodel.randomKickZ || 0);
   const posAmounts = vmRecoilOn ? [
-    CONFIG.viewmodel.kickX * kickXMult * approachPos,
-    CONFIG.viewmodel.kickY * kickYMult * approachPos,
-    CONFIG.viewmodel.kickZ * kickZMult * approachPos
+    CONFIG.viewmodel.kickX * kickXMult * approachPos + kickRandomX,
+    CONFIG.viewmodel.kickY * kickYMult * approachPos + kickRandomY,
+    CONFIG.viewmodel.kickZ * kickZMult * approachPos + kickRandomZ
   ] : [0, 0, 0];
   const rotAmounts = vmRecoilOn ? [
     CONFIG.viewmodel.kickPitch * vmRecoil * approachRot,

@@ -174,6 +174,9 @@ AR (COD) 的出厂默认（`DEFAULT_CONFIG`）：
     "viewmodelKickXMult": 1,
     "viewmodelKickYMult": 1,
     "viewmodelKickZMult": 1,
+    "randomKickX": 0,
+    "randomKickY": 0,
+    "randomKickZ": 0,
     "kickPitch": 0.06,
     "kickYaw": 0.02,
     "kickRoll": 0.03,
@@ -565,9 +568,10 @@ bobY = |sin(phase)| * bobScale
 - `x` 为当前连发发数，每次开火 +1；停火后按 `envelopeApproachDecayTime`（ms）线性降到 0。`y` 乘本次 kick 值与回归时间，上升时间不变。开启任一逼近开关时，HUD 显示当前 `x` 与对应轴的 `y`。
 - 包络合成使用带符号加法：负向 kick 直接与当前包络相减，不会先归零再跳变，因此负向偏航 / 滚转会反向平滑过渡。
 - 每次开火：
-  1. **三轴位移**：`springX.kick(kickX * viewmodelKickXMult × approachPos)`、`springY.kick(kickY * viewmodelKickYMult × approachPos)`、`springZ.kick(kickZ * viewmodelKickZMult × approachPos)`；三个倍率互相独立，且**不受** `viewmodelRecoilMult` 影响。
+  1. **三轴位移**：`springX.kick(kickX * viewmodelKickXMult × approachPos + rand(-randomKickX, randomKickX))`、`springY` / `springZ` 同理；三个倍率互相独立，且**不受** `viewmodelRecoilMult` 影响。随机量在乘完轴倍率与 `approachPos` 后相加，单发范围严格为 `(-randomKick*, +randomKick*)`。
   2. **旋转**：`springRotX/Y/Z` 分别追加 `kickPitch / ±kickYaw / ±kickRoll × viewmodelRecoilMult × approachRot` 的包络。
   3. **随机扰动**：累积 `driftPitch/Yaw/Roll += ±randomPitch/Yaw/Roll × viewmodelRecoilMult`，不随弹簧回归。
+- 位移随机量通过同一个 `StackedTimedSpring.kick` 叠加到现有包络上，不重置当前弹簧值或包络，因此连续射击时不会先归零再起跳；关闭 `viewmodel.recoilEnabled` 时不产生随机位移。
 - `viewmodelRecoilMult` 面板名称改为“其余倍率”（0–2，步长 0.001），只作用于旋转与随机扰动，默认 1.0。
 - 枪体位置 = `base + sway + bob + (springX, springY, springZ) × adsKickScale + pivotOffset`。
 - 枪体旋转 = `(旋转弹簧值 + drift) × adsKickScale`；ADS 时随机扰动、旋转后座与三轴位移一起按 `adsKickScale` 缩小。
@@ -706,7 +710,7 @@ raycaster.setFromCamera(rayTarget, camera)
 
 `new GUI({ title: '手感调参面板 (ESC解锁调节)', width: 320 })`；`maxHeight: 100vh`、纵向滚动；对 `pointerdown / mousedown / click / contextmenu / wheel` 阻止冒泡（**不拦截 mouseup**，否则滑块会黏住）。
 
-六个文件夹，共 **108 个滑块 + 17 个复选框 + 9 个下拉 + 1 个曲线编辑器**：
+六个文件夹，共 **111 个滑块 + 17 个复选框 + 9 个下拉 + 1 个曲线编辑器**：
 
 - 悬浮任意控件时，在鼠标旁显示该控件对应的代码路径（如 `CONFIG.viewmodel.kickZ`）；位移 / 旋转逼近的 a/b/c 显示当前所选函数实际写入的键（如 `CONFIG.viewmodel.envelopeApproachPosF1A`）。
 
@@ -775,6 +779,9 @@ raycaster.setFromCamera(rayTarget, camera)
 | `viewmodelKickXMult` | 位移 X 独立倍率 | 0 | 2 | 0.001 |
 | `viewmodelKickYMult` | 位移 Y 独立倍率 | 0 | 2 | 0.001 |
 | `viewmodelKickZMult` | 位移 Z 独立倍率 | 0 | 2 | 0.001 |
+| `randomKickX` | 位移随机范围 X (±m/发) | 0 | 0.05 | 0.0001 |
+| `randomKickY` | 位移随机范围 Y (±m/发) | 0 | 0.05 | 0.0001 |
+| `randomKickZ` | 位移随机范围 Z (±m/发) | 0 | 0.05 | 0.0001 |
 | `kickPitch` | 枪体俯仰后座 | 0.0 | 0.3 | 0.0001 |
 | `kickYaw` | 枪体偏航后座 | 0.0 | 0.15 | 0.0001 |
 | `kickRoll` | 枪体滚转后座 | 0.0 | 0.15 | 0.0001 |
@@ -909,7 +916,7 @@ raycaster.setFromCamera(rayTarget, camera)
 推送前逐项确认，并更新本文件：
 
 1. 行为 / 参数 / 默认值是否与第 2.1 节一致；
-2. 面板滑块数量与范围是否与第 13 节一致（当前 108 滑块 + 15 复选框 + 8 下拉 + 曲线编辑器），六个预设是否与 2.3 节一致；
+2. 面板滑块数量与范围是否与第 13 节一致（当前 111 滑块 + 17 复选框 + 9 下拉 + 曲线编辑器），六个预设是否与 2.3 节一致；
 3. 新增或删除的交互、HUD、场景元素是否写入对应章节；
 4. 预设列表、localStorage key、迁移/合并规则与保存时机是否与第 2.2 / 2.3 节一致；
 5. `AGENTS.md` 的验证项是否仍成立（控制台无报错、canvas 正常、滑块齐全、预设可切换、交互符合本文件）。
