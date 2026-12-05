@@ -59,6 +59,10 @@ AR (COD) 的出厂默认（`DEFAULT_CONFIG`）：
     "holoFollowsBullet": false,
     "holoBulletFollow": 1,
     "impactFollowScreen": 1,
+    "centerOffsetPitchRatio": 1,
+    "centerOffsetRollRatio": 1,
+    "centerOffsetAttackTime": 30,
+    "centerOffsetReturnTime": 160,
     "hipBulletFollow": 1,
     "holoRingDist": 60,
     "showImpactPoint": true,
@@ -555,8 +559,11 @@ raycaster.setFromCamera(rayTarget, camera)
 ```text
 腰射：raycaster.setFromCamera(lerp((0,0), holoDot 基准点 NDC, hipBulletFollow), camera)
 开镜弹着点：
-  gunRay    = 枪口 (0,0.008,-0.66) + 枪管 -Z 方向
-  screenRay = 相机 + 屏幕中心方向
+  centerOffset = (rollOffset, pitchOffset)   // NDC，仅准星跟随弹着点模式使用
+  rollOffset  = centerOffsetRollRatio  * (springRotZ.target + driftRoll)
+  pitchOffset = centerOffsetPitchRatio * (springRotX.target + driftPitch)
+  gunRay    = 枪口 (0, 0.075, -0.66) + 枪管 -Z 方向
+  screenRay = 相机 + (屏幕中心 + centerOffset) 方向
   adsRay    = lerpRay(gunRay, screenRay, impactFollowScreen)
 最终射线 = lerpRay(腰射射线, adsRay, adsT)
 ```
@@ -564,8 +571,9 @@ raycaster.setFromCamera(rayTarget, camera)
 - 腰射弹道与默认模式完全一致，仍使用 `hipBulletFollow`。
 - 开镜弹着点由 `impactFollowScreen` 控制：0 = 完全依照枪身枪管，1 = 完全跟随屏幕中心。
 - 全息准星整体（红点 + 外圈）由 `holoBulletFollow` 控制是否跟随弹着点：0 = 停在枪身基准，1 = 完全跟随弹着点；开镜过渡仍由 `adsT` 平滑。
+- 中心点偏移：每次开火时用本次 viewmodel 后坐峰值方向（`springRotX.target + driftPitch`、`springRotZ.target + driftRoll`）更新目标；俯仰映射到 NDC 的 y，滚转映射到 x。两个独立 `TimedSpring` 分别用 `centerOffsetAttackTime` / `centerOffsetReturnTime` 启动与回归。
 - 红点与外圈共用同一 NDC，红点始终位于外圈中心。
-- `impactFollowScreen = 1` 且 `holoBulletFollow = 1` 时，准星与弹着点都在屏幕中心。
+- `impactFollowScreen = 1` 且 `holoBulletFollow = 1` 且偏移为 0 时，准星与弹着点都在屏幕中心。
 - 命中第一个 `collidables` 物体：
   - 弹孔：沿法线偏移 `0.005m`，对象池 60 个，`CircleGeometry(0.024)`，亮红 `0xff2a2a`，随机 Z 旋转；
   - 靶标命中：`emissive` 闪白（强度 1.6，80ms 恢复）；Hitmarker 显示 120ms（躯干白、爆头红并放大 1.3）；
@@ -630,7 +638,7 @@ raycaster.setFromCamera(rayTarget, camera)
 
 `new GUI({ title: '手感调参面板 (ESC解锁调节)', width: 320 })`；`maxHeight: 100vh`、纵向滚动；对 `pointerdown / mousedown / click / contextmenu / wheel` 阻止冒泡（**不拦截 mouseup**，否则滑块会黏住）。
 
-六个文件夹，共 **78 个滑块 + 10 个复选框 + 5 个下拉 + 1 个曲线编辑器**：
+六个文件夹，共 **82 个滑块 + 10 个复选框 + 5 个下拉 + 1 个曲线编辑器**：
 
 ### 预设（顶部，文件夹外）
 
@@ -750,6 +758,10 @@ raycaster.setFromCamera(rayTarget, camera)
 | `holoFollowsBullet` | 全息准星跟随弹着点 | — | — | 复选框 |
 | `holoBulletFollow` | 全息准星跟随权重 | 0.0 | 1.0 | 0.05 |
 | `impactFollowScreen` | 弹着点跟随屏幕中心权重 | 0.0 | 1.0 | 0.05 |
+| `centerOffsetPitchRatio` | 中心点偏移俯仰比例 | -10 | 10 | 0.01 |
+| `centerOffsetRollRatio` | 中心点偏移滚转比例 | -10 | 10 | 0.01 |
+| `centerOffsetAttackTime` | 中心点偏移启动时长 (ms) | 10 | 500 | 1 |
+| `centerOffsetReturnTime` | 中心点偏移回归时长 (ms) | 20 | 1000 | 1 |
 | `hipBulletFollow` | 腰射跟随权重 | 0.0 | 1.0 | 0.05 |
 | `holoRingDist` | 外圈成像距离 | 5 | 60 | 1 |
 | `showImpactPoint` | 显示实际落点 | — | — | 复选框 |
@@ -787,7 +799,7 @@ raycaster.setFromCamera(rayTarget, camera)
 推送前逐项确认，并更新本文件：
 
 1. 行为 / 参数 / 默认值是否与第 2.1 节一致；
-2. 面板滑块数量与范围是否与第 13 节一致（当前 78 滑块 + 10 复选框 + 5 下拉 + 曲线编辑器），六个预设是否与 2.3 节一致；
+2. 面板滑块数量与范围是否与第 13 节一致（当前 82 滑块 + 10 复选框 + 5 下拉 + 曲线编辑器），六个预设是否与 2.3 节一致；
 3. 新增或删除的交互、HUD、场景元素是否写入对应章节；
 4. 预设列表、localStorage key、迁移/合并规则与保存时机是否与第 2.2 / 2.3 节一致；
 5. `AGENTS.md` 的验证项是否仍成立（控制台无报错、canvas 正常、滑块齐全、预设可切换、交互符合本文件）。

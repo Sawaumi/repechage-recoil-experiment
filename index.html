@@ -260,6 +260,10 @@ const DEFAULT_CONFIG = {
     holoFollowsBullet: false, // false = 子弹追全息准星；true = 开镜时全息准星追弹着点（腰射不变）
     holoBulletFollow: 1.0,   // 全息准星跟随权重：默认模式=子弹追瞄点；跟随模式=准星追弹着点 (0 = 枪身, 1 = 完全跟随)
     impactFollowScreen: 1.0, // 弹着点跟随屏幕中心权重：0 = 枪身枪管, 1 = 屏幕中心
+    centerOffsetPitchRatio: 1.0, // 中心点偏移：俯仰比例（viewmodel 俯仰 → 弹着点 NDC）
+    centerOffsetRollRatio: 1.0,  // 中心点偏移：滚转比例（viewmodel 滚转 → 弹着点 NDC）
+    centerOffsetAttackTime: 30,  // 中心点偏移启动时长 (ms)
+    centerOffsetReturnTime: 160, // 中心点偏移回归时长 (ms)
     hipBulletFollow: 1.0,    // 腰射时子弹跟随枪体指向的权重 (0 = 纯屏幕中心, 1 = 100% 跟随)
     holoRingDist: 60,        // 全息外圈成像距离 (m)，调整时按比例缩放保持视觉大小
     showImpactPoint: true,   // 显示实际落点指示器（准星上的红点）
@@ -1548,12 +1552,12 @@ class TimedSpring {
     this.phase = 1;
     this.t = 0;
   }
-  update(dt) {
+  update(dt, attackMs, returnMs) {
     if (this.phase === 0) return this.value;
 
-    const duration = (this.phase === 1
-      ? CONFIG.viewmodel.kickTime
-      : CONFIG.viewmodel.returnTime) / 1000;
+    const attack = attackMs ?? CONFIG.viewmodel.kickTime;
+    const release = returnMs ?? CONFIG.viewmodel.returnTime;
+    const duration = (this.phase === 1 ? attack : release) / 1000;
     const omega = SPRING_SETTLE / Math.max(0.02, duration);
     this.t += dt;
 
@@ -1585,6 +1589,9 @@ const springZ = new TimedSpring();
 const springRotX = new TimedSpring();
 const springRotY = new TimedSpring();
 const springRotZ = new TimedSpring();
+// 中心点偏移（准星跟随弹着点模式）：由 viewmodel 俯仰/滚转驱动的屏幕 NDC 偏移
+const centerOffsetSpringX = new TimedSpring();
+const centerOffsetSpringY = new TimedSpring();
 
 /* =====================================================================
    6. Web Audio 程序化音效
@@ -1996,6 +2003,12 @@ fAim.add(CONFIG.aim, 'adsMode', ['hold', 'toggle']).name('开镜模式 (hold / t
 fAim.add(CONFIG.aim, 'holoFollowsBullet').name('全息准星跟随弹着点');
 fAim.add(CONFIG.aim, 'holoBulletFollow', 0.0, 1.0, 0.05).name('全息准星跟随权重');
 fAim.add(CONFIG.aim, 'impactFollowScreen', 0.0, 1.0, 0.05).name('弹着点跟随屏幕中心权重');
+const fCenterOffset = fAim.addFolder('中心点偏移 (准星跟随弹着点)');
+fCenterOffset.add(CONFIG.aim, 'centerOffsetPitchRatio', -10, 10, 0.01).name('俯仰比例');
+fCenterOffset.add(CONFIG.aim, 'centerOffsetRollRatio', -10, 10, 0.01).name('滚转比例');
+fCenterOffset.add(CONFIG.aim, 'centerOffsetAttackTime', 10, 500, 1).name('启动时长 (ms)');
+fCenterOffset.add(CONFIG.aim, 'centerOffsetReturnTime', 20, 1000, 1).name('回归时长 (ms)');
+fCenterOffset.open();
 fAim.add(CONFIG.aim, 'hipBulletFollow', 0.0, 1.0, 0.05).name('腰射跟随权重');
 fAim.add(CONFIG.aim, 'holoRingDist', 5, 60, 1).name('外圈成像距离')
   .onChange(applyHoloRingDist);
@@ -2402,6 +2415,7 @@ function drawCurveCanvas(canvas, key, color) {
 const raycaster = new THREE.Raycaster();
 raycaster.far = 120;
 const centerNDC = new THREE.Vector2(0, 0);   // 腰射弹道 = 屏幕中心
+const centerOffsetNDC = new THREE.Vector2(0, 0); // 屏幕中心 + viewmodel 驱动偏移
 const rayTarget = new THREE.Vector2(0, 0);   // 实际射线 NDC（开镜跟随机瞄）
 const hipNDC = new THREE.Vector2(0, 0);
 const holoBaseWorld = new THREE.Vector3();
@@ -2485,8 +2499,9 @@ function updateAimRay() {
   gunRayOrigin.copy(MUZZLE_LOCAL).applyMatrix4(gun.matrixWorld);
   gunRayDir.set(0, 0, -1).transformDirection(gun.matrixWorld);
 
-  // 屏幕中心射线：相机 + 相机正前方
-  raycaster.setFromCamera(centerNDC, camera);
+  // 屏幕中心 + 中心点偏移射线（仅准星跟随弹着点模式使用）
+  centerOffsetNDC.set(centerOffsetSpringX.value, centerOffsetSpringY.value);
+  raycaster.setFromCamera(centerOffsetNDC, camera);
   screenRayOrigin.copy(raycaster.ray.origin);
   screenRayDir.copy(raycaster.ray.direction);
 
@@ -2715,6 +2730,12 @@ function fireShot() {
   springRotY.kick((Math.random() < 0.5 ? -1 : 1) * CONFIG.viewmodel.kickYaw * vmRecoil);
   springRotZ.kick((Math.random() < 0.5 ? -1 : 1) * CONFIG.viewmodel.kickRoll * vmRecoil);
   fovPunch = CONFIG.viewmodel.fovPunch;
+
+  // 中心点偏移：每次开火用本次 viewmodel 后坐峰值方向更新目标
+  const offsetPitch = (springRotX.target + driftPitch) * CONFIG.aim.centerOffsetPitchRatio;
+  const offsetRoll = (springRotZ.target + driftRoll) * CONFIG.aim.centerOffsetRollRatio;
+  centerOffsetSpringY.kick(offsetPitch);
+  centerOffsetSpringX.kick(offsetRoll);
 
   // 枪口火光
   muzzleTimer = 0.05;
@@ -3066,6 +3087,8 @@ function update(dt) {
   springRotX.update(dt);
   springRotY.update(dt);
   springRotZ.update(dt);
+  centerOffsetSpringX.update(dt, CONFIG.aim.centerOffsetAttackTime, CONFIG.aim.centerOffsetReturnTime);
+  centerOffsetSpringY.update(dt, CONFIG.aim.centerOffsetAttackTime, CONFIG.aim.centerOffsetReturnTime);
 
   const swayScale = 1 - 0.75 * adsT; // ADS 时衰减至 0.25x
   const swayTargetX = THREE.MathUtils.clamp(
