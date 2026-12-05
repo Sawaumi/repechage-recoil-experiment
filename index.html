@@ -322,6 +322,14 @@ const DEFAULT_CONFIG = {
     pivotZ: 0,               // 后坐力旋转中心 ΔZ（m）
     showPivot: false,        // 显示后坐力旋转中心（开启时枪体半透明）
     fovPunch: 0.6            // 开火瞬间 FOV 扩张度数
+  },
+  audio: {
+    shotEnabled: true,       // 枪声开关
+    shotVolume: 1.0,         // 枪声音量倍率 0-1
+    hitEnabled: true,        // 普通命中音开关
+    hitVolume: 1.0,          // 普通命中音音量倍率 0-1
+    headshotEnabled: true,   // 爆头音开关
+    headshotVolume: 1.0      // 爆头音音量倍率 0-1
   }
 };
 /* ---------------- 手感预设 ---------------- */
@@ -1498,6 +1506,9 @@ function initAudio() {
 
 function playShotSound() {
   if (!audioCtx || !noiseBuffer) return;
+  if (!CONFIG.audio.shotEnabled) return;
+  const vol = Math.max(0, Math.min(1, CONFIG.audio.shotVolume ?? 1));
+  if (vol <= 0) return;
   const t = audioCtx.currentTime;
 
   // 低频冲击
@@ -1506,7 +1517,7 @@ function playShotSound() {
   osc.type = 'sine';
   osc.frequency.setValueAtTime(150, t);
   osc.frequency.exponentialRampToValueAtTime(40, t + 0.06);
-  g.gain.setValueAtTime(0.9, t);
+  g.gain.setValueAtTime(0.9 * vol, t);
   g.gain.exponentialRampToValueAtTime(0.0015, t + 0.13);
   osc.connect(g);
   g.connect(masterGain);
@@ -1521,7 +1532,7 @@ function playShotSound() {
   bp.frequency.value = 1200;
   bp.Q.value = 1.2;
   const ng = audioCtx.createGain();
-  ng.gain.setValueAtTime(0.55, t);
+  ng.gain.setValueAtTime(0.55 * vol, t);
   ng.gain.exponentialRampToValueAtTime(0.0015, t + 0.09);
   src.connect(bp);
   bp.connect(ng);
@@ -1547,11 +1558,18 @@ function playTone(freq, dur, level, type = 'sine') {
 
 function playHitSound(isHead) {
   if (!audioCtx) return;
+  const a = CONFIG.audio;
   if (isHead) {
-    playTone(2600, 0.07, 0.22);
-    playTone(3200, 0.07, 0.16);
+    if (!a.headshotEnabled) return;
+    const vol = Math.max(0, Math.min(1, a.headshotVolume ?? 1));
+    if (vol <= 0) return;
+    playTone(2600, 0.07, 0.22 * vol);
+    playTone(3200, 0.07, 0.16 * vol);
   } else {
-    playTone(1800, 0.04, 0.18);
+    if (!a.hitEnabled) return;
+    const vol = Math.max(0, Math.min(1, a.hitVolume ?? 1));
+    if (vol <= 0) return;
+    playTone(1800, 0.04, 0.18 * vol);
   }
 }
 
@@ -1806,6 +1824,15 @@ fAim.add(CONFIG.aim, 'holoRingDist', 5, 60, 1).name('外圈成像距离')
 fAim.add(CONFIG.aim, 'showImpactPoint').name('显示实际落点');
 fAim.add(CONFIG.aim, 'showCenterCross').name('显示中心空心十字');
 fAim.close();
+
+const fAudio = gui.addFolder('Audio (音效)');
+fAudio.add(CONFIG.audio, 'shotEnabled').name('枪声开关');
+fAudio.add(CONFIG.audio, 'shotVolume', 0, 1, 0.05).name('枪声音量');
+fAudio.add(CONFIG.audio, 'hitEnabled').name('命中音开关');
+fAudio.add(CONFIG.audio, 'hitVolume', 0, 1, 0.05).name('命中音量');
+fAudio.add(CONFIG.audio, 'headshotEnabled').name('爆头音开关');
+fAudio.add(CONFIG.audio, 'headshotVolume', 0, 1, 0.05).name('爆头音量');
+fAudio.close();
 
 function deepAssign(target, source) {
   for (const key of Object.keys(source)) {

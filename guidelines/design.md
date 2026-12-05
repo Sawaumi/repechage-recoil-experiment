@@ -160,6 +160,14 @@ AR (COD) 的出厂默认（`DEFAULT_CONFIG`）：
     "pivotZ": 0,
     "showPivot": false,
     "fovPunch": 0.6
+  },
+  "audio": {
+    "shotEnabled": true,
+    "shotVolume": 1,
+    "hitEnabled": true,
+    "hitVolume": 1,
+    "headshotEnabled": true,
+    "headshotVolume": 1
   }
 }
 ```
@@ -507,6 +515,11 @@ raycaster.setFromCamera(rayTarget, camera)
   - 低频冲击：正弦波 150Hz → 40Hz（0.06s），0.13s 衰减；
   - 高频脆响：白噪声 + 带通 1200Hz（Q = 1.2），0.09s 衰减。
 - 命中音：普通 1800Hz / 0.04s；爆头 2600Hz + 3200Hz / 0.07s。
+- 独立开关与音量（`CONFIG.audio`）：
+  - `shotEnabled` / `shotVolume`：枪声；音量同时缩放低频与高频两层；
+  - `hitEnabled` / `hitVolume`：普通命中音；
+  - `headshotEnabled` / `headshotVolume`：爆头音（两段音调同倍率）；
+  - 开关关闭或音量为 0 时直接不创建音频节点；音量范围 0–1，默认 1（即原有响度）。
 - 依赖外部音频文件：无。
 
 ---
@@ -528,7 +541,7 @@ raycaster.setFromCamera(rayTarget, camera)
 
 `new GUI({ title: '手感调参面板 (ESC解锁调节)', width: 320 })`；`maxHeight: 100vh`、纵向滚动；对 `pointerdown / mousedown / click / contextmenu / wheel` 阻止冒泡（**不拦截 mouseup**，否则滑块会黏住）。
 
-四个文件夹，共 **50 个滑块 + 4 个复选框 + 3 个下拉 + 1 个曲线编辑器**：
+六个文件夹，共 **53 个滑块 + 7 个复选框 + 3 个下拉 + 1 个曲线编辑器**：
 
 ### 预设（顶部，文件夹外）
 
@@ -623,6 +636,17 @@ raycaster.setFromCamera(rayTarget, camera)
 | `showImpactPoint` | 显示实际落点 | — | — | 复选框 |
 | `showCenterCross` | 显示中心空心十字 | — | — | 复选框 |
 
+### Audio（默认折叠）
+
+| 参数 | 名称 | min | max | step |
+| :--- | :--- | :---: | :---: | :---: |
+| `shotEnabled` | 枪声开关 | — | — | 复选框 |
+| `shotVolume` | 枪声音量 | 0 | 1 | 0.05 |
+| `hitEnabled` | 命中音开关 | — | — | 复选框 |
+| `hitVolume` | 命中音量 | 0 | 1 | 0.05 |
+| `headshotEnabled` | 爆头音开关 | — | — | 复选框 |
+| `headshotVolume` | 爆头音量 | 0 | 1 | 0.05 |
+
 ---
 
 ## 14. 已知取舍
@@ -640,7 +664,7 @@ raycaster.setFromCamera(rayTarget, camera)
 推送前逐项确认，并更新本文件：
 
 1. 行为 / 参数 / 默认值是否与第 2.1 节一致；
-2. 面板滑块数量与范围是否与第 13 节一致（当前 50 滑块 + 4 复选框 + 3 下拉 + 曲线编辑器），六个预设是否与 2.3 节一致；
+2. 面板滑块数量与范围是否与第 13 节一致（当前 53 滑块 + 7 复选框 + 3 下拉 + 曲线编辑器），六个预设是否与 2.3 节一致；
 3. 新增或删除的交互、HUD、场景元素是否写入对应章节；
 4. 预设列表、localStorage key、迁移/合并规则与保存时机是否与第 2.2 / 2.3 节一致；
 5. `AGENTS.md` 的验证项是否仍成立（控制台无报错、canvas 正常、滑块齐全、预设可切换、交互符合本文件）。
