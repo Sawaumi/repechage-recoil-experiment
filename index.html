@@ -329,6 +329,7 @@ const DEFAULT_CONFIG = {
     pivotRollY: 0,           // 滚转（Z 轴）旋转中心 ΔY（m）
     pivotRollZ: 0,           // 滚转（Z 轴）旋转中心 ΔZ（m）
     showPivot: false,        // 显示三个后坐力旋转中心（开启时枪体半透明）
+    viewmodelFov: 90,        // 独立枪模 FOV（不受世界相机 FOV 影响）
     fovPunch: 0.6            // 开火瞬间 FOV 扩张度数
   },
   audio: {
@@ -906,6 +907,7 @@ renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.05;
+renderer.autoClear = false;
 document.body.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
@@ -932,6 +934,8 @@ const camera = new THREE.PerspectiveCamera(
   0.02,
   200
 );
+const VIEWMODEL_LAYER = 1;
+camera.layers.set(0);
 
 const yawObject = new THREE.Object3D();      // 水平旋转 + 玩家世界坐标
 const pitchObject = new THREE.Object3D();    // 俯仰
@@ -941,6 +945,28 @@ scene.add(yawObject);
 yawObject.add(pitchObject);
 pitchObject.add(camera);
 camera.add(viewmodelRoot);
+
+// 独立的枪模相机：与世界相机同位置/朝向，但使用独立 FOV
+const viewmodelCamera = new THREE.PerspectiveCamera(
+  CONFIG.viewmodel.viewmodelFov,
+  window.innerWidth / window.innerHeight,
+  0.02,
+  200
+);
+viewmodelCamera.layers.set(VIEWMODEL_LAYER);
+pitchObject.add(viewmodelCamera);
+viewmodelCamera.position.copy(camera.position);
+viewmodelCamera.quaternion.copy(camera.quaternion);
+
+function updateViewmodelCamera() {
+  viewmodelCamera.position.copy(camera.position);
+  viewmodelCamera.quaternion.copy(camera.quaternion);
+  viewmodelCamera.fov = CONFIG.viewmodel.viewmodelFov;
+  viewmodelCamera.aspect = camera.aspect;
+  viewmodelCamera.near = camera.near;
+  viewmodelCamera.far = camera.far;
+  viewmodelCamera.updateProjectionMatrix();
+}
 
 yawObject.position.set(0, CONFIG.move.standHeight, 6);
 
@@ -955,6 +981,8 @@ scene.add(sun);
 const fill = new THREE.DirectionalLight(0x8fb6ff, 1.0);
 fill.position.set(-9, 7, 10);
 scene.add(fill);
+
+[hemi, sun, fill].forEach((light) => light.layers.enable(VIEWMODEL_LAYER));
 
 /* =====================================================================
    3. 靶场场景
@@ -1413,6 +1441,10 @@ const pivotIndicatorRoll = makePivotIndicator(0x5b8dff);
 pivotIndicator.add(pivotIndicatorPitch, pivotIndicatorYaw, pivotIndicatorRoll);
 gun.add(pivotIndicator);
 
+// 枪模只在独立 viewmodel pass 中渲染；枪口光同时保留在世界 pass，照亮环境
+viewmodelRoot.traverse((obj) => obj.layers.set(VIEWMODEL_LAYER));
+muzzleLight.layers.enable(0);
+
 function applyPivotIndicator() {
   const on = !!CONFIG.viewmodel.showPivot;
   pivotIndicator.visible = on;
@@ -1776,8 +1808,8 @@ const fRecoil = gui.addFolder('Recoil (压枪博弈)');
 const rpmController = fRecoil.add(CONFIG.recoil, 'rpm', 0.1, 1200, 0.05).name('射速 (RPM)');
 fRecoil.add(CONFIG.recoil, 'fireMode', ['auto', 'semi']).name('开火模式 (auto / semi)');
 fRecoil.add(CONFIG.recoil, 'firstShotMult', 1.0, 3.0, 0.05).name('首发射击倍率');
-fRecoil.add(CONFIG.recoil, 'verticalKick', 0.005, 0.06, 0.001).name('垂直后坐力');
-fRecoil.add(CONFIG.recoil, 'verticalRandom', 0.0, 0.02, 0.001).name('垂直随机量');
+fRecoil.add(CONFIG.recoil, 'verticalKick', 0.005, 0.1, 0.0001).name('垂直后坐力');
+fRecoil.add(CONFIG.recoil, 'verticalRandom', 0.0, 0.02, 0.00005).name('垂直随机量');
 fRecoil.add(CONFIG.recoil, 'horizontalRange', 0.0, 0.04, 0.001).name('水平随机抖动');
 fRecoil.add(CONFIG.recoil, 'horizontalFixed', -0.02, 0.02, 0.001).name('固定水平后坐');
 fRecoil.add(CONFIG.recoil, 'kickSnappiness', 5.0, 60.0, 1.0).name('注入脆度');
@@ -1797,7 +1829,7 @@ fCurve.open();
 setupCurveEditor(fCurve);
 
 const fViewmodel = gui.addFolder('Viewmodel (枪模弹簧与反馈)');
-fViewmodel.add(CONFIG.viewmodel, 'kickZ', 0.0, 0.15, 0.005).name('枪身后座位移');
+fViewmodel.add(CONFIG.viewmodel, 'kickZ', 0.0, 0.15, 0.0001).name('枪身后座位移');
 fViewmodel.add(CONFIG.viewmodel, 'kickPitch', 0.0, 0.3, 0.005).name('枪体俯仰后座');
 fViewmodel.add(CONFIG.viewmodel, 'kickYaw', 0.0, 0.15, 0.005).name('枪体偏航后座');
 fViewmodel.add(CONFIG.viewmodel, 'kickRoll', 0.0, 0.15, 0.005).name('枪体滚转后座');
@@ -1812,21 +1844,22 @@ fViewmodel.add(CONFIG.viewmodel, 'swayAmount', 0.0, 0.005, 0.0002).name('甩枪�
 fViewmodel.add(CONFIG.viewmodel, 'swayRotAmount', 0.0, 0.008, 0.0002).name('甩枪偏转幅度');
 fViewmodel.add(CONFIG.viewmodel, 'bobAmp', 0.0, 0.03, 0.001).name('步频晃动幅度');
 fViewmodel.add(CONFIG.viewmodel, 'bobLength', 0.2, 3.0, 0.05).name('步频长度 (倍率)');
+fViewmodel.add(CONFIG.viewmodel, 'viewmodelFov', 30, 120, 1).name('Viewmodel FOV');
 fViewmodel.add(CONFIG.viewmodel, 'fovPunch', 0.0, 3.0, 0.1).name('开火FOV扩张');
 
 const fPivot = fViewmodel.addFolder('后坐力旋转中心 (Pivot Δ)');
 const fPivotPitch = fPivot.addFolder('俯仰 Pivot (X 轴)');
-fPivotPitch.add(CONFIG.viewmodel, 'pivotPitchX', -0.3, 0.3, 0.005).name('ΔX (m)');
-fPivotPitch.add(CONFIG.viewmodel, 'pivotPitchY', -0.3, 0.3, 0.005).name('ΔY (m)');
-fPivotPitch.add(CONFIG.viewmodel, 'pivotPitchZ', -0.3, 0.3, 0.005).name('ΔZ (m)');
+fPivotPitch.add(CONFIG.viewmodel, 'pivotPitchX', -1, 1, 0.005).name('ΔX (m)');
+fPivotPitch.add(CONFIG.viewmodel, 'pivotPitchY', -1, 1, 0.005).name('ΔY (m)');
+fPivotPitch.add(CONFIG.viewmodel, 'pivotPitchZ', -1, 1, 0.005).name('ΔZ (m)');
 const fPivotYaw = fPivot.addFolder('偏航 Pivot (Y 轴)');
-fPivotYaw.add(CONFIG.viewmodel, 'pivotYawX', -0.3, 0.3, 0.005).name('ΔX (m)');
-fPivotYaw.add(CONFIG.viewmodel, 'pivotYawY', -0.3, 0.3, 0.005).name('ΔY (m)');
-fPivotYaw.add(CONFIG.viewmodel, 'pivotYawZ', -0.3, 0.3, 0.005).name('ΔZ (m)');
+fPivotYaw.add(CONFIG.viewmodel, 'pivotYawX', -1, 1, 0.005).name('ΔX (m)');
+fPivotYaw.add(CONFIG.viewmodel, 'pivotYawY', -1, 1, 0.005).name('ΔY (m)');
+fPivotYaw.add(CONFIG.viewmodel, 'pivotYawZ', -1, 1, 0.005).name('ΔZ (m)');
 const fPivotRoll = fPivot.addFolder('滚转 Pivot (Z 轴)');
-fPivotRoll.add(CONFIG.viewmodel, 'pivotRollX', -0.3, 0.3, 0.005).name('ΔX (m)');
-fPivotRoll.add(CONFIG.viewmodel, 'pivotRollY', -0.3, 0.3, 0.005).name('ΔY (m)');
-fPivotRoll.add(CONFIG.viewmodel, 'pivotRollZ', -0.3, 0.3, 0.005).name('ΔZ (m)');
+fPivotRoll.add(CONFIG.viewmodel, 'pivotRollX', -1, 1, 0.005).name('ΔX (m)');
+fPivotRoll.add(CONFIG.viewmodel, 'pivotRollY', -1, 1, 0.005).name('ΔY (m)');
+fPivotRoll.add(CONFIG.viewmodel, 'pivotRollZ', -1, 1, 0.005).name('ΔZ (m)');
 const pivotIndicatorController = fPivot.add(CONFIG.viewmodel, 'showPivot').name('显示旋转中心 (枪体半透明)');
 fPivot.close();
 fViewmodel.open();
@@ -2272,9 +2305,10 @@ function flashTarget(mesh) {
 }
 
 // 全息红点的基准投影（始终使用未位移的基准点，避免“准星跟随弹着点”时产生反馈）
+// 准星由 viewmodelCamera 渲染，因此用它的投影计算屏幕位置。
 function holoBaseNDC() {
   holoBaseWorld.copy(HOLO_DOT_BASE).applyMatrix4(gun.matrixWorld);
-  return aimProj.copy(holoBaseWorld).project(camera);
+  return aimProj.copy(holoBaseWorld).project(viewmodelCamera);
 }
 
 function computeAimNDC() {
@@ -2315,8 +2349,8 @@ function computeHipAimNDC() {
 // - holoFollowsBullet：腰射保持原逻辑；开镜弹着点在「枪身枪管」与「屏幕中心」
 //   之间按 impactFollowScreen 混合，再随 adsT 与腰射射线平滑过渡。
 function updateAimRay() {
-  camera.updateMatrixWorld(true);
-  gun.updateMatrixWorld(true);
+  // 一次性更新玩家 → 世界相机 / 枪模相机 / 枪模的完整层级
+  yawObject.updateMatrixWorld(true);
 
   if (!CONFIG.aim.holoFollowsBullet) {
     raycaster.setFromCamera(computeAimNDC(), camera);
@@ -2402,7 +2436,7 @@ const holoRingDisplaced = new THREE.Vector3();
 
 // 求 gun 局部 z = zPlane 平面上、投影到指定 NDC 的点
 function ndcToGunLocalAtZ(ndc, zPlane, out) {
-  holoRaycaster.setFromCamera(ndc, camera);
+  holoRaycaster.setFromCamera(ndc, viewmodelCamera);
   holoGunInverse.copy(gun.matrixWorld).invert();
   holoRayOriginLocal.copy(holoRaycaster.ray.origin).applyMatrix4(holoGunInverse);
   holoRayDirLocal.copy(holoRaycaster.ray.direction).transformDirection(holoGunInverse);
@@ -2722,6 +2756,7 @@ function update(dt) {
     camera.fov = targetFov;
     camera.updateProjectionMatrix();
   }
+  updateViewmodelCamera();
 
   /* ---- 12.9 枪模弹簧 / 甩枪 / 步频 ---- */
   springZ.update(dt);
@@ -2868,12 +2903,24 @@ function animate(now) {
   const dt = Math.min((now - lastTime) / 1000, 0.05);
   lastTime = now;
   update(dt);
+
+  // Pass 1：世界（layer 0）
+  renderer.clear();
   renderer.render(scene, camera);
+
+  // Pass 2：枪模（layer 1），独立 FOV；清深度/模板，不覆盖世界颜色
+  const background = scene.background;
+  scene.background = null;
+  renderer.clear(false, true, true);
+  renderer.render(scene, viewmodelCamera);
+  scene.background = background;
 }
 
 window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
+  viewmodelCamera.aspect = camera.aspect;
+  viewmodelCamera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
 });
 

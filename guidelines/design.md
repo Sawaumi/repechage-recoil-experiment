@@ -167,6 +167,7 @@ AR (COD) 的出厂默认（`DEFAULT_CONFIG`）：
     "pivotRollY": 0,
     "pivotRollZ": 0,
     "showPivot": false,
+    "viewmodelFov": 90,
     "fovPunch": 0.6
   },
   "audio": {
@@ -272,21 +273,31 @@ AR (COD) 的出厂默认（`DEFAULT_CONFIG`）：
 
 ## 3. 渲染与相机层级
 
-- `THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' })`；`pixelRatio = min(devicePixelRatio, 2)`；ACES Filmic，`exposure = 1.05`。
-- 相机：`PerspectiveCamera(hipFov, aspect, 0.02, 200)`。
+- `THREE.WebGLRenderer({ antialias: true, stencil: true, powerPreference: 'high-performance' })`；`pixelRatio = min(devicePixelRatio, 2)`；ACES Filmic，`exposure = 1.05`；`autoClear = false`，手动分两 pass 渲染。
+- 世界相机：`PerspectiveCamera(hipFov, aspect, 0.02, 200)`。
+- 枪模相机：`PerspectiveCamera(viewmodelFov, aspect, 0.02, 200)`，与主相机同位置/朝向，但使用独立 FOV；只渲染 `VIEWMODEL_LAYER`（layer 1）。
 - 层级：
 
 ```text
 scene
 └─ yawObject          水平旋转 + 玩家世界坐标
    └─ pitchObject     俯仰
-      └─ camera       rotation.z 平移微倾、fov
-         └─ viewmodelRoot   枪模根节点（整体旋转扰动）
-            └─ gun            枪模（位置 / 旋转 / 计时弹簧）
+      ├─ camera       世界相机（layer 0，rotation.z 平移微倾、fov）
+      │  └─ viewmodelRoot   枪模根节点（整体旋转扰动，layer 1）
+      │     └─ gun            枪模（位置 / 旋转 / 计时弹簧）
+      └─ viewmodelCamera   枪模相机（layer 1，viewmodelFov）
 ```
 
+- 世界对象与灯光默认 layer 0；枪模所有子节点 layer 1，灯光同时启用 layer 1；枪口光额外保留 layer 0 照亮环境。
+- 渲染顺序：
+  1. `renderer.clear()`；
+  2. `renderer.render(scene, camera)` 渲染世界（layer 0）；
+  3. 暂时把 `scene.background` 设为 `null`，`renderer.clear(false, true, true)` 清深度/模板；
+  4. `renderer.render(scene, viewmodelCamera)` 渲染枪模（layer 1），独立 FOV 叠在世界之上；
+  5. 恢复 `scene.background`。
+- 全息准星的屏幕位置使用 `viewmodelCamera` 投影；实际弹着点仍由世界相机射线计算，再换算到枪模相机的 NDC。
 - 玩家出生：`(0, standHeight, 6)`。
-- 主循环：`requestAnimationFrame`，`dt = min((now - lastTime) / 1000, 0.05)`；先 `update(dt)`，再 `render`。
+- 主循环：`requestAnimationFrame`，`dt = min((now - lastTime) / 1000, 0.05)`；先 `update(dt)`，再按上面的两 pass 渲染。
 
 ---
 
@@ -578,7 +589,7 @@ raycaster.setFromCamera(rayTarget, camera)
 
 `new GUI({ title: '手感调参面板 (ESC解锁调节)', width: 320 })`；`maxHeight: 100vh`、纵向滚动；对 `pointerdown / mousedown / click / contextmenu / wheel` 阻止冒泡（**不拦截 mouseup**，否则滑块会黏住）。
 
-六个文件夹，共 **60 个滑块 + 8 个复选框 + 3 个下拉 + 1 个曲线编辑器**：
+六个文件夹，共 **61 个滑块 + 8 个复选框 + 3 个下拉 + 1 个曲线编辑器**：
 
 ### 预设（顶部，文件夹外）
 
@@ -596,8 +607,8 @@ raycaster.setFromCamera(rayTarget, camera)
 | `rpm` | 射速 (RPM) | 0.1 | 1200 | 0.05 |
 | `fireMode` | 开火模式 (auto / semi) | — | — | 下拉 |
 | `firstShotMult` | 首发射击倍率 | 1.0 | 3.0 | 0.05 |
-| `verticalKick` | 垂直后坐力 | 0.005 | 0.06 | 0.001 |
-| `verticalRandom` | 垂直随机量 | 0.0 | 0.02 | 0.001 |
+| `verticalKick` | 垂直后坐力 | 0.005 | 0.1 | 0.0001 |
+| `verticalRandom` | 垂直随机量 | 0.0 | 0.02 | 0.00005 |
 | `horizontalRange` | 水平随机抖动 | 0.0 | 0.04 | 0.001 |
 | `horizontalFixed` | 固定水平后坐 | -0.02 | 0.02 | 0.001 |
 | `kickSnappiness` | 注入脆度 | 5.0 | 60.0 | 1.0 |
@@ -623,7 +634,7 @@ raycaster.setFromCamera(rayTarget, camera)
 
 | 参数 | 名称 | min | max | step |
 | :--- | :--- | :---: | :---: | :---: |
-| `kickZ` | 枪身后座位移 | 0.0 | 0.15 | 0.005 |
+| `kickZ` | 枪身后座位移 | 0.0 | 0.15 | 0.0001 |
 | `kickPitch` | 枪体俯仰后座 | 0.0 | 0.3 | 0.005 |
 | `kickYaw` | 枪体偏航后座 | 0.0 | 0.15 | 0.005 |
 | `kickRoll` | 枪体滚转后座 | 0.0 | 0.15 | 0.005 |
@@ -638,16 +649,17 @@ raycaster.setFromCamera(rayTarget, camera)
 | `swayRotAmount` | 甩枪偏转幅度 | 0.0 | 0.008 | 0.0002 |
 | `bobAmp` | 步频晃动幅度 | 0.0 | 0.03 | 0.001 |
 | `bobLength` | 步频长度 (倍率) | 0.2 | 3.0 | 0.05 |
-| `pivotPitchX` | 俯仰 Pivot ΔX (m) | -0.3 | 0.3 | 0.005 |
-| `pivotPitchY` | 俯仰 Pivot ΔY (m) | -0.3 | 0.3 | 0.005 |
-| `pivotPitchZ` | 俯仰 Pivot ΔZ (m) | -0.3 | 0.3 | 0.005 |
-| `pivotYawX` | 偏航 Pivot ΔX (m) | -0.3 | 0.3 | 0.005 |
-| `pivotYawY` | 偏航 Pivot ΔY (m) | -0.3 | 0.3 | 0.005 |
-| `pivotYawZ` | 偏航 Pivot ΔZ (m) | -0.3 | 0.3 | 0.005 |
-| `pivotRollX` | 滚转 Pivot ΔX (m) | -0.3 | 0.3 | 0.005 |
-| `pivotRollY` | 滚转 Pivot ΔY (m) | -0.3 | 0.3 | 0.005 |
-| `pivotRollZ` | 滚转 Pivot ΔZ (m) | -0.3 | 0.3 | 0.005 |
+| `pivotPitchX` | 俯仰 Pivot ΔX (m) | -1 | 1 | 0.005 |
+| `pivotPitchY` | 俯仰 Pivot ΔY (m) | -1 | 1 | 0.005 |
+| `pivotPitchZ` | 俯仰 Pivot ΔZ (m) | -1 | 1 | 0.005 |
+| `pivotYawX` | 偏航 Pivot ΔX (m) | -1 | 1 | 0.005 |
+| `pivotYawY` | 偏航 Pivot ΔY (m) | -1 | 1 | 0.005 |
+| `pivotYawZ` | 偏航 Pivot ΔZ (m) | -1 | 1 | 0.005 |
+| `pivotRollX` | 滚转 Pivot ΔX (m) | -1 | 1 | 0.005 |
+| `pivotRollY` | 滚转 Pivot ΔY (m) | -1 | 1 | 0.005 |
+| `pivotRollZ` | 滚转 Pivot ΔZ (m) | -1 | 1 | 0.005 |
 | `showPivot` | 显示旋转中心（枪体半透明） | — | — | 复选框 |
+| `viewmodelFov` | Viewmodel FOV | 30 | 120 | 1 |
 | `fovPunch` | 开火FOV扩张 | 0.0 | 3.0 | 0.1 |
 
 ### Move（默认折叠）
@@ -713,7 +725,7 @@ raycaster.setFromCamera(rayTarget, camera)
 推送前逐项确认，并更新本文件：
 
 1. 行为 / 参数 / 默认值是否与第 2.1 节一致；
-2. 面板滑块数量与范围是否与第 13 节一致（当前 60 滑块 + 8 复选框 + 3 下拉 + 曲线编辑器），六个预设是否与 2.3 节一致；
+2. 面板滑块数量与范围是否与第 13 节一致（当前 61 滑块 + 8 复选框 + 3 下拉 + 曲线编辑器），六个预设是否与 2.3 节一致；
 3. 新增或删除的交互、HUD、场景元素是否写入对应章节；
 4. 预设列表、localStorage key、迁移/合并规则与保存时机是否与第 2.2 / 2.3 节一致；
 5. `AGENTS.md` 的验证项是否仍成立（控制台无报错、canvas 正常、滑块齐全、预设可切换、交互符合本文件）。
