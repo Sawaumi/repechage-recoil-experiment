@@ -205,13 +205,14 @@ AR (COD) 的出厂默认（`DEFAULT_CONFIG`）：
     "envelopeApproachDecayTime": 400,
     "recenterDelay": 300,
     "twoStageRecovery": true,
-    "recenterFastRatio": 0.7,
-    "recenterFastSpeed": 45,
-    "recenterSlowSpeed": 6,
-    "recenterSlowStartMode": "fastEnd",
-    "recenterSlowStartTimer": 120,
-    "recenterSlowStartRatio": 0.7,
-    "recenterSlowDelay": 100,
+    "vmPosTailMode": "fastEnd",
+    "vmPosTailTimer": 120,
+    "vmPosTailRatio": 0.7,
+    "vmPosTailSpeed": 0.5,
+    "vmRotTailMode": "fastEnd",
+    "vmRotTailTimer": 120,
+    "vmRotTailRatio": 0.7,
+    "vmRotTailSpeed": 1.0,
     "adsKickScale": 0.08,
     "swayAmount": 0.0024,
     "swayRotAmount": 0.003,
@@ -273,7 +274,7 @@ AR (COD) 的出厂默认（`DEFAULT_CONFIG`）：
   - 类型必须与默认值一致（number / boolean / string）；
   - number 必须是有限值；
   - `adsMode` 只接受 `hold` / `toggle`；
-  - `slowStartMode` / `recenterSlowStartMode` 只接受 `fastEnd` / `fastTimer` / `fastRatio`；
+  - `slowStartMode` / `vmPosTailMode` / `vmRotTailMode` 只接受 `fastEnd` / `fastTimer` / `fastRatio`；
   - `vertCurve` / `horizCurve` 逐点校验并按新范围钳制；
   - 缺少的预设键回退出厂值；解析失败、存储不可用（隐私模式等）时静默回退。
 - 保存时机：本地开发下，所有值控件（滑块 / 复选框 / 下拉）、曲线拖拽/增删与预设切换都会立即：
@@ -564,14 +565,13 @@ bobY = |sin(phase)| * bobScale
 - `viewmodelRecoilMult` 面板名称改为“其余倍率”（0–2，步长 0.001），只作用于旋转与随机扰动，默认 1.0。
 - 枪体位置 = `base + sway + bob + (springX, springY, springZ) × adsKickScale + pivotOffset`。
 - 枪体旋转 = `(旋转弹簧值 + drift) × adsKickScale`；ADS 时随机扰动、旋转后座与三轴位移一起按 `adsKickScale` 缩小。
-- 距上次开火 `timeSinceLastShot * 1000 > recenterDelay` 时，drift 回正到 0，实现总 viewmodel 回正（单段不检查是否按住左键；二段见下）。
-- 单段（`twoStageRecovery = false`）：以 `returnTime` 的时标指数回正。
-- 二段（`twoStageRecovery = true`）：回正开始时把当前 drift 按 `recenterFastRatio` 拆成快速池与缓慢池。
-  - 快速池从默认 `recenterDelay` 后立即以 `recenterFastSpeed` 指数衰减。
-  - 缓慢池在慢速段起点前保持不动；起点由 `recenterSlowStartMode` 选择：`fastEnd`（快速池剩余 ≤ 1%）、`fastTimer`（快速段开始后经过 `recenterSlowStartTimer` ms）、`fastRatio`（快速池完成 `recenterSlowStartRatio` 比例）。
-  - 起点满足后再等待 `recenterSlowDelay` ms，缓慢池才开始以 `recenterSlowSpeed` 衰减。
-  - 二段回正期间若继续射击（`firing = true`），立即取消快速/慢速段状态；停火并经过默认 `recenterDelay` 后重新拆分。回正目标始终是 drift 归零，即枪模最初开火前的静止位置。
-- 位移三轴 `springX/Y/Z` 使用 `kickTimePos` / `returnTimePos`；旋转三轴 `springRotX/Y/Z` 使用 `kickTime` / `returnTime`。两套计时互相独立。`recenterDelay` 控制旋转 drift 的回正开始时间。
+- 枪模二段回正：位移三轴与旋转三轴各自独立，一段使用该轴的默认 `StackedTimedSpring` 包络；满足起点判据后，二段从当前总值按固定速度线性降到 0，并清空该轴包络。
+  - 起点判据：`fastEnd` = `|spring| ≤ 1% × 本发峰值`；`fastTimer` = 距最近一次 kick 的时长 ≥ 计时；`fastRatio` = `|spring| ≤ ratio × 本发峰值`。ratio 的分母是本发该轴 kick 的包络峰值。
+  - 位移组使用 `vmPosTailMode / vmPosTailTimer / vmPosTailRatio / vmPosTailSpeed`（m/s）；旋转组使用 `vmRotTailMode / vmRotTailTimer / vmRotTailRatio / vmRotTailSpeed`（rad/s）。
+  - 旋转二段的总值 = `springRotX/Y/Z + driftPitch/Yaw/Roll`；触发后两者合并为同一个线性尾段，drift 归零。位移二段总值 = `springX/Y/Z`。
+  - 新开火时若该轴尾段仍在进行，当前尾段值冻结为 `base`，尾段取消；新包络叠加在 `base` 上，之后再次触发二段时 `base` 一并进入线性尾段。
+- 单段 fallback（`twoStageRecovery = false`）：位移只走默认包络；旋转 drift 在 `recenterDelay` 后按 `returnTime` 的时标指数回正。
+- 位移三轴 `springX/Y/Z` 使用 `kickTimePos` / `returnTimePos`；旋转三轴 `springRotX/Y/Z` 使用 `kickTime` / `returnTime`。二段固定速度独立于这些时间。
 
 每次开火（`fireShot`）：
 
@@ -586,7 +586,7 @@ driftRoll  += ±randomRoll
 ```
 
 - `±` 为随机方向。
-- 后座回归只作用于弹簧，不影响随机扰动；随机扰动累积成枪口在准星范围内的随机扩散，停火后由 `recenterDelay` 触发回正。
+- 后座回归只作用于弹簧，不影响随机扰动；随机扰动累积成枪口在准星范围内的随机扩散。关闭二段时由 `recenterDelay` 触发单段回正；开启二段时 drift 并入旋转尾段总值。
 
 ---
 
@@ -700,7 +700,7 @@ raycaster.setFromCamera(rayTarget, camera)
 
 `new GUI({ title: '手感调参面板 (ESC解锁调节)', width: 320 })`；`maxHeight: 100vh`、纵向滚动；对 `pointerdown / mousedown / click / contextmenu / wheel` 阻止冒泡（**不拦截 mouseup**，否则滑块会黏住）。
 
-六个文件夹，共 **108 个滑块 + 15 个复选框 + 8 个下拉 + 1 个曲线编辑器**：
+六个文件夹，共 **108 个滑块 + 15 个复选框 + 9 个下拉 + 1 个曲线编辑器**：
 
 - 悬浮任意控件时，在鼠标旁显示该控件对应的代码路径（如 `CONFIG.viewmodel.kickZ`）；位移 / 旋转逼近的 a/b/c 显示当前所选函数实际写入的键（如 `CONFIG.viewmodel.envelopeApproachPosF1A`）。
 
@@ -788,15 +788,16 @@ raycaster.setFromCamera(rayTarget, camera)
 | `envelopeApproachFuncRot` | 逼近函数 (旋转) | — | — | 下拉 |
 | `envelopeApproachRot{A,B,C}` | 增长系数 a / 起始倍率 b / 增长幅度 c (旋转) | 0 | 10 | 0.001 |
 | `envelopeApproachDecayTime` | 逼近衰减时间 (ms) | 0 | 2000 | 10 |
-| `recenterDelay` | 回正延迟 (ms) | 0 | 2000 | 50 |
+| `recenterDelay` | 单段 drift 回正延迟 (ms) | 0 | 2000 | 50 |
 | `twoStageRecovery` | 启用枪模二段回正 | — | — | 复选框 |
-| `recenterFastRatio` | 枪模二段快速比例 | 0.0 | 1.0 | 0.001 |
-| `recenterFastSpeed` | 枪模二段快速速度 | 0.5 | 80.0 | 0.5 |
-| `recenterSlowSpeed` | 枪模二段缓慢速度 | 0.2 | 20.0 | 0.1 |
-| `recenterSlowStartMode` | 慢速段起点 (fastEnd / fastTimer / fastRatio) | — | — | 下拉 |
-| `recenterSlowStartTimer` | 快速段计时 (ms) | 0 | 1000 | 10 |
-| `recenterSlowStartRatio` | 快速段完成比例 | 0.0 | 1.0 | 0.001 |
-| `recenterSlowDelay` | 慢速段独立延迟 (ms) | 0 | 1000 | 10 |
+| `vmPosTailMode` | 位移尾段起点 (fastEnd / fastTimer / fastRatio) | — | — | 下拉 |
+| `vmPosTailTimer` | 位移 fastTimer 计时 (ms) | 0 | 1000 | 10 |
+| `vmPosTailRatio` | 位移 fastRatio 比例 | 0.0 | 1.0 | 0.001 |
+| `vmPosTailSpeed` | 位移尾段固定速度 (m/s) | 0.01 | 10 | 0.01 |
+| `vmRotTailMode` | 旋转尾段起点 (fastEnd / fastTimer / fastRatio) | — | — | 下拉 |
+| `vmRotTailTimer` | 旋转 fastTimer 计时 (ms) | 0 | 1000 | 10 |
+| `vmRotTailRatio` | 旋转 fastRatio 比例 | 0.0 | 1.0 | 0.001 |
+| `vmRotTailSpeed` | 旋转尾段固定速度 (rad/s) | 0.01 | 10 | 0.01 |
 | `adsKickScale` | 开镜扰动保留 | 0.0 | 1.0 | 0.01 |
 | `swayAmount` | 甩枪惯性 | 0.0 | 0.005 | 0.0002 |
 | `swayRotAmount` | 甩枪偏转幅度 | 0.0 | 0.008 | 0.0002 |
@@ -884,7 +885,8 @@ raycaster.setFromCamera(rayTarget, camera)
 - 开启 `holoFollowsBullet` 后，开镜弹着点由 `impactFollowScreen` 在枪身枪管与屏幕中心之间混合；全息准星整体再按 `holoBulletFollow` 跟随该弹着点。默认两者都为 1，因此准星与弹着点都在屏幕中心；红点保持在外圈中心，腰射仍保持默认的加权混合。
 - 全息分化与枪模共用 `gun` 变换，枪体任何旋转/位移都会带动瞄点与预测命中点；开镜时以护木为旋转轴反解并补偿 kick，净扰动只保留 `adsKickScale`。
 - GLB 自带分化是固定在镜片上的贴图，不参与 `holoFollowsBullet` 的弹着点跟随；需要跟随效果时关闭 `useModelReticle`，使用页面可调分化。
-- `kickTime` / `returnTime` 控制旋转三轴，`kickTimePos` / `returnTimePos` 控制位移三轴，单位均为 ms；回归只作用于后座弹簧，随机扰动累积不回归；停火 `recenterDelay` 后随机扰动以 `returnTime` 的时标回正。
+- `kickTime` / `returnTime` 控制旋转三轴，`kickTimePos` / `returnTimePos` 控制位移三轴，单位均为 ms；回归只作用于后座弹簧，随机扰动累积不回归。`twoStageRecovery = false` 时，drift 在 `recenterDelay` 后以 `returnTime` 的时标单段回正；开启二段时 drift 并入旋转尾段总值。
+- 枪模二段回正是每轴总值：一段为默认包络，满足起点判据后二段按固定线性速度到 0；位移速度 m/s、旋转速度 rad/s。旋转总值包含 spring + drift，二段触发时两者合并。新开火打断尾段时，旧尾段值冻结为 `base`，新包络叠加在 `base` 上，下一次二段再一起线性回 0。
 - 六轴后座包络为线性叠加，不设单发上限；旧包络重绘由位移 / 旋转开关分别控制，开火时旧包络会在 `envelopeRetargetRatio × 新包络时长` 处归零。包络逼近的 `x` 会随停火按 `envelopeApproachDecayTime` 线性衰减，因此连发节奏会影响下一发的幅度与回归时长。
 - 负向 kick 使用带符号减法合成，与当前包络直接相加，不会先归零再跳变。
 - 视角后坐的短停重开采用“烘焙”策略：停顿超过 `recoveryDelay` 后重新开火，当前相机位置成为新基准，旧后坐不再继续回正；新一轮二段回正只处理本次连发。枪模二段回正不受此影响。

@@ -394,15 +394,16 @@ const DEFAULT_CONFIG = {
     envelopeApproachRotF2B: 0.0, // 旋转 指数逼近 起始倍率 b
     envelopeApproachRotF2C: 1.0, // 旋转 指数逼近 增长幅度 c
     envelopeApproachDecayTime: 400, // 停火后 x 线性降到 0 的用时 (ms)
-    recenterDelay: 300,      // 停火后开始回正的延迟 (ms)
-    twoStageRecovery: true,  // 启用枪模二段回正
-    recenterFastRatio: 0.7,  // 快速段比例 (0..1)
-    recenterFastSpeed: 45,   // 快速段回正速度 (1/s)
-    recenterSlowSpeed: 6,    // 缓慢段回正速度 (1/s)
-    recenterSlowStartMode: 'fastEnd', // 慢速段起点：fastEnd / fastTimer / fastRatio
-    recenterSlowStartTimer: 120,      // fastTimer 模式：快速段计时 (ms)
-    recenterSlowStartRatio: 0.7,      // fastRatio 模式：快速段完成比例 (0..1)
-    recenterSlowDelay: 100,           // 慢速段独立延迟 (ms)
+    recenterDelay: 300,      // 停火后开始单段 drift 回正的延迟 (ms)
+    twoStageRecovery: true,  // 启用枪模二段回正（包络尾段）
+    vmPosTailMode: 'fastEnd', // 位移尾段起点：fastEnd / fastTimer / fastRatio
+    vmPosTailTimer: 120,      // 位移 fastTimer 计时 (ms)
+    vmPosTailRatio: 0.7,      // 位移 fastRatio：当前值 / 本发峰值
+    vmPosTailSpeed: 0.5,      // 位移尾段固定速度 (m/s)
+    vmRotTailMode: 'fastEnd', // 旋转尾段起点：fastEnd / fastTimer / fastRatio
+    vmRotTailTimer: 120,      // 旋转 fastTimer 计时 (ms)
+    vmRotTailRatio: 0.7,      // 旋转 fastRatio：当前值 / 本发峰值
+    vmRotTailSpeed: 1.0,      // 旋转尾段固定速度 (rad/s)
     adsKickScale: 0.08,      // ADS 时枪模扰动保留比例（瞄具回中，仅留微小扰动）
     swayAmount: 0.0024,      // 甩枪惯性幅度
     swayRotAmount: 0.003,    // 甩枪时枪模的偏转角幅度（带动机瞄在画面内偏转）
@@ -671,10 +672,6 @@ function buildFactoryPresets() {
           "returnTimePos": 120,
           "recenterDelay": 200,
           "twoStageRecovery": false,
-          "recenterFastSpeed": 55.5,
-          "recenterSlowStartMode": "fastTimer",
-          "recenterSlowStartTimer": 180,
-          "recenterSlowStartRatio": 0.85,
           "adsKickScale": 0.4,
           "pivotPitchY": -0.035,
           "pivotPitchZ": 0.47,
@@ -992,7 +989,8 @@ function mergeSavedConfig(target, source) {
         if (saved === 'hold' || saved === 'toggle') target[key] = saved;
       } else if (key === 'fireMode') {
         if (saved === 'auto' || saved === 'semi') target[key] = saved;
-      } else if (key === 'slowStartMode' || key === 'recenterSlowStartMode') {
+      } else if (key === 'slowStartMode' || key === 'recenterSlowStartMode' ||
+                 key === 'vmPosTailMode' || key === 'vmRotTailMode') {
         if (saved === 'fastEnd' || saved === 'fastTimer' || saved === 'fastRatio') target[key] = saved;
       } else {
         target[key] = saved;
@@ -2249,19 +2247,14 @@ let camFastInitYaw = 0;
 let camStageElapsed = 0;
 let camSlowStarted = false;
 let camSlowDelayTimer = -1;
-let vmTwoStageActive = false;
-let vmFastPitch = 0;
-let vmSlowPitch = 0;
-let vmFastYaw = 0;
-let vmSlowYaw = 0;
-let vmFastRoll = 0;
-let vmSlowRoll = 0;
-let vmFastInitPitch = 0;
-let vmFastInitYaw = 0;
-let vmFastInitRoll = 0;
-let vmStageElapsed = 0;
-let vmSlowStarted = false;
-let vmSlowDelayTimer = -1;
+// 枪模二段回正：每轴一个“包络尾段”状态。
+// active = 已进入固定速度段；value = 当前尾段值；base = 上一轮尾段被新开火冻结的残值；
+// peak = 本次连发该轴的包络峰值；sinceShot = 距最近一次 kick 的时间（秒）。
+function makeViewmodelTail() {
+  return { active: false, value: 0, base: 0, peak: 0, sinceShot: 0 };
+}
+const posTails = [makeViewmodelTail(), makeViewmodelTail(), makeViewmodelTail()];
+const rotTails = [makeViewmodelTail(), makeViewmodelTail(), makeViewmodelTail()];
 let fireTime = 0;          // 连续开火累计时间 (ms)，驱动后坐力曲线
 let fireCooldown = 0;
 
@@ -2493,16 +2486,21 @@ const rotCC = fEnvelopeRot.add(approachViewRot, 'c', 0, 10, 0.001).name('增长�
 fEnvelopeRot.open();
 fEnvelope.add(CONFIG.viewmodel, 'envelopeApproachDecayTime', 0, 2000, 10).name('逼近衰减时间 (ms)');
 fEnvelope.open();
-fViewmodel.add(CONFIG.viewmodel, 'recenterDelay', 0, 2000, 50).name('回正延迟 (ms)');
+fViewmodel.add(CONFIG.viewmodel, 'recenterDelay', 0, 2000, 50).name('单段 drift 回正延迟 (ms)');
 const fVmTwoStage = fViewmodel.addFolder('枪模二段回正');
 fVmTwoStage.add(CONFIG.viewmodel, 'twoStageRecovery').name('启用枪模二段回正');
-fVmTwoStage.add(CONFIG.viewmodel, 'recenterFastRatio', 0.0, 1.0, 0.001).name('快速段比例');
-fVmTwoStage.add(CONFIG.viewmodel, 'recenterFastSpeed', 0.5, 80.0, 0.5).name('快速段速度');
-fVmTwoStage.add(CONFIG.viewmodel, 'recenterSlowSpeed', 0.2, 20.0, 0.1).name('缓慢段速度');
-fVmTwoStage.add(CONFIG.viewmodel, 'recenterSlowStartMode', ['fastEnd', 'fastTimer', 'fastRatio']).name('慢速段起点');
-fVmTwoStage.add(CONFIG.viewmodel, 'recenterSlowStartTimer', 0, 1000, 10).name('快速段计时 (ms)');
-fVmTwoStage.add(CONFIG.viewmodel, 'recenterSlowStartRatio', 0.0, 1.0, 0.001).name('快速段完成比例');
-fVmTwoStage.add(CONFIG.viewmodel, 'recenterSlowDelay', 0, 1000, 10).name('慢速段独立延迟 (ms)');
+const fVmTailPos = fVmTwoStage.addFolder('位移尾段');
+fVmTailPos.add(CONFIG.viewmodel, 'vmPosTailMode', ['fastEnd', 'fastTimer', 'fastRatio']).name('起点判据');
+fVmTailPos.add(CONFIG.viewmodel, 'vmPosTailTimer', 0, 1000, 10).name('fastTimer 计时 (ms)');
+fVmTailPos.add(CONFIG.viewmodel, 'vmPosTailRatio', 0.0, 1.0, 0.001).name('fastRatio 比例');
+fVmTailPos.add(CONFIG.viewmodel, 'vmPosTailSpeed', 0.01, 10, 0.01).name('固定速度 (m/s)');
+fVmTailPos.open();
+const fVmTailRot = fVmTwoStage.addFolder('旋转尾段');
+fVmTailRot.add(CONFIG.viewmodel, 'vmRotTailMode', ['fastEnd', 'fastTimer', 'fastRatio']).name('起点判据');
+fVmTailRot.add(CONFIG.viewmodel, 'vmRotTailTimer', 0, 1000, 10).name('fastTimer 计时 (ms)');
+fVmTailRot.add(CONFIG.viewmodel, 'vmRotTailRatio', 0.0, 1.0, 0.001).name('fastRatio 比例');
+fVmTailRot.add(CONFIG.viewmodel, 'vmRotTailSpeed', 0.01, 10, 0.01).name('固定速度 (rad/s)');
+fVmTailRot.open();
 fVmTwoStage.open();
 fViewmodel.add(CONFIG.viewmodel, 'adsKickScale', 0.0, 1.0, 0.01).name('开镜扰动保留');
 fViewmodel.add(CONFIG.viewmodel, 'swayAmount', 0.0, 0.005, 0.0002).name('甩枪惯性');
@@ -3535,14 +3533,51 @@ function fireShot() {
   const rotRelease = CONFIG.viewmodel.returnTime * approachRot;
   const retargetPos = CONFIG.viewmodel.envelopeRetargetPos !== false;
   const retargetRot = CONFIG.viewmodel.envelopeRetargetRot !== false;
-  springX.kick(CONFIG.viewmodel.kickX * kickXMult * approachPos, posAttack, posRelease, retargetPos);
-  springY.kick(CONFIG.viewmodel.kickY * kickYMult * approachPos, posAttack, posRelease, retargetPos);
-  springZ.kick(CONFIG.viewmodel.kickZ * kickZMult * approachPos, posAttack, posRelease, retargetPos);
+  const posAmounts = [
+    CONFIG.viewmodel.kickX * kickXMult * approachPos,
+    CONFIG.viewmodel.kickY * kickYMult * approachPos,
+    CONFIG.viewmodel.kickZ * kickZMult * approachPos
+  ];
+  const rotAmounts = [
+    CONFIG.viewmodel.kickPitch * vmRecoil * approachRot,
+    (Math.random() < 0.5 ? -1 : 1) * CONFIG.viewmodel.kickYaw * vmRecoil * approachRot,
+    (Math.random() < 0.5 ? -1 : 1) * CONFIG.viewmodel.kickRoll * vmRecoil * approachRot
+  ];
+  const rotDriftNow = [driftPitch, driftYaw, driftRoll];
+
+  for (let i = 0; i < 3; i++) {
+    const tail = posTails[i];
+    if (tail.active) {
+      tail.base = CONFIG.viewmodel.twoStageRecovery ? tail.value : 0;
+      tail.active = false;
+      tail.value = 0;
+    }
+    tail.sinceShot = 0;
+    tail.peak = Math.abs(posAmounts[i]) > 1e-9
+      ? Math.abs(posAmounts[i])
+      : Math.abs(tail.base);
+  }
+  for (let i = 0; i < 3; i++) {
+    const tail = rotTails[i];
+    if (tail.active) {
+      tail.base = CONFIG.viewmodel.twoStageRecovery ? tail.value : 0;
+      tail.active = false;
+      tail.value = 0;
+    }
+    tail.sinceShot = 0;
+    tail.peak = Math.abs(rotAmounts[i]) > 1e-9
+      ? Math.abs(rotAmounts[i])
+      : Math.abs(tail.base) + Math.abs(rotDriftNow[i]);
+  }
+
+  springX.kick(posAmounts[0], posAttack, posRelease, retargetPos);
+  springY.kick(posAmounts[1], posAttack, posRelease, retargetPos);
+  springZ.kick(posAmounts[2], posAttack, posRelease, retargetPos);
 
   // 枪体旋转：俯仰 / 偏航 / 滚转，受“其余倍率”影响
-  springRotX.kick(CONFIG.viewmodel.kickPitch * vmRecoil * approachRot, rotAttack, rotRelease, retargetRot);
-  springRotY.kick((Math.random() < 0.5 ? -1 : 1) * CONFIG.viewmodel.kickYaw * vmRecoil * approachRot, rotAttack, rotRelease, retargetRot);
-  springRotZ.kick((Math.random() < 0.5 ? -1 : 1) * CONFIG.viewmodel.kickRoll * vmRecoil * approachRot, rotAttack, rotRelease, retargetRot);
+  springRotX.kick(rotAmounts[0], rotAttack, rotRelease, retargetRot);
+  springRotY.kick(rotAmounts[1], rotAttack, rotRelease, retargetRot);
+  springRotZ.kick(rotAmounts[2], rotAttack, rotRelease, retargetRot);
   fovPunch = CONFIG.viewmodel.fovPunch;
 
   // 中心点偏移：每次开火用本次 viewmodel 后坐峰值方向更新目标
@@ -3564,6 +3599,107 @@ function fireShot() {
    12. 主循环
    ===================================================================== */
 const HALF_PI_LIMIT = Math.PI / 2 - 0.05;
+
+function updateViewmodelTails(dt) {
+  const useTwoStage = !!CONFIG.viewmodel.twoStageRecovery;
+  const posSprings = [springX, springY, springZ];
+  const rotSprings = [springRotX, springRotY, springRotZ];
+  const rotDrifts = [driftPitch, driftYaw, driftRoll];
+  const posAttack = Math.max(0.001, (CONFIG.viewmodel.kickTimePos ?? 30) / 1000);
+  const rotAttack = Math.max(0.001, (CONFIG.viewmodel.kickTime ?? 30) / 1000);
+  const posSpeed = Math.max(0.0001, CONFIG.viewmodel.vmPosTailSpeed ?? 0.5);
+  const rotSpeed = Math.max(0.0001, CONFIG.viewmodel.vmRotTailSpeed ?? 1.0);
+
+  for (let i = 0; i < 3; i++) {
+    const tail = posTails[i];
+    const spring = posSprings[i];
+    if (tail.active) {
+      const step = posSpeed * dt;
+      if (Math.abs(tail.value) <= step) {
+        tail.value = 0;
+        tail.active = false;
+      } else {
+        tail.value -= Math.sign(tail.value) * step;
+      }
+      spring.envelopes.length = 0;
+      spring.value = tail.value;
+      tail.base = 0;
+      continue;
+    }
+
+    tail.sinceShot += dt;
+    if (useTwoStage && tail.peak > 1e-9 && tail.sinceShot >= posAttack) {
+      const ratio = Math.abs(spring.value) / tail.peak;
+      const mode = CONFIG.viewmodel.vmPosTailMode;
+      let start = false;
+      if (mode === 'fastTimer') {
+        start = tail.sinceShot >= Math.max(0, CONFIG.viewmodel.vmPosTailTimer ?? 120) / 1000;
+      } else if (mode === 'fastRatio') {
+        start = ratio <= THREE.MathUtils.clamp(CONFIG.viewmodel.vmPosTailRatio ?? 0.7, 0, 1);
+      } else {
+        start = ratio <= 0.01;
+      }
+      if (start) {
+        tail.value = tail.base + spring.value;
+        tail.base = 0;
+        spring.envelopes.length = 0;
+        tail.active = Math.abs(tail.value) > 1e-9;
+        if (!tail.active) tail.value = 0;
+        spring.value = tail.value;
+        continue;
+      }
+    }
+    spring.value += tail.base;
+  }
+
+  for (let i = 0; i < 3; i++) {
+    const tail = rotTails[i];
+    const spring = rotSprings[i];
+    if (tail.active) {
+      const step = rotSpeed * dt;
+      if (Math.abs(tail.value) <= step) {
+        tail.value = 0;
+        tail.active = false;
+      } else {
+        tail.value -= Math.sign(tail.value) * step;
+      }
+      spring.envelopes.length = 0;
+      spring.value = tail.value;
+      rotDrifts[i] = 0;
+      tail.base = 0;
+      continue;
+    }
+
+    tail.sinceShot += dt;
+    if (useTwoStage && tail.peak > 1e-9 && tail.sinceShot >= rotAttack) {
+      const ratio = Math.abs(spring.value) / tail.peak;
+      const mode = CONFIG.viewmodel.vmRotTailMode;
+      let start = false;
+      if (mode === 'fastTimer') {
+        start = tail.sinceShot >= Math.max(0, CONFIG.viewmodel.vmRotTailTimer ?? 120) / 1000;
+      } else if (mode === 'fastRatio') {
+        start = ratio <= THREE.MathUtils.clamp(CONFIG.viewmodel.vmRotTailRatio ?? 0.7, 0, 1);
+      } else {
+        start = ratio <= 0.01;
+      }
+      if (start) {
+        tail.value = tail.base + spring.value + rotDrifts[i];
+        tail.base = 0;
+        spring.envelopes.length = 0;
+        rotDrifts[i] = 0;
+        tail.active = Math.abs(tail.value) > 1e-9;
+        if (!tail.active) tail.value = 0;
+        spring.value = tail.value;
+        continue;
+      }
+    }
+    spring.value += tail.base;
+  }
+
+  driftPitch = rotDrifts[0];
+  driftYaw = rotDrifts[1];
+  driftRoll = rotDrifts[2];
+}
 
 function update(dt) {
   updateMovingTargets(dt);
@@ -3640,93 +3776,18 @@ function update(dt) {
   }
   updateApproachDebug();
 
-  // 停火后经过 recenterDelay 开始回正随机扰动；二段回正期间继续射击则取消全部回正
-  if (timeSinceLastShot * 1000 > CONFIG.viewmodel.recenterDelay) {
-    if (CONFIG.viewmodel.twoStageRecovery && firing) {
-      vmTwoStageActive = false;
-    } else if (CONFIG.viewmodel.twoStageRecovery) {
-      if (!vmTwoStageActive) {
-        vmTwoStageActive = true;
-        const ratio = THREE.MathUtils.clamp(CONFIG.viewmodel.recenterFastRatio, 0, 1);
-        vmFastPitch = driftPitch * ratio;
-        vmSlowPitch = driftPitch * (1 - ratio);
-        vmFastYaw = driftYaw * ratio;
-        vmSlowYaw = driftYaw * (1 - ratio);
-        vmFastRoll = driftRoll * ratio;
-        vmSlowRoll = driftRoll * (1 - ratio);
-        vmFastInitPitch = vmFastPitch;
-        vmFastInitYaw = vmFastYaw;
-        vmFastInitRoll = vmFastRoll;
-        vmStageElapsed = 0;
-        vmSlowStarted = false;
-        vmSlowDelayTimer = -1;
-      }
-
-      // 快速段：从默认回正延迟开始，立即指数衰减
-      const kf = Math.exp(-Math.max(0, CONFIG.viewmodel.recenterFastSpeed) * dt);
-      vmFastPitch *= kf;
-      vmFastYaw *= kf;
-      vmFastRoll *= kf;
-
-      // 快速段整体完成度（取各轴中最低者）
-      let progress = 1;
-      if (Math.abs(vmFastInitPitch) > 1e-9) {
-        progress = Math.min(progress, 1 - Math.abs(vmFastPitch / vmFastInitPitch));
-      }
-      if (Math.abs(vmFastInitYaw) > 1e-9) {
-        progress = Math.min(progress, 1 - Math.abs(vmFastYaw / vmFastInitYaw));
-      }
-      if (Math.abs(vmFastInitRoll) > 1e-9) {
-        progress = Math.min(progress, 1 - Math.abs(vmFastRoll / vmFastInitRoll));
-      }
-      progress = THREE.MathUtils.clamp(progress, 0, 1);
-
-      // 慢速段起点：快速段结束 / 快速段计时 / 快速段完成比例，再叠加慢速段独立延迟
-      vmStageElapsed += dt;
-      if (!vmSlowStarted) {
-        let startCond = false;
-        if (CONFIG.viewmodel.recenterSlowStartMode === 'fastTimer') {
-          startCond = vmStageElapsed >= Math.max(0, CONFIG.viewmodel.recenterSlowStartTimer) / 1000;
-        } else if (CONFIG.viewmodel.recenterSlowStartMode === 'fastRatio') {
-          startCond = progress >= THREE.MathUtils.clamp(CONFIG.viewmodel.recenterSlowStartRatio, 0, 1);
-        } else {
-          startCond = progress >= 0.99;
-        }
-        if (startCond) {
-          if (vmSlowDelayTimer < 0) {
-            vmSlowDelayTimer = Math.max(0, CONFIG.viewmodel.recenterSlowDelay) / 1000;
-          }
-          vmSlowDelayTimer -= dt;
-          if (vmSlowDelayTimer <= 0) vmSlowStarted = true;
-        } else {
-          vmSlowDelayTimer = -1;
-        }
-      }
-
-      // 缓慢段：未到起点前保持不动，到点后指数衰减
-      if (vmSlowStarted) {
-        const ks = Math.exp(-Math.max(0, CONFIG.viewmodel.recenterSlowSpeed) * dt);
-        vmSlowPitch *= ks;
-        vmSlowYaw *= ks;
-        vmSlowRoll *= ks;
-      }
-
-      driftPitch = vmFastPitch + vmSlowPitch;
-      driftYaw = vmFastYaw + vmSlowYaw;
-      driftRoll = vmFastRoll + vmSlowRoll;
-    } else {
-      vmTwoStageActive = false;
-      const recenterRate = 7 / Math.max(0.02, CONFIG.viewmodel.returnTime / 1000);
-      const recenterAlpha = 1 - Math.exp(-recenterRate * dt);
-      driftPitch -= driftPitch * recenterAlpha;
-      driftYaw -= driftYaw * recenterAlpha;
-      driftRoll -= driftRoll * recenterAlpha;
-    }
+  // 关闭二段时，随机 drift 仍用单段指数回正。
+  // 开启二段时，drift 会并入旋转尾段总值，由 updateViewmodelTails 处理。
+  if (!CONFIG.viewmodel.twoStageRecovery &&
+      timeSinceLastShot * 1000 > CONFIG.viewmodel.recenterDelay) {
+    const recenterRate = 7 / Math.max(0.02, CONFIG.viewmodel.returnTime / 1000);
+    const recenterAlpha = 1 - Math.exp(-recenterRate * dt);
+    driftPitch -= driftPitch * recenterAlpha;
+    driftYaw -= driftYaw * recenterAlpha;
+    driftRoll -= driftRoll * recenterAlpha;
     if (Math.abs(driftPitch) < 1e-5) driftPitch = 0;
     if (Math.abs(driftYaw) < 1e-5) driftYaw = 0;
     if (Math.abs(driftRoll) < 1e-5) driftRoll = 0;
-  } else {
-    vmTwoStageActive = false;
   }
 
   /* ---- 12.3 后坐力注入 ---- */
@@ -3926,6 +3987,7 @@ function update(dt) {
   springRotX.update(dt);
   springRotY.update(dt);
   springRotZ.update(dt);
+  updateViewmodelTails(dt);
   centerOffsetSpringX.update(dt, CONFIG.aim.centerOffsetRollAttackTime, CONFIG.aim.centerOffsetReturnTime);
   centerOffsetSpringY.update(dt, CONFIG.aim.centerOffsetPitchAttackTime, CONFIG.aim.centerOffsetReturnTime);
 
