@@ -319,10 +319,16 @@ const DEFAULT_CONFIG = {
     bobFreq: 10.0,           // 步频晃动频率
     bobAmp: 0.011,           // 步频晃动幅度
     bobLength: 1.0,          // 步频长度（周期倍率，越大摆动越慢）
-    pivotX: 0,               // 后坐力旋转中心 ΔX（m，0 = 当前护木轴）
-    pivotY: 0,               // 后坐力旋转中心 ΔY（m）
-    pivotZ: 0,               // 后坐力旋转中心 ΔZ（m）
-    showPivot: false,        // 显示后坐力旋转中心（开启时枪体半透明）
+    pivotPitchX: 0,          // 俯仰（X 轴）旋转中心 ΔX（m，0 = 护木轴）
+    pivotPitchY: 0,          // 俯仰（X 轴）旋转中心 ΔY（m）
+    pivotPitchZ: 0,          // 俯仰（X 轴）旋转中心 ΔZ（m）
+    pivotYawX: 0,            // 偏航（Y 轴）旋转中心 ΔX（m）
+    pivotYawY: 0,            // 偏航（Y 轴）旋转中心 ΔY（m）
+    pivotYawZ: 0,            // 偏航（Y 轴）旋转中心 ΔZ（m）
+    pivotRollX: 0,           // 滚转（Z 轴）旋转中心 ΔX（m）
+    pivotRollY: 0,           // 滚转（Z 轴）旋转中心 ΔY（m）
+    pivotRollZ: 0,           // 滚转（Z 轴）旋转中心 ΔZ（m）
+    showPivot: false,        // 显示三个后坐力旋转中心（开启时枪体半透明）
     fovPunch: 0.6            // 开火瞬间 FOV 扩张度数
   },
   audio: {
@@ -1178,12 +1184,15 @@ const hipPos = new THREE.Vector3(0.22, -0.22, -0.45);
 const adsPos = new THREE.Vector3(0.0, -sightY, -0.32);  // adsPos.y = -sightY，开镜时镜窗对到画面中心
 const hipRot = new THREE.Euler(0, 0, -0.012);            // 腰射也正对前方（仅保留轻微侧倾）
 
-// 枪模 kick 的旋转轴：护木位置（非扳机手）
+// 枪模 kick 的默认旋转轴（护木位置）与三个轴各自的 Pivot
 const GUN_PIVOT = new THREE.Vector3(0, 0.002, -0.29);
-const GUN_PIVOT_ACTUAL = new THREE.Vector3();
-const kickEuler = new THREE.Euler();
-const kickMatrix = new THREE.Matrix4();
-const kickPivotRotated = new THREE.Vector3();
+const PIVOT_PITCH = new THREE.Vector3();
+const PIVOT_YAW = new THREE.Vector3();
+const PIVOT_ROLL = new THREE.Vector3();
+const kickRotX = new THREE.Matrix4();
+const kickRotY = new THREE.Matrix4();
+const kickRotZ = new THREE.Matrix4();
+const pivotOffset = new THREE.Vector3();
 
 let muzzleLight;
 let flashMat;
@@ -1374,24 +1383,34 @@ const gunMaterialState = [];
 const pivotIndicator = new THREE.Group();
 pivotIndicator.visible = false;
 
-const pivotIndicatorMat = new THREE.MeshBasicMaterial({
-  color: 0x21f3ff,
-  transparent: true,
-  opacity: 0.95,
-  depthTest: false,
-  depthWrite: false
-});
-const pivotCore = new THREE.Mesh(new THREE.SphereGeometry(0.006, 12, 8), pivotIndicatorMat);
-const pivotRingA = new THREE.Mesh(new THREE.TorusGeometry(0.028, 0.0018, 8, 32), pivotIndicatorMat);
-const pivotRingB = pivotRingA.clone();
-pivotRingB.rotation.x = Math.PI / 2;
-const pivotRingC = pivotRingA.clone();
-pivotRingC.rotation.y = Math.PI / 2;
-[pivotCore, pivotRingA, pivotRingB, pivotRingC].forEach((m) => {
-  m.renderOrder = 999;
-  m.frustumCulled = false;
-});
-pivotIndicator.add(pivotCore, pivotRingA, pivotRingB, pivotRingC);
+function makePivotIndicator(color) {
+  const group = new THREE.Group();
+  const mat = new THREE.MeshBasicMaterial({
+    color: color,
+    transparent: true,
+    opacity: 0.95,
+    depthTest: false,
+    depthWrite: false
+  });
+  const core = new THREE.Mesh(new THREE.SphereGeometry(0.006, 12, 8), mat);
+  const ringA = new THREE.Mesh(new THREE.TorusGeometry(0.028, 0.0018, 8, 32), mat);
+  const ringB = ringA.clone();
+  ringB.rotation.x = Math.PI / 2;
+  const ringC = ringA.clone();
+  ringC.rotation.y = Math.PI / 2;
+  [core, ringA, ringB, ringC].forEach((m) => {
+    m.renderOrder = 999;
+    m.frustumCulled = false;
+  });
+  group.add(core, ringA, ringB, ringC);
+  return group;
+}
+
+// 三个旋转轴各自的旋转中心：X 俯仰红、Y 偏航绿、Z 滚转蓝
+const pivotIndicatorPitch = makePivotIndicator(0xff5b5b);
+const pivotIndicatorYaw = makePivotIndicator(0x5bff8d);
+const pivotIndicatorRoll = makePivotIndicator(0x5b8dff);
+pivotIndicator.add(pivotIndicatorPitch, pivotIndicatorYaw, pivotIndicatorRoll);
 gun.add(pivotIndicator);
 
 function applyPivotIndicator() {
@@ -1796,9 +1815,18 @@ fViewmodel.add(CONFIG.viewmodel, 'bobLength', 0.2, 3.0, 0.05).name('步频长度
 fViewmodel.add(CONFIG.viewmodel, 'fovPunch', 0.0, 3.0, 0.1).name('开火FOV扩张');
 
 const fPivot = fViewmodel.addFolder('后坐力旋转中心 (Pivot Δ)');
-fPivot.add(CONFIG.viewmodel, 'pivotX', -0.3, 0.3, 0.005).name('ΔX (m)');
-fPivot.add(CONFIG.viewmodel, 'pivotY', -0.3, 0.3, 0.005).name('ΔY (m)');
-fPivot.add(CONFIG.viewmodel, 'pivotZ', -0.3, 0.3, 0.005).name('ΔZ (m)');
+const fPivotPitch = fPivot.addFolder('俯仰 Pivot (X 轴)');
+fPivotPitch.add(CONFIG.viewmodel, 'pivotPitchX', -0.3, 0.3, 0.005).name('ΔX (m)');
+fPivotPitch.add(CONFIG.viewmodel, 'pivotPitchY', -0.3, 0.3, 0.005).name('ΔY (m)');
+fPivotPitch.add(CONFIG.viewmodel, 'pivotPitchZ', -0.3, 0.3, 0.005).name('ΔZ (m)');
+const fPivotYaw = fPivot.addFolder('偏航 Pivot (Y 轴)');
+fPivotYaw.add(CONFIG.viewmodel, 'pivotYawX', -0.3, 0.3, 0.005).name('ΔX (m)');
+fPivotYaw.add(CONFIG.viewmodel, 'pivotYawY', -0.3, 0.3, 0.005).name('ΔY (m)');
+fPivotYaw.add(CONFIG.viewmodel, 'pivotYawZ', -0.3, 0.3, 0.005).name('ΔZ (m)');
+const fPivotRoll = fPivot.addFolder('滚转 Pivot (Z 轴)');
+fPivotRoll.add(CONFIG.viewmodel, 'pivotRollX', -0.3, 0.3, 0.005).name('ΔX (m)');
+fPivotRoll.add(CONFIG.viewmodel, 'pivotRollY', -0.3, 0.3, 0.005).name('ΔY (m)');
+fPivotRoll.add(CONFIG.viewmodel, 'pivotRollZ', -0.3, 0.3, 0.005).name('ΔZ (m)');
 const pivotIndicatorController = fPivot.add(CONFIG.viewmodel, 'showPivot').name('显示旋转中心 (枪体半透明)');
 fPivot.close();
 fViewmodel.open();
@@ -2741,30 +2769,47 @@ function update(dt) {
   const baseY = THREE.MathUtils.lerp(hipPos.y, adsPos.y, adsT);
   const baseZ = THREE.MathUtils.lerp(hipPos.z, adsPos.z, adsT);
 
-  // 开镜时反解并补偿枪模扰动：net kick = spring * kickScale（仅留微小扰动），
-  // 并以护木为旋转轴，把护木点保持在原位（枪托 / 握把随之后摆）。
+  // 开镜时反解并补偿枪模扰动：net kick = spring * kickScale（仅留微小扰动）。
+  // 三个旋转轴各自围绕自己的 Pivot 旋转：X 俯仰、Y 偏航、Z 滚转。
   const kickScale = THREE.MathUtils.lerp(1, CONFIG.viewmodel.adsKickScale, adsT);
   const kickX = (springRotX.value + driftPitch) * kickScale;
   const kickY = (springRotY.value + driftYaw) * kickScale;
   const kickZ = (springRotZ.value + driftRoll) * kickScale;
 
-  kickEuler.set(kickX, kickY, kickZ);
-  kickMatrix.makeRotationFromEuler(kickEuler);
-  GUN_PIVOT_ACTUAL.set(
-    GUN_PIVOT.x + (CONFIG.viewmodel.pivotX || 0),
-    GUN_PIVOT.y + (CONFIG.viewmodel.pivotY || 0),
-    GUN_PIVOT.z + (CONFIG.viewmodel.pivotZ || 0)
+  PIVOT_PITCH.set(
+    GUN_PIVOT.x + (CONFIG.viewmodel.pivotPitchX || 0),
+    GUN_PIVOT.y + (CONFIG.viewmodel.pivotPitchY || 0),
+    GUN_PIVOT.z + (CONFIG.viewmodel.pivotPitchZ || 0)
   );
-  pivotIndicator.position.copy(GUN_PIVOT_ACTUAL);
-  kickPivotRotated.copy(GUN_PIVOT_ACTUAL).applyMatrix4(kickMatrix);
-  const pivotDX = GUN_PIVOT_ACTUAL.x - kickPivotRotated.x;
-  const pivotDY = GUN_PIVOT_ACTUAL.y - kickPivotRotated.y;
-  const pivotDZ = GUN_PIVOT_ACTUAL.z - kickPivotRotated.z;
+  PIVOT_YAW.set(
+    GUN_PIVOT.x + (CONFIG.viewmodel.pivotYawX || 0),
+    GUN_PIVOT.y + (CONFIG.viewmodel.pivotYawY || 0),
+    GUN_PIVOT.z + (CONFIG.viewmodel.pivotYawZ || 0)
+  );
+  PIVOT_ROLL.set(
+    GUN_PIVOT.x + (CONFIG.viewmodel.pivotRollX || 0),
+    GUN_PIVOT.y + (CONFIG.viewmodel.pivotRollY || 0),
+    GUN_PIVOT.z + (CONFIG.viewmodel.pivotRollZ || 0)
+  );
+
+  pivotIndicatorPitch.position.copy(PIVOT_PITCH);
+  pivotIndicatorYaw.position.copy(PIVOT_YAW);
+  pivotIndicatorRoll.position.copy(PIVOT_ROLL);
+
+  kickRotX.makeRotationX(kickX);
+  kickRotY.makeRotationY(kickY);
+  kickRotZ.makeRotationZ(kickZ);
+
+  // 与 Euler XYZ 的旋转矩阵顺序一致：先绕 Z 滚转，再绕 Y 偏航，最后绕 X 俯仰。
+  pivotOffset.set(0, 0, 0);
+  pivotOffset.sub(PIVOT_ROLL).applyMatrix4(kickRotZ).add(PIVOT_ROLL);
+  pivotOffset.sub(PIVOT_YAW).applyMatrix4(kickRotY).add(PIVOT_YAW);
+  pivotOffset.sub(PIVOT_PITCH).applyMatrix4(kickRotX).add(PIVOT_PITCH);
 
   gun.position.set(
-    baseX + swayX + bobX + pivotDX,
-    baseY + swayY + bobY + pivotDY,
-    baseZ + springZ.value + pivotDZ
+    baseX + swayX + bobX + pivotOffset.x,
+    baseY + swayY + bobY + pivotOffset.y,
+    baseZ + springZ.value + pivotOffset.z
   );
   gun.rotation.set(
     THREE.MathUtils.lerp(hipRot.x, 0, adsT) + kickX,

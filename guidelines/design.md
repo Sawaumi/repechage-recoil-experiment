@@ -157,9 +157,15 @@ AR (COD) 的出厂默认（`DEFAULT_CONFIG`）：
     "bobFreq": 10,
     "bobAmp": 0.011,
     "bobLength": 1,
-    "pivotX": 0,
-    "pivotY": 0,
-    "pivotZ": 0,
+    "pivotPitchX": 0,
+    "pivotPitchY": 0,
+    "pivotPitchZ": 0,
+    "pivotYawX": 0,
+    "pivotYawY": 0,
+    "pivotYawZ": 0,
+    "pivotRollX": 0,
+    "pivotRollY": 0,
+    "pivotRollZ": 0,
     "showPivot": false,
     "fovPunch": 0.6
   },
@@ -403,17 +409,25 @@ kick      = ((springRotX + driftPitch), (springRotY + driftYaw), (springRotZ + d
 base      = lerp(hipPos, adsPos, adsT)
 baseRot   = lerp(hipRot, 0, adsT)
 
-GUN_PIVOT = (0, 0.002, -0.29)          // 护木旋转轴（非扳机手）
-PIVOT      = GUN_PIVOT + (pivotX, pivotY, pivotZ)   // Viewmodel 参数组，0 = 当前护木轴
+GUN_PIVOT = (0, 0.002, -0.29)          // 护木基准旋转轴（非扳机手）
+P_PITCH   = GUN_PIVOT + (pivotPitchX, pivotPitchY, pivotPitchZ)
+P_YAW     = GUN_PIVOT + (pivotYawX, pivotYawY, pivotYawZ)
+P_ROLL    = GUN_PIVOT + (pivotRollX, pivotRollY, pivotRollZ)
+
 gun.rotation = baseRot + kick
+pivotOffset  = rotateAround(
+                 rotateAround(
+                   rotateAround((0,0,0), Z, kickZ, P_ROLL),
+                   Y, kickY, P_YAW),
+                 X, kickX, P_PITCH)
 gun.position = base + (swayX, swayY, 0) + (bobX, bobY, 0)
-             + (0, 0, springZ.value)
-             + (PIVOT - R(kick) * PIVOT)
+             + (0, 0, springZ.value) + pivotOffset
 ```
 
 - `adsKickScale` 默认 0.15：开镜开火时反解枪收到的 kick，只保留 15% 作为净扰动，使红点保持在屏幕中心附近；腰射完整保留 kick。
-- kick 以 `PIVOT` 为旋转轴：`pivotX/Y/Z` 是相对原护木轴的偏移（m），默认 0；改大后旋转中心移动，护木不再固定，枪身整体围绕新中心摆动。
-- 旋转中心指示器：`showPivot` 复选框开启时，在 `PIVOT` 处显示青色球体 + 三向圆环（`depthTest:false`、`renderOrder:999`），同时把枪体 `MeshStandardMaterial` 临时设为 `transparent:true`、`opacity:0.22`、`depthWrite:false`；关闭时恢复材质原值。红点、全息与加色火光材质不参与半透明处理。
+- 三个旋转轴分别围绕自己的 Pivot 旋转：X 俯仰、Y 偏航、Z 滚转。`pivotPitch* / pivotYaw* / pivotRoll*` 是相对护木基准轴的三维偏移（m），默认 0。
+- `rotateAround(p, axis, angle, pivot) = pivot + R_axis(angle) * (p - pivot)`；位移按 Z → Y → X 顺序累积，与 Euler XYZ 的旋转矩阵顺序一致。
+- 旋转中心指示器：`showPivot` 复选框开启时，分别在 `P_PITCH`（红）、`P_YAW`（绿）、`P_ROLL`（蓝）处显示球体 + 三向圆环（`depthTest:false`、`renderOrder:999`），同时把枪体 `MeshStandardMaterial` 临时设为 `transparent:true`、`opacity:0.22`、`depthWrite:false`；关闭时恢复材质原值。红点、全息与加色火光材质不参与半透明处理。
 - `springZ` 始终完整，用于后坐位移。
 
 甩枪（位置）：目标 `clamp(-frameDX * swayAmount, ±swayMax) * (1 - 0.75 * adsT)`，`frameDY` 同理用于 Y；指数平滑速率 14。
@@ -564,7 +578,7 @@ raycaster.setFromCamera(rayTarget, camera)
 
 `new GUI({ title: '手感调参面板 (ESC解锁调节)', width: 320 })`；`maxHeight: 100vh`、纵向滚动；对 `pointerdown / mousedown / click / contextmenu / wheel` 阻止冒泡（**不拦截 mouseup**，否则滑块会黏住）。
 
-六个文件夹，共 **54 个滑块 + 8 个复选框 + 3 个下拉 + 1 个曲线编辑器**：
+六个文件夹，共 **60 个滑块 + 8 个复选框 + 3 个下拉 + 1 个曲线编辑器**：
 
 ### 预设（顶部，文件夹外）
 
@@ -624,9 +638,15 @@ raycaster.setFromCamera(rayTarget, camera)
 | `swayRotAmount` | 甩枪偏转幅度 | 0.0 | 0.008 | 0.0002 |
 | `bobAmp` | 步频晃动幅度 | 0.0 | 0.03 | 0.001 |
 | `bobLength` | 步频长度 (倍率) | 0.2 | 3.0 | 0.05 |
-| `pivotX` | 旋转中心 ΔX (m) | -0.3 | 0.3 | 0.005 |
-| `pivotY` | 旋转中心 ΔY (m) | -0.3 | 0.3 | 0.005 |
-| `pivotZ` | 旋转中心 ΔZ (m) | -0.3 | 0.3 | 0.005 |
+| `pivotPitchX` | 俯仰 Pivot ΔX (m) | -0.3 | 0.3 | 0.005 |
+| `pivotPitchY` | 俯仰 Pivot ΔY (m) | -0.3 | 0.3 | 0.005 |
+| `pivotPitchZ` | 俯仰 Pivot ΔZ (m) | -0.3 | 0.3 | 0.005 |
+| `pivotYawX` | 偏航 Pivot ΔX (m) | -0.3 | 0.3 | 0.005 |
+| `pivotYawY` | 偏航 Pivot ΔY (m) | -0.3 | 0.3 | 0.005 |
+| `pivotYawZ` | 偏航 Pivot ΔZ (m) | -0.3 | 0.3 | 0.005 |
+| `pivotRollX` | 滚转 Pivot ΔX (m) | -0.3 | 0.3 | 0.005 |
+| `pivotRollY` | 滚转 Pivot ΔY (m) | -0.3 | 0.3 | 0.005 |
+| `pivotRollZ` | 滚转 Pivot ΔZ (m) | -0.3 | 0.3 | 0.005 |
 | `showPivot` | 显示旋转中心（枪体半透明） | — | — | 复选框 |
 | `fovPunch` | 开火FOV扩张 | 0.0 | 3.0 | 0.1 |
 
@@ -693,7 +713,7 @@ raycaster.setFromCamera(rayTarget, camera)
 推送前逐项确认，并更新本文件：
 
 1. 行为 / 参数 / 默认值是否与第 2.1 节一致；
-2. 面板滑块数量与范围是否与第 13 节一致（当前 54 滑块 + 8 复选框 + 3 下拉 + 曲线编辑器），六个预设是否与 2.3 节一致；
+2. 面板滑块数量与范围是否与第 13 节一致（当前 60 滑块 + 8 复选框 + 3 下拉 + 曲线编辑器），六个预设是否与 2.3 节一致；
 3. 新增或删除的交互、HUD、场景元素是否写入对应章节；
 4. 预设列表、localStorage key、迁移/合并规则与保存时机是否与第 2.2 / 2.3 节一致；
 5. `AGENTS.md` 的验证项是否仍成立（控制台无报错、canvas 正常、滑块齐全、预设可切换、交互符合本文件）。
