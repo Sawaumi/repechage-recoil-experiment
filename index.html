@@ -1246,7 +1246,7 @@ function makeHoloDotTexture() {
 function applyHoloRingDist() {
   if (!holoRing) return;
   const dist = CONFIG.aim.holoRingDist;
-  holoRing.position.z = -dist;
+  holoRing.position.set(0, sightY, -dist);
   const s = dist / 15;
   holoRing.scale.set(s, s, 1);
 }
@@ -2342,22 +2342,47 @@ function updateImpactMarker() {
 
 /* ---- 全息准星跟随弹着点（仅开镜） ---- */
 const holoRaycaster = new THREE.Raycaster();
-const holoTargetNDC = new THREE.Vector2();
+const holoBaseNDCVec = new THREE.Vector2();
+const holoImpactNDC = new THREE.Vector2();
+const holoReticleNDC = new THREE.Vector2();
 const holoTargetVec = new THREE.Vector3();
 const holoRayOriginLocal = new THREE.Vector3();
 const holoRayDirLocal = new THREE.Vector3();
 const holoGunInverse = new THREE.Matrix4();
 const holoDotDisplaced = new THREE.Vector3();
+const holoRingDisplaced = new THREE.Vector3();
+
+// 求 gun 局部 z = zPlane 平面上、投影到指定 NDC 的点
+function ndcToGunLocalAtZ(ndc, zPlane, out) {
+  holoRaycaster.setFromCamera(ndc, camera);
+  holoGunInverse.copy(gun.matrixWorld).invert();
+  holoRayOriginLocal.copy(holoRaycaster.ray.origin).applyMatrix4(holoGunInverse);
+  holoRayDirLocal.copy(holoRaycaster.ray.direction).transformDirection(holoGunInverse);
+
+  const denom = holoRayDirLocal.z;
+  if (Math.abs(denom) <= 1e-6) return false;
+  const t = (zPlane - holoRayOriginLocal.z) / denom;
+  if (t <= 0) return false;
+  out.copy(holoRayOriginLocal).addScaledVector(holoRayDirLocal, t);
+  return true;
+}
 
 function updateHoloReticle() {
-  if (!holoDot) return;
+  if (!holoDot || !holoRing) return;
+  const ringZ = -CONFIG.aim.holoRingDist;
+
   if (!CONFIG.aim.holoFollowsBullet || adsT <= 0.001) {
     holoDot.position.copy(HOLO_DOT_BASE);
+    holoRing.position.set(0, sightY, ringZ);
     return;
   }
 
   // 用当前帧的完整层级更新，保证准星落点与画面一致
   yawObject.updateMatrixWorld(true);
+
+  // 基准准星 NDC（红点/外圈的静止位置）
+  const baseNdc = holoBaseNDC();
+  holoBaseNDCVec.set(baseNdc.x, baseNdc.y);
 
   // 用与开火完全相同的射线求真实弹着点；弹着点随目标距离产生视差，
   // 必须投影真实命中点，不能用枪口射线的远端近似。
@@ -2370,24 +2395,23 @@ function updateHoloReticle() {
       .addScaledVector(raycaster.ray.direction, raycaster.far);
   }
   holoTargetVec.project(camera);
+  holoImpactNDC.set(holoTargetVec.x, holoTargetVec.y);
 
-  // 求 gun 局部 z = 基准平面 上、投影到该 NDC 的点，保持红点视觉大小不变
-  holoTargetNDC.set(holoTargetVec.x, holoTargetVec.y);
-  holoRaycaster.setFromCamera(holoTargetNDC, camera);
-  holoGunInverse.copy(gun.matrixWorld).invert();
-  holoRayOriginLocal.copy(holoRaycaster.ray.origin).applyMatrix4(holoGunInverse);
-  holoRayDirLocal.copy(holoRaycaster.ray.direction).transformDirection(holoGunInverse);
+  // 红点与外圈使用同一个 NDC，随 adsT 从基准位置整体过渡到弹着点，
+  // 保证红点始终位于外圈中心。
+  holoReticleNDC.lerpVectors(holoBaseNDCVec, holoImpactNDC, adsT);
 
-  const denom = holoRayDirLocal.z;
-  if (Math.abs(denom) > 1e-6) {
-    const t = (HOLO_DOT_BASE.z - holoRayOriginLocal.z) / denom;
-    if (t > 0) {
-      holoDotDisplaced.copy(holoRayOriginLocal).addScaledVector(holoRayDirLocal, t);
-      holoDot.position.copy(HOLO_DOT_BASE).lerp(holoDotDisplaced, adsT);
-      return;
-    }
+  if (ndcToGunLocalAtZ(holoReticleNDC, HOLO_DOT_BASE.z, holoDotDisplaced)) {
+    holoDot.position.copy(holoDotDisplaced);
+  } else {
+    holoDot.position.copy(HOLO_DOT_BASE);
   }
-  holoDot.position.copy(HOLO_DOT_BASE);
+
+  if (ndcToGunLocalAtZ(holoReticleNDC, ringZ, holoRingDisplaced)) {
+    holoRing.position.set(holoRingDisplaced.x, holoRingDisplaced.y, ringZ);
+  } else {
+    holoRing.position.set(0, sightY, ringZ);
+  }
 }
 
 /* =====================================================================
