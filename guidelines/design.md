@@ -439,7 +439,7 @@ fireTime      = min(1000, fireTime + curveStep)
 - 默认无增高桥：`sightHeight = 0.145` 时镜框直接坐在枪身导轨上；枪身所有非瞄具部件整体上移 `GUN_BODY_RAISE = 0.067`。
 - 瞄准镜高度可调 `sightHeight`（0.145–0.28）：镜框/玻璃/全息整体上移，`adsPos.y = -sightHeight` 保持开镜对准；镜框与导轨之间的支架 `sightSupport` 自动伸长，保证抬高后不悬空。
 - 枪身新增枪托本体（`matPoly`，约 `0.055 × 0.085 × 0.11`，z 中心 `0.19`）与后托垫（`matDark`，约 `0.065 × 0.105 × 0.022`，z 中心 `0.255`），位于缓冲管后方。
-- `viewmodelPosX/Y/Z` 为枪模整体位置偏移（m），直接加到 `base` 上，同时影响腰射与开镜；默认 0。
+- `viewmodelPosX/Y/Z` 为腰射位置偏移（m），按 `(1 - adsT)` 加到 `base` 上；开镜时偏移归零，不影响 ADS 镜窗对齐。默认 0。
 - `holoRing` 只画细圆环 + 四向刻度；`holoDot` 只画中心红点；两者 `renderOrder = 2`、`depthTest: false`、`toneMapped: false`、`fog: false`、`EqualStencilFunc`，只在模板窗口内显示。
 - 两平面均挂在 `gun` 上，枪体任何偏移/旋转都会带动全息分化。
 - 外圈距离滑块：`holoRingDist` 改变 `holoRing.position.z = -dist` 并 `scale = dist / 15`，保持视觉大小。
@@ -683,9 +683,9 @@ raycaster.setFromCamera(rayTarget, camera)
 
 | 参数 | 名称 | min | max | step |
 | :--- | :--- | :---: | :---: | :---: |
-| `viewmodelPosX` | 枪模位置 X (m) | -0.5 | 0.5 | 0.001 |
-| `viewmodelPosY` | 枪模位置 Y (m) | -0.5 | 0.5 | 0.001 |
-| `viewmodelPosZ` | 枪模位置 Z (m) | -0.5 | 0.5 | 0.001 |
+| `viewmodelPosX` | 腰射位置 X (m) | -0.5 | 0.5 | 0.001 |
+| `viewmodelPosY` | 腰射位置 Y (m) | -0.5 | 0.5 | 0.001 |
+| `viewmodelPosZ` | 腰射位置 Z (m) | -0.5 | 0.5 | 0.001 |
 | `kickZ` | 枪身后座位移 | 0.0 | 0.15 | 0.0001 |
 | `kickPitch` | 枪体俯仰后座 | 0.0 | 0.3 | 0.0001 |
 | `kickYaw` | 枪体偏航后座 | 0.0 | 0.15 | 0.0001 |

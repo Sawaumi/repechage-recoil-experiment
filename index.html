@@ -1923,10 +1923,10 @@ fCurve.open();
 setupCurveEditor(fCurve);
 
 const fViewmodel = gui.addFolder('Viewmodel (枪模弹簧与反馈)');
-const fVmPos = fViewmodel.addFolder('Viewmodel 位置');
-fVmPos.add(CONFIG.viewmodel, 'viewmodelPosX', -0.5, 0.5, 0.001).name('位置 X (m)');
-fVmPos.add(CONFIG.viewmodel, 'viewmodelPosY', -0.5, 0.5, 0.001).name('位置 Y (m)');
-fVmPos.add(CONFIG.viewmodel, 'viewmodelPosZ', -0.5, 0.5, 0.001).name('位置 Z (m)');
+const fVmPos = fViewmodel.addFolder('Viewmodel 位置 (腰射)');
+fVmPos.add(CONFIG.viewmodel, 'viewmodelPosX', -0.5, 0.5, 0.001).name('腰射位置 X (m)');
+fVmPos.add(CONFIG.viewmodel, 'viewmodelPosY', -0.5, 0.5, 0.001).name('腰射位置 Y (m)');
+fVmPos.add(CONFIG.viewmodel, 'viewmodelPosZ', -0.5, 0.5, 0.001).name('腰射位置 Z (m)');
 fVmPos.open();
 fViewmodel.add(CONFIG.viewmodel, 'kickZ', 0.0, 0.15, 0.0001).name('枪身后座位移');
 fViewmodel.add(CONFIG.viewmodel, 'kickPitch', 0.0, 0.3, 0.0001).name('枪体俯仰后座');
@@ -3106,9 +3106,10 @@ function update(dt) {
   const vmPosX = CONFIG.viewmodel.viewmodelPosX || 0;
   const vmPosY = CONFIG.viewmodel.viewmodelPosY || 0;
   const vmPosZ = CONFIG.viewmodel.viewmodelPosZ || 0;
-  const baseX = THREE.MathUtils.lerp(hipPos.x, adsPos.x, adsT) + vmPosX;
-  const baseY = THREE.MathUtils.lerp(hipPos.y, adsPos.y, adsT) + vmPosY;
-  const baseZ = THREE.MathUtils.lerp(hipPos.z, adsPos.z, adsT) + vmPosZ;
+  const vmPosScale = 1 - adsT; // 位置偏移只作用于腰射，开镜时归零
+  const baseX = THREE.MathUtils.lerp(hipPos.x, adsPos.x, adsT) + vmPosX * vmPosScale;
+  const baseY = THREE.MathUtils.lerp(hipPos.y, adsPos.y, adsT) + vmPosY * vmPosScale;
+  const baseZ = THREE.MathUtils.lerp(hipPos.z, adsPos.z, adsT) + vmPosZ * vmPosScale;
 
   // 开镜时反解并补偿枪模扰动：net kick = spring * kickScale（仅留微小扰动）。
   // 三个旋转轴各自围绕自己的 Pivot 旋转：X 俯仰、Y 偏航、Z 滚转。
