@@ -270,7 +270,7 @@ const DEFAULT_CONFIG = {
     holoRingSize: 1.4,       // 外圈大小倍率
     holoRingThickness: 14,   // 外圈厚度（贴图线宽）
     holoDotSize: 1.5,        // 红点大小倍率
-    holoCrossLength: 28,     // 十字线段总长度（中点锁定在环上）
+    holoCrossLength: 56,     // 十字线段总长度（贴图像素单位，中点锁定在环上）
     holoCrossThickness: 12,  // 十字厚度
     showImpactPoint: true,   // 显示实际落点指示器（准星上的红点）
     showCenterCross: true    // 显示屏幕中心空心十字
@@ -1271,12 +1271,13 @@ let muzzleLight;
 let flashMat;
 let muzzleTimer = 0;
 let holoGlass;      // 模板窗口：只写 stencil，用来裁切全息分化
-let holoRing;       // 近平面外圈（圆环 + 四向刻度）
+let holoRing;       // 近平面外圈（圆环）
+let holoCross;      // 四向十字线段（独立几何，中点吸附在圆环上）
 let holoDot;        // 远平面中心红点，开火时作为弹道跟随点
 let sightFrameGroup; // 镜框整体，随瞄准镜高度上下移动
 let sightSupport;    // 镜框与导轨之间的支架
 
-// 全息外圈贴图：细圆环 + 四向短刻度
+// 全息外圈贴图：细圆环（十字线段是独立几何，见 applyHoloCross）
 function makeHoloRingTexture() {
   const c = document.createElement('canvas');
   c.width = c.height = 256;
@@ -1289,25 +1290,6 @@ function makeHoloRingTexture() {
   ctx.beginPath();
   ctx.arc(128, 128, ringR, 0, Math.PI * 2);
   ctx.stroke();
-
-  // 十字：四段线段，中点锁定在圆环上，长度可调
-  const crossLen = CONFIG.aim.holoCrossLength;
-  if (crossLen > 0.01) {
-    const crossIn = ringR - crossLen / 2;
-    const crossOut = ringR + crossLen / 2;
-    ctx.lineWidth = CONFIG.aim.holoCrossThickness;
-    [
-      [128, 128 - crossIn, 128, 128 - crossOut],
-      [128, 128 + crossIn, 128, 128 + crossOut],
-      [128 - crossIn, 128, 128 - crossOut, 128],
-      [128 + crossIn, 128, 128 + crossOut, 128]
-    ].forEach(([x1, y1, x2, y2]) => {
-      ctx.beginPath();
-      ctx.moveTo(x1, y1);
-      ctx.lineTo(x2, y2);
-      ctx.stroke();
-    });
-  }
 
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -1345,6 +1327,28 @@ function applyHoloRingDist() {
   holoRing.scale.set(s, s, 1);
 }
 
+// 十字四段：中点固定在圆环半径上，向内外各延伸总长的一半。
+// 用独立平面而不是画进贴图，长度不受贴图边界裁剪，可任意加长。
+function applyHoloCross() {
+  if (!holoCross) return;
+  const px = 0.42 / 256;                  // 贴图 1px 对应的 holoRing 局部长度
+  const ringR = 112 * px;                 // 圆环半径（与贴图 ringR 一致）
+  const len = Math.max(0, CONFIG.aim.holoCrossLength) * px;
+  const thick = Math.max(0.0001, CONFIG.aim.holoCrossThickness * px);
+  holoCross.visible = len > 0.0001;
+  holoCross.children.forEach((seg, i) => {
+    const vertical = i < 2;
+    const sign = i % 2 === 0 ? -1 : 1;
+    if (vertical) {
+      seg.scale.set(thick, len, 1);
+      seg.position.set(0, sign * ringR, 0);
+    } else {
+      seg.scale.set(len, thick, 1);
+      seg.position.set(sign * ringR, 0, 0);
+    }
+  });
+}
+
 // 全息准星样式：外圈大小/厚度、红点大小、十字内径/长度/厚度
 function applyHoloStyle() {
   if (holoRing) {
@@ -1354,6 +1358,7 @@ function applyHoloStyle() {
     if (oldMap) oldMap.dispose();
     applyHoloRingDist();
   }
+  applyHoloCross();
   if (holoDot) {
     const s = CONFIG.aim.holoDotSize;
     holoDot.scale.set(s, s, 1);
@@ -1516,6 +1521,28 @@ function applySightHeight() {
   holoRing.renderOrder = 2;
   gun.add(holoRing);
   applyHoloRingDist();
+
+  // 十字四段挂在外圈下，随外圈一起位移/缩放；中点在圆环半径上
+  holoCross = new THREE.Group();
+  const holoCrossMat = new THREE.MeshBasicMaterial({
+    color: 0xe01f1f,
+    transparent: true,
+    depthTest: false,
+    depthWrite: false,
+    toneMapped: false,
+    fog: false,
+    stencilWrite: true,
+    stencilRef: 1,
+    stencilFunc: THREE.EqualStencilFunc
+  });
+  const holoCrossGeo = new THREE.PlaneGeometry(1, 1);
+  for (let i = 0; i < 4; i++) {
+    const seg = new THREE.Mesh(holoCrossGeo, holoCrossMat);
+    seg.renderOrder = 2;
+    holoCross.add(seg);
+  }
+  holoRing.add(holoCross);
+  applyHoloCross();
 
   holoDot = new THREE.Mesh(new THREE.PlaneGeometry(1.68, 1.68), holoMat(makeHoloDotTexture()));
   holoDot.position.copy(HOLO_DOT_BASE);
