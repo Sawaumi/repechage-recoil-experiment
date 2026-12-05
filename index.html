@@ -1172,7 +1172,6 @@ viewmodelRoot.add(gun);
 
 const sightY = 0.145;                                   // 全息镜窗口中心（枪模局部高度）
 const HOLO_DOT_BASE = new THREE.Vector3(0, sightY, -60); // 全息中心红点的基准局部位置
-const MUZZLE_LOCAL = new THREE.Vector3(0, 0.008, -0.66); // 枪口局部位置（枪管轴线前端）
 const hipPos = new THREE.Vector3(0.22, -0.22, -0.45);
 const adsPos = new THREE.Vector3(0.0, -sightY, -0.32);  // adsPos.y = -sightY，开镜时镜窗对到画面中心
 const hipRot = new THREE.Euler(0, 0, -0.012);            // 腰射也正对前方（仅保留轻微侧倾）
@@ -2223,12 +2222,9 @@ raycaster.far = 120;
 const centerNDC = new THREE.Vector2(0, 0);   // 腰射弹道 = 屏幕中心
 const rayTarget = new THREE.Vector2(0, 0);   // 实际射线 NDC（开镜跟随机瞄）
 const hipNDC = new THREE.Vector2(0, 0);
+const holoAimNDC = new THREE.Vector2(0, 0);
 const holoBaseWorld = new THREE.Vector3();
 const aimProj = new THREE.Vector3();
-const hipRayOrigin = new THREE.Vector3();
-const hipRayDir = new THREE.Vector3();
-const muzzleWorld = new THREE.Vector3();
-const muzzleDir = new THREE.Vector3();
 
 function flashTarget(mesh) {
   const mat = mesh.material;
@@ -2278,7 +2274,7 @@ function computeHipAimNDC() {
 
 // 统一设置弹道射线：
 // - 默认：从相机出发，按权重追全息红点（原逻辑）。
-// - holoFollowsBullet：腰射保持原逻辑；开镜从枪口沿枪管方向发射，并随 adsT 混合。
+// - holoFollowsBullet：腰射保持原逻辑；开镜时以屏幕中心为准，随 adsT 平滑过渡。
 function updateAimRay() {
   camera.updateMatrixWorld(true);
   gun.updateMatrixWorld(true);
@@ -2288,16 +2284,9 @@ function updateAimRay() {
     return;
   }
 
-  raycaster.setFromCamera(computeHipAimNDC(), camera);
-  if (adsT <= 0.001) return;
-
-  hipRayOrigin.copy(raycaster.ray.origin);
-  hipRayDir.copy(raycaster.ray.direction);
-  muzzleWorld.copy(MUZZLE_LOCAL).applyMatrix4(gun.matrixWorld);
-  muzzleDir.set(0, 0, -1).transformDirection(gun.matrixWorld);
-
-  raycaster.ray.origin.lerpVectors(hipRayOrigin, muzzleWorld, adsT);
-  raycaster.ray.direction.copy(hipRayDir).lerp(muzzleDir, adsT).normalize();
+  // 屏幕中心是最终权威方向；adsT 从腰射弹道过渡到 (0, 0)。
+  holoAimNDC.lerpVectors(computeHipAimNDC(), centerNDC, adsT);
+  raycaster.setFromCamera(holoAimNDC, camera);
 }
 
 function hitscan() {
