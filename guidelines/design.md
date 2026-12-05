@@ -444,8 +444,8 @@ fireTime      = min(1000, fireTime + curveStep)
 
 | 部件 | 位置 / 尺寸 |
 | :--- | :--- |
-| 外壳 | EOTech 风格 blockout：宽 `0.058` / 高 `0.050` / 深 `0.070`，上下左右框条 + 顶部遮光罩 + 侧调节钮，中心 `y = sightHeight` |
-| 模板窗口 `holoGlass` | `(0, sightHeight, -0.004)`，`0.046 × 0.034`，`colorWrite: false`、`depthWrite: false`、`stencilRef: 1` |
+| 外壳 | EOTech 风格 blockout：宽 `0.058` / 高 `0.050`；近玩家侧 z=`0.055` 固定，下半底座深 `0.110`（向远端加长），上半镜子深 `0.040`（向远端缩短）；上下左右框条 + 顶部遮光罩 + 侧调节钮，中心 `y = sightHeight` |
+| 模板窗口 `holoGlass` | `(0, sightHeight, 0.02)`，`0.046 × 0.034`，`colorWrite: false`、`depthWrite: false`、`stencilRef: 1` |
 | 外圈 `holoRing` | `(0, sightHeight, -holoRingDist)`，`0.42 × 0.42` |
 | 中心点 `holoDot` | 基准 `(0, sightHeight, -60)`，`1.68 × 1.68` |
 
@@ -455,7 +455,7 @@ fireTime      = min(1000, fireTime + curveStep)
 - 枪托本体约 `0.060 × 0.090 × 0.12`（z 中心 `0.23`）、后托垫 `0.070 × 0.110 × 0.022`（z 中心 `0.30`）、贴腮 `0.045 × 0.020 × 0.09`（z 中心 `0.24`），位于缓冲管后方。
 - `viewmodelPosX/Y/Z` 为腰射位置偏移（m），按 `(1 - adsT)` 加到 `base` 上；开镜时归零。
 - `viewmodelAdsPosX/Y/Z` 为开镜位置偏移（m），按 `adsT` 加到 `base` 上；默认 0。两者独立，互不影响。
-- `holoRing` 只画细圆环 + 四向刻度；`holoDot` 只画中心红点；两者 `renderOrder = 2`、`depthTest: false`、`toneMapped: false`、`fog: false`、`EqualStencilFunc`，只在模板窗口内显示。
+- `holoRing` 画粗圆环 + 四向刻度（贴图半径 `118/256`、线宽 `14`，直径约为镜窗宽度的 1/5）；`holoDot` 画较大的中心红点（贴图半径 `28/256`）；两者 `renderOrder = 2`、`depthTest: false`、`toneMapped: false`、`fog: false`、`EqualStencilFunc`，只在模板窗口内显示。
 - 两平面均挂在 `gun` 上，枪体任何偏移/旋转都会带动全息分化。
 - 外圈距离滑块：`holoRingDist` 改变 `holoRing.position.z = -dist` 并 `scale = dist / 15`，保持视觉大小。
 - `holoDot` 的基准位置是 `HOLO_DOT_BASE = (0, sightY, -60)`；默认模式下固定在此处，作为弹道参考点。

@@ -1276,9 +1276,9 @@ function makeHoloRingTexture() {
   const ctx = c.getContext('2d');
   ctx.clearRect(0, 0, 256, 256);
   ctx.strokeStyle = '#e01f1f';
-  ctx.lineWidth = 10;
+  ctx.lineWidth = 14;
 
-  const ringR = 92;
+  const ringR = 118;
   ctx.beginPath();
   ctx.arc(128, 128, ringR, 0, Math.PI * 2);
   ctx.stroke();
@@ -1311,7 +1311,7 @@ function makeHoloDotTexture() {
   ctx.clearRect(0, 0, 256, 256);
   ctx.fillStyle = '#e01f1f';
   ctx.beginPath();
-  ctx.arc(128, 128, 12, 0, Math.PI * 2);
+  ctx.arc(128, 128, 28, 0, Math.PI * 2);
   ctx.fill();
 
   const tex = new THREE.CanvasTexture(c);
@@ -1412,28 +1412,31 @@ function applySightHeight() {
   // ---- EOTech 风格全息瞄具外壳（blockout） ----
   const housingW = 0.058;
   const housingH = 0.050;
-  const housingD = 0.070;
+  const baseD = 0.110;   // 下半部分底座更长
+  const baseZ = 0.0;
+  const topD = 0.040;    // 上半部分镜子更短
+  const topZ = 0.035;
   const housingBar = 0.006;
   sightFrameGroup = new THREE.Group();
   gun.add(sightFrameGroup);
-  // 上 / 下 / 左 / 右框
-  add(new THREE.BoxGeometry(housingW, 0.008, housingD), matBody,
-    0, 0.022, 0.02, 0, 0, 0, sightFrameGroup);
-  add(new THREE.BoxGeometry(housingW, 0.010, housingD), matBody,
-    0, -0.022, 0.02, 0, 0, 0, sightFrameGroup);
-  add(new THREE.BoxGeometry(housingBar, housingH, housingD), matBody,
-    -(housingW - housingBar) / 2, 0, 0.02, 0, 0, 0, sightFrameGroup);
-  add(new THREE.BoxGeometry(housingBar, housingH, housingD), matBody,
-    (housingW - housingBar) / 2, 0, 0.02, 0, 0, 0, sightFrameGroup);
+  // 上 / 下 / 左 / 右框：近玩家一侧固定，另一侧缩短
+  add(new THREE.BoxGeometry(housingW, 0.008, topD), matBody,
+    0, 0.022, topZ, 0, 0, 0, sightFrameGroup);
+  add(new THREE.BoxGeometry(housingW, 0.010, baseD), matBody,
+    0, -0.022, baseZ, 0, 0, 0, sightFrameGroup);
+  add(new THREE.BoxGeometry(housingBar, housingH, topD), matBody,
+    -(housingW - housingBar) / 2, 0, topZ, 0, 0, 0, sightFrameGroup);
+  add(new THREE.BoxGeometry(housingBar, housingH, topD), matBody,
+    (housingW - housingBar) / 2, 0, topZ, 0, 0, 0, sightFrameGroup);
   // 顶部遮光罩
-  add(new THREE.BoxGeometry(housingW + 0.004, 0.005, housingD + 0.010), matDark,
-    0, 0.028, 0.01, 0, 0, 0, sightFrameGroup);
+  add(new THREE.BoxGeometry(housingW + 0.004, 0.005, topD + 0.010), matDark,
+    0, 0.028, topZ - 0.005, 0, 0, 0, sightFrameGroup);
   // 下半部分底座
-  add(new THREE.BoxGeometry(housingW, 0.014, housingD), matDark,
-    0, -0.034, 0.02, 0, 0, 0, sightFrameGroup);
+  add(new THREE.BoxGeometry(housingW, 0.014, baseD), matDark,
+    0, -0.034, baseZ, 0, 0, 0, sightFrameGroup);
   // 侧面调节钮
   add(new THREE.CylinderGeometry(0.008, 0.008, 0.014, 12), matDark,
-    housingW / 2 + 0.006, -0.004, 0.025, 0, 0, Math.PI / 2, sightFrameGroup);
+    housingW / 2 + 0.006, -0.004, 0.02, 0, 0, Math.PI / 2, sightFrameGroup);
 
   // 镜框与导轨之间的支架：高度为 0 时隐藏，抬高镜框时自动伸长
   sightSupport = add(new THREE.BoxGeometry(0.018, 1, 0.024), matDark, 0, 0, 0);
@@ -1448,7 +1451,7 @@ function applySightHeight() {
     stencilFunc: THREE.AlwaysStencilFunc,
     stencilZPass: THREE.ReplaceStencilOp
   });
-  holoGlass = add(new THREE.PlaneGeometry(0.046, 0.034), glassMat, 0, sightY, -0.004);
+  holoGlass = add(new THREE.PlaneGeometry(0.046, 0.034), glassMat, 0, sightY, 0.02);
   holoGlass.renderOrder = 1;
 
   // 双层全息分化：外圈（近）与中心点（远），共用 holoGlass 的模板缓冲
