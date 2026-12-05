@@ -3195,9 +3195,9 @@ function update(dt) {
   pivotOffset.sub(PIVOT_PITCH).applyMatrix4(kickRotX).add(PIVOT_PITCH);
 
   gun.position.set(
-    baseX + swayX + bobX + springX.value + pivotOffset.x,
-    baseY + swayY + bobY + springY.value + pivotOffset.y,
-    baseZ + springZ.value + pivotOffset.z
+    baseX + swayX + bobX + springX.value * kickScale + pivotOffset.x,
+    baseY + swayY + bobY + springY.value * kickScale + pivotOffset.y,
+    baseZ + springZ.value * kickScale + pivotOffset.z
   );
   gun.rotation.set(
     THREE.MathUtils.lerp(hipRot.x, 0, adsT) + kickX,

@@ -460,6 +460,7 @@ fireTime      = min(1000, fireTime + curveStep)
 ```text
 kickScale = lerp(1, adsKickScale, adsT)
 kick      = ((springRotX + driftPitch), (springRotY + driftYaw), (springRotZ + driftRoll)) * kickScale
+springPos = (springX, springY, springZ) * kickScale
 base      = lerp(hipPos, adsPos, adsT)
 baseRot   = lerp(hipRot, 0, adsT)
 
@@ -475,10 +476,10 @@ pivotOffset  = rotateAround(
                    Y, kickY, P_YAW),
                  X, kickX, P_PITCH)
 gun.position = base + (swayX, swayY, 0) + (bobX, bobY, 0)
-             + (0, 0, springZ.value) + pivotOffset
+             + springPos + pivotOffset
 ```
 
-- `adsKickScale` 默认 0.15：开镜开火时反解枪收到的 kick，只保留 15% 作为净扰动，使红点保持在屏幕中心附近；腰射完整保留 kick。
+- `adsKickScale` 默认 0.15：开镜开火时同时缩放旋转 kick 与三轴位移（`springX/Y/Z`），只保留该比例的净扰动，使红点保持在屏幕中心附近；腰射完整保留。sway / bob 使用各自独立的 ADS 衰减，不受此参数影响。
 - 三个旋转轴分别围绕自己的 Pivot 旋转：X 俯仰、Y 偏航、Z 滚转。`pivotPitch* / pivotYaw* / pivotRoll*` 是相对护木基准轴的三维偏移（m），默认 0。
 - `rotateAround(p, axis, angle, pivot) = pivot + R_axis(angle) * (p - pivot)`；位移按 Z → Y → X 顺序累积，与 Euler XYZ 的旋转矩阵顺序一致。
 - 旋转中心指示器：`showPivot` 复选框开启时，分别在 `P_PITCH`（红）、`P_YAW`（绿）、`P_ROLL`（蓝）处显示球体 + 三向圆环（`depthTest:false`、`renderOrder:999`），同时把枪体 `MeshStandardMaterial` 临时设为 `transparent:true`、`opacity:0.22`、`depthWrite:false`；关闭时恢复材质原值。红点、全息与加色火光材质不参与半透明处理。
@@ -515,8 +516,8 @@ bobY = |sin(phase)| * bobScale
   2. **旋转**：`springRotX/Y/Z` 的目标为 `kickPitch / ±kickYaw / ±kickRoll × viewmodelRecoilMult`。
   3. **随机扰动**：累积 `driftPitch/Yaw/Roll += ±randomPitch/Yaw/Roll × viewmodelRecoilMult`，不随弹簧回归。
 - `viewmodelRecoilMult` 面板名称改为“其余倍率”（0–2，步长 0.001），只作用于旋转与随机扰动，默认 1.0。
-- 枪体位置 = `base + sway + bob + (springX, springY, springZ) + pivotOffset`。
-- 枪体旋转 = `(旋转弹簧值 + drift) × adsKickScale`；ADS 时随机扰动与旋转后座一起按 `adsKickScale` 缩小。
+- 枪体位置 = `base + sway + bob + (springX, springY, springZ) × adsKickScale + pivotOffset`。
+- 枪体旋转 = `(旋转弹簧值 + drift) × adsKickScale`；ADS 时随机扰动、旋转后座与三轴位移一起按 `adsKickScale` 缩小。
 - 距上次开火 `timeSinceLastShot * 1000 > recenterDelay` 时，drift 回正到 0，实现总 viewmodel 回正（单段不检查是否按住左键；二段见下）。
 - 单段（`twoStageRecovery = false`）：以 `returnTime` 的时标指数回正。
 - 二段（`twoStageRecovery = true`）：回正开始时把当前 drift 按 `recenterFastRatio` 拆成快速池与缓慢池。
