@@ -132,6 +132,19 @@
   }
   #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 
+  /* ---------- code-name hover tooltip ---------- */
+  #code-name-tip {
+    position: fixed; left: 0; top: 0; z-index: 100;
+    padding: 4px 8px; border-radius: 3px;
+    background: rgba(6, 12, 18, .96);
+    border: 1px solid rgba(120, 170, 220, .38);
+    font-family: ui-monospace, Consolas, monospace;
+    font-size: 11px; line-height: 1.4; color: #9fd0ff;
+    pointer-events: none; opacity: 0; visibility: hidden;
+    white-space: nowrap; transition: opacity .08s linear;
+  }
+  #code-name-tip.show { opacity: 1; visibility: visible; }
+
   /* ---------- recoil curve editor ---------- */
   .curve-editor { padding: 6px 8px 10px; box-sizing: border-box; }
   .curve-block { margin-bottom: 8px; }
@@ -242,6 +255,7 @@
 </div>
 
 <div id="toast"></div>
+<div id="code-name-tip"></div>
 
 <script type="module">
 import * as THREE from 'three';
@@ -2828,6 +2842,58 @@ reticleModeController.onChange(() => {
   });
 });
 applyPivotIndicator();
+
+/* ---------------- 控件悬浮代码名 ---------------- */
+function codeNameForController(c) {
+  const prop = c.property;
+  if (typeof prop !== 'string' || !prop) return null;
+  if (c.object === CONFIG.move) return `CONFIG.move.${prop}`;
+  if (c.object === CONFIG.aim) return `CONFIG.aim.${prop}`;
+  if (c.object === CONFIG.recoil) return `CONFIG.recoil.${prop}`;
+  if (c.object === CONFIG.viewmodel) return `CONFIG.viewmodel.${prop}`;
+  if (c.object === CONFIG.audio) return `CONFIG.audio.${prop}`;
+  if (c.object === approachViewPos) {
+    return `CONFIG.viewmodel.${approachParamPrefix('pos', currentApproachFunc('pos'))}${prop.toUpperCase()}`;
+  }
+  if (c.object === approachViewRot) {
+    return `CONFIG.viewmodel.${approachParamPrefix('rot', currentApproachFunc('rot'))}${prop.toUpperCase()}`;
+  }
+  if (c.object === presetState) return `presetState.${prop}`;
+  if (c.object === actions) return `actions.${prop}`;
+  return null;
+}
+
+function setupCodeNameTooltips() {
+  const tip = document.getElementById('code-name-tip');
+  if (!tip) return;
+  const hide = () => tip.classList.remove('show');
+  const show = (controller, event) => {
+    const name = codeNameForController(controller);
+    if (!name) {
+      hide();
+      return;
+    }
+    tip.textContent = name;
+    tip.classList.add('show');
+    const w = tip.offsetWidth;
+    const h = tip.offsetHeight;
+    let x = event.clientX - w - 14;
+    if (x < 8) x = event.clientX + 14;
+    let y = event.clientY + 12;
+    if (y + h > window.innerHeight - 8) y = event.clientY - h - 12;
+    tip.style.left = Math.max(8, x) + 'px';
+    tip.style.top = Math.max(8, y) + 'px';
+  };
+  gui.controllersRecursive().forEach((controller) => {
+    if (!controller.domElement) return;
+    controller.domElement.addEventListener('mouseenter', (event) => show(controller, event));
+    controller.domElement.addEventListener('mousemove', (event) => {
+      if (tip.classList.contains('show')) show(controller, event);
+    });
+    controller.domElement.addEventListener('mouseleave', hide);
+  });
+}
+setupCodeNameTooltips();
 
 /* ---------------- 后坐力曲线编辑器（关键帧） ---------------- */
 function setupCurveEditor(folder) {

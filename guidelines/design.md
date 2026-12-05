@@ -696,6 +696,8 @@ raycaster.setFromCamera(rayTarget, camera)
 
 六个文件夹，共 **108 个滑块 + 15 个复选框 + 8 个下拉 + 1 个曲线编辑器**：
 
+- 悬浮任意控件时，在鼠标旁显示该控件对应的代码路径（如 `CONFIG.viewmodel.kickZ`）；位移 / 旋转逼近的 a/b/c 显示当前所选函数实际写入的键（如 `CONFIG.viewmodel.envelopeApproachPosF1A`）。
+
 ### 预设（顶部，文件夹外）
 
 | 参数 | 名称 | 取值 |
