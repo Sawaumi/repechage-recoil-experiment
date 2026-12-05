@@ -1,6 +1,6 @@
 # Target Range · WebGL FPS 手感原型
 
-WebGL 第一人称射击手感 Demo：Source 风格移动、ADS、注入式后坐力 / 压枪博弈、二阶弹簧枪模、靶场命中反馈、程序化 Web Audio、实时调参面板与六套手感预设。枪模为根目录 `gun.glb`。
+WebGL 第一人称射击手感 Demo：Source 风格移动、ADS、注入式后坐力 / 压枪博弈、二阶弹簧枪模、靶场命中反馈、程序化 Web Audio、实时调参面板与六套手感预设。枪模为根目录 `gun.glb`（M4 + XPS2/EOTech，带 PBR 贴图）。
 
 - 线上页面：https://sawaumi.github.io/repechage-recoil-experiment/
 - 仓库：https://github.com/Sawaumi/repechage-recoil-experiment
@@ -81,7 +81,7 @@ git push -u origin feat/xxx
 
 ```text
 index.html            # 全部 HTML / CSS / JS
-gun.glb               # M4 + EOTech 枪模（GLTFLoader 加载）
+gun.glb               # M4 + XPS2/EOTech 枪模（GLTFLoader 加载，含 PBR 贴图）
 guidelines/design.md  # 当前实现设计（唯一事实）
 guidelines/fps.md     # 早期需求文档（历史参考）
 README.md             # 本文件

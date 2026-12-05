@@ -206,7 +206,7 @@ AR (COD) 的出厂默认（`DEFAULT_CONFIG`）：
     "pivotRollY": 0,
     "pivotRollZ": 0,
     "showPivot": false,
-    "sightHeight": 0.085,
+    "sightHeight": 0.07,
     "sightOffsetY": 0,
     "sightOffsetZ": 0,
     "viewmodelFov": 90,
@@ -281,7 +281,7 @@ AR (COD) 的出厂默认（`DEFAULT_CONFIG`）：
 | 模块 | 覆盖值 |
 | :--- | :--- |
 | recoil | `rpm 600`、`verticalKick 0.011`、`horizontalFixed -0.012`、`recoveryDelay 100`、`curveStep 50`、`vertCurve [{0,1.858629},{241.504876,1.308168},{441.747581,1.6641},{601.941746,0.748846},{785.497559,1.05393},{999.089778,0.697998}]`、`horizCurve [{0,-0.293527},{178.094686,0.265795},{304.915066,1.486134},{358.313121,0.520032},{518.507285,0.1641}]` |
-| viewmodel | `sightHeight 0.115`（相对 GLB 原生 0.085 抬高 0.03）、`sightOffsetY -0.001`、`sightOffsetZ -0.058` |
+| viewmodel | `sightHeight 0.1`（相对 GLB 原生 0.07 抬高 0.03）、`sightOffsetY -0.001`、`sightOffsetZ -0.058` |
 
 **SMG (TTF2)** — 高射速、低单发后坐、高机动，开启跟枪减抖：
 
@@ -444,12 +444,12 @@ fireTime      = min(1000, fireTime + curveStep)
 
 ## 7. 枪模与全息瞄具
 
-- 枪模根：`gun`（`viewmodelRoot` 子节点）。运行时用 `GLTFLoader` 加载根目录 `gun.glb`（`M4_Carbine_Root`，1:1 真实尺度，枪口朝 -Z）；GLB 自带 EOTech 外壳、蓝色镜片 `HoloGlassLens` 与固定分化贴图 `HoloReticle`。
-- 腰射：`hipPos = (0.22, -0.16, -0.45)`，`hipRot = (0, 0, -0.012)`（位置可以不对齐屏幕中心，但枪身正对前方，只保留轻微侧倾）。
+- 枪模根：`gun`（`viewmodelRoot` 子节点）。运行时用 `GLTFLoader` 加载根目录 `gun.glb`（`M4_Carbine_Root`，M4 + XPS2/EOTech，1:1 真实尺度，枪口朝 -Z）；GLB 自带瞄具外壳、蓝色镜片 `HoloGlassLens` 与固定分化贴图 `HoloReticle`，并带多张 PBR 贴图。
+- 腰射：`hipPos = (0.22, -0.145, -0.45)`，`hipRot = (0, 0, -0.012)`（位置可以不对齐屏幕中心，但枪身正对前方，只保留轻微侧倾）。
 - 开镜：`adsPos = (0, -sightHeight, -0.32)`，旋转线性插值到 0。
-- 镜窗中心高度：`sightHeight` 默认 `0.085`（GLB 镜片中心原生 y），可调 `0.085–0.28`。`adsPos.y = -sightHeight` 使开镜时镜窗中心投影到屏幕中心。
-- GLB 枪口 `MUZZLE_LOCAL = (0, 0.022, -0.4705)`；抛壳窗 `EJECT_PORT_LOCAL = (0.0165, 0.027, -0.012)`。火光、枪口光与烟雾都使用这两个局部位置。
-- EOTech 瞄具组 `EOTech_HoloSight` 整体随 `sightHeight` / `sightOffsetY` / `sightOffsetZ` 移动：组位移为 `(0, 总高度 - 0.085, sightOffsetZ)`，`总高度 = sightHeight + sightOffsetY`；`adsPos.y = -总高度` 保持开镜对准。
+- 镜窗中心高度：`sightHeight` 默认 `0.07`（GLB 镜片中心原生 y），可调 `0.07–0.28`。`adsPos.y = -sightHeight` 使开镜时镜窗中心投影到屏幕中心。
+- GLB 枪口 `MUZZLE_LOCAL = (0, 0, -0.4699)`；抛壳窗 `EJECT_PORT_LOCAL = (0.0162, 0.003, -0.012)`。火光、枪口光与烟雾都使用这两个局部位置。
+- EOTech 瞄具组 `EOTech_HoloSight` 整体随 `sightHeight` / `sightOffsetY` / `sightOffsetZ` 移动：组位移为 `(0, 总高度 - 0.07, sightOffsetZ)`，`总高度 = sightHeight + sightOffsetY`；`adsPos.y = -总高度` 保持开镜对准。
 - 抬高瞄具时，导轨与瞄具之间的 `sightSupport` 自动伸长并随 Z 偏移移动；原生高度时隐藏。
 - `viewmodelPosX/Y/Z` 为腰射位置偏移（m），按 `(1 - adsT)` 加到 `base` 上；开镜时归零。
 - `viewmodelAdsPosX/Y/Z` 为开镜位置偏移（m），按 `adsT` 加到 `base` 上；默认 0。两者独立，互不影响。
@@ -457,7 +457,7 @@ fireTime      = min(1000, fireTime + curveStep)
 
 | 部件 | 位置 / 尺寸 |
 | :--- | :--- |
-| 模板窗口 `holoGlass` | `(0, 总高度, 0.025 + sightOffsetZ)`，`0.034 × 0.026`，`colorWrite: false`、`depthWrite: false`、`stencilRef: 1` |
+| 模板窗口 `holoGlass` | `(0, 总高度, 0.02 + sightOffsetZ)`，`0.034 × 0.026`，`colorWrite: false`、`depthWrite: false`、`stencilRef: 1` |
 | 外圈 `holoRing` | `(0, 总高度, -holoRingDist)`，`0.42 × 0.42` |
 | 十字 `holoCross` | `holoRing` 子节点，4 段 `PlaneGeometry`，中点在圆环半径 `112/256` 上 |
 | 中心点 `holoDot` | 基准 `(0, 总高度, -60)`，`1.68 × 1.68` |
@@ -477,7 +477,7 @@ springPos = (springX, springY, springZ) * kickScale
 base      = lerp(hipPos, adsPos, adsT)
 baseRot   = lerp(hipRot, 0, adsT)
 
-GUN_PIVOT = (0, 0.02, -0.18)           // 护木基准旋转轴（非扳机手）
+GUN_PIVOT = (0, 0, -0.18)              // 护木基准旋转轴（非扳机手）
 P_PITCH   = GUN_PIVOT + (pivotPitchX, pivotPitchY, pivotPitchZ)
 P_YAW     = GUN_PIVOT + (pivotYawX, pivotYawY, pivotYawZ)
 P_ROLL    = GUN_PIVOT + (pivotRollX, pivotRollY, pivotRollZ)
@@ -623,7 +623,7 @@ raycaster.setFromCamera(rayTarget, camera)
 - 移动靶 4 个（两排）：z = -15 与 z = -25，每排 baseX = ±5，左右正弦往复，振幅 3.5m；z=-15 排速度 1.1、反相，z=-25 排速度 1.0、反相。每帧 `x = baseX + sin(t * speed + phase) * amplitude` 并 `group.updateMatrixWorld(true)`，保证移动中命中判定使用当前世界矩阵。
 - 枪口火光：`0.13 × 0.13` 加色平面 + 点光源，持续 0.05s 衰减。
 - 地图中央静态展示：`(0, 1.16, -9.5)` 放置 GLB 枪模 clone（旋转 `Y = π/2`，浅灰材质），下方 `(0, 0.5, -9.5)` 为 `0.30 × 1.00 × 0.30` 展示台；隐藏镜片、全息分化、火光与旋转中心，不参与碰撞。
-- 开火烟雾：枪口 `MUZZLE_LOCAL (0, 0.022, -0.4705)` 与抛壳窗 `EJECT_PORT_LOCAL (0.0165, 0.027, -0.012)` 各生成 1 个淡烟 Sprite；生命 `0.4–0.65s`，透明度 `0.11–0.15`，尺寸 `0.01 → 0.045m`；由 `updateSmoke` 更新，仅 viewmodel layer。
+- 开火烟雾：枪口 `MUZZLE_LOCAL (0, 0, -0.4699)` 与抛壳窗 `EJECT_PORT_LOCAL (0.0162, 0.003, -0.012)` 各生成 1 个淡烟 Sprite；生命 `0.4–0.65s`，透明度 `0.11–0.15`，尺寸 `0.01 → 0.045m`；由 `updateSmoke` 更新，仅 viewmodel layer。
 
 ---
 
@@ -759,7 +759,7 @@ raycaster.setFromCamera(rayTarget, camera)
 | `pivotRollY` | 滚转 Pivot ΔY (m) | -1 | 1 | 0.005 |
 | `pivotRollZ` | 滚转 Pivot ΔZ (m) | -1 | 1 | 0.005 |
 | `showPivot` | 显示旋转中心（枪体半透明） | — | — | 复选框 |
-| `sightHeight` | 瞄准镜高度 (基准) | 0.085 | 0.28 | 0.001 |
+| `sightHeight` | 瞄准镜高度 (基准) | 0.07 | 0.28 | 0.001 |
 | `sightOffsetY` | 瞄准镜 Y 偏移 (m) | -0.1 | 0.1 | 0.001 |
 | `sightOffsetZ` | 瞄准镜 Z 偏移 (m) | -0.1 | 0.1 | 0.001 |
 | `viewmodelFov` | Viewmodel FOV | 30 | 120 | 1 |

@@ -370,7 +370,7 @@ const DEFAULT_CONFIG = {
     pivotRollY: 0,           // 滚转（Z 轴）旋转中心 ΔY（m）
     pivotRollZ: 0,           // 滚转（Z 轴）旋转中心 ΔZ（m）
     showPivot: false,        // 显示三个后坐力旋转中心（开启时枪体半透明）
-    sightHeight: 0.085,      // 瞄准镜基准高度（枪模局部 y，GLB 镜片中心原生高度）
+    sightHeight: 0.07,       // 瞄准镜基准高度（枪模局部 y，GLB 镜片中心原生高度）
     sightOffsetY: 0,         // 瞄准镜 Y 偏移 (m)
     sightOffsetZ: 0,         // 瞄准镜 Z 偏移 (m)
     viewmodelFov: 90,        // 独立枪模 FOV（不受世界相机 FOV 影响）
@@ -629,7 +629,7 @@ function buildFactoryPresets() {
           "pivotYawZ": 0.3,
           "pivotRollY": 0.055,
           "pivotRollZ": 0.22,
-          "sightHeight": 0.115,
+          "sightHeight": 0.1,
           "sightOffsetY": -0.001,
           "sightOffsetZ": -0.058,
           "viewmodelFov": 87,
@@ -1331,18 +1331,18 @@ function spawnHole(point, normal) {
 const gun = new THREE.Group();
 viewmodelRoot.add(gun);
 
-const sightY = 0.085;                                   // GLB 镜片中心原生高度（枪模局部 y）
-const GLB_SIGHT_Z = 0.025;                              // GLB 镜片/分化原生 z
-const RAIL_TOP_Y = 0.0524;                              // GLB 上机匣导轨顶面高度
+const sightY = 0.07;                                    // GLB 镜片中心原生高度（枪模局部 y）
+const GLB_SIGHT_Z = 0.02;                               // GLB 镜片/分化原生 z
+const RAIL_TOP_Y = 0.0321;                              // GLB 上机匣导轨顶面高度
 const HOLO_DOT_BASE = new THREE.Vector3(0, sightY, -60); // 全息中心红点的基准局部位置
-const MUZZLE_LOCAL = new THREE.Vector3(0, 0.022, -0.4705); // GLB 枪口局部位置
-const EJECT_PORT_LOCAL = new THREE.Vector3(0.0165, 0.027, -0.012); // GLB 抛壳窗局部位置
-const hipPos = new THREE.Vector3(0.22, -0.16, -0.45);
+const MUZZLE_LOCAL = new THREE.Vector3(0, 0, -0.4699);  // GLB 枪口局部位置
+const EJECT_PORT_LOCAL = new THREE.Vector3(0.0162, 0.003, -0.012); // GLB 抛壳窗局部位置
+const hipPos = new THREE.Vector3(0.22, -0.145, -0.45);
 const adsPos = new THREE.Vector3(0.0, -sightY, -0.32);  // adsPos.y = -sightY，开镜时镜窗对到画面中心
 const hipRot = new THREE.Euler(0, 0, -0.012);            // 腰射也正对前方（仅保留轻微侧倾）
 
 // 枪模 kick 的默认旋转轴（护木位置）与三个轴各自的 Pivot
-const GUN_PIVOT = new THREE.Vector3(0, 0.02, -0.18);
+const GUN_PIVOT = new THREE.Vector3(0, 0, -0.18);
 const PIVOT_PITCH = new THREE.Vector3();
 const PIVOT_YAW = new THREE.Vector3();
 const PIVOT_ROLL = new THREE.Vector3();
@@ -1479,10 +1479,10 @@ function applySightHeight() {
 
   if (sightSupport) {
     const postH = Math.max(0, h - sightY);
-    const supportH = postH + 0.0036;
+    const supportH = postH + 0.0001;
     sightSupport.visible = postH > 0.0005;
     sightSupport.scale.y = supportH;
-    sightSupport.position.set(0, RAIL_TOP_Y + supportH / 2, -0.008 + offZ);
+    sightSupport.position.set(0, RAIL_TOP_Y + supportH / 2, 0.013 + offZ);
   }
 }
 
@@ -1526,7 +1526,7 @@ if (modelReticle && modelReticle.material) {
 
 // 抬高瞄具时补在导轨与瞄具之间的支架
 sightSupport = new THREE.Mesh(
-  new THREE.BoxGeometry(0.026, 1, 0.09),
+  new THREE.BoxGeometry(0.031, 1, 0.056),
   new THREE.MeshStandardMaterial({ color: 0x1e2126, roughness: 0.66, metalness: 0.45 })
 );
 sightSupport.visible = false;
