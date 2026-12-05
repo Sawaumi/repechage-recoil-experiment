@@ -152,6 +152,7 @@ AR (COD) 的出厂默认（`DEFAULT_CONFIG`）：
     "kickPitch": 0.06,
     "kickYaw": 0.02,
     "kickRoll": 0.03,
+    "viewmodelRecoilMult": 1,
     "randomPitch": 0.003,
     "randomYaw": 0.003,
     "randomRoll": 0.002,
@@ -183,6 +184,7 @@ AR (COD) 的出厂默认（`DEFAULT_CONFIG`）：
     "pivotRollY": 0,
     "pivotRollZ": 0,
     "showPivot": false,
+    "sightHeight": 0.145,
     "viewmodelFov": 90,
     "fovPunch": 0.6
   },
@@ -419,20 +421,20 @@ fireTime      = min(1000, fireTime + curveStep)
 
 - 枪模根：`gun`（`viewmodelRoot` 子节点）。
 - 腰射：`hipPos = (0.22, -0.22, -0.45)`，`hipRot = (0, 0, -0.012)`（位置可以不对齐屏幕中心，但枪身正对前方，只保留轻微侧倾）。
-- 开镜：`adsPos = (0, -sightY, -0.32)`，旋转线性插值到 0。
-- 镜窗中心高度：`sightY = 0.145`（枪模局部）。`adsPos.y = -sightY` 使开镜时 `y = sightY` 的点投影到屏幕中心。
+- 开镜：`adsPos = (0, -sightHeight, -0.32)`，旋转线性插值到 0。
+- 镜窗中心高度：`sightHeight`（默认 `sightY = 0.145`，可调 0.145–0.28）。`adsPos.y = -sightHeight` 使开镜时镜窗中心投影到屏幕中心。
 
 全息瞄具（均在 `gun` 局部）：
 
 | 部件 | 位置 / 尺寸 |
 | :--- | :--- |
-| 底座 | `(0, 0.062, 0)`，`0.044 × 0.016 × 0.10` |
-| 立柱 | `(0, 0.098, 0)`，`0.018 × 0.072 × 0.018` |
-| 镜框 | 外框 `0.048 × 0.036`，四条 `0.004` 宽长条，中心 `y = sightY` |
-| 模板窗口 `holoGlass` | `(0, sightY, -0.004)`，`0.046 × 0.034`，`colorWrite: false`、`depthWrite: false`、`stencilRef: 1` |
-| 外圈 `holoRing` | `(0, sightY, -holoRingDist)`，`0.42 × 0.42` |
-| 中心点 `holoDot` | 基准 `(0, sightY, -60)`，`1.68 × 1.68` |
+| 镜框 | 外框 `0.048 × 0.036`，四条 `0.004` 宽长条，中心 `y = sightHeight` |
+| 模板窗口 `holoGlass` | `(0, sightHeight, -0.004)`，`0.046 × 0.034`，`colorWrite: false`、`depthWrite: false`、`stencilRef: 1` |
+| 外圈 `holoRing` | `(0, sightHeight, -holoRingDist)`，`0.42 × 0.42` |
+| 中心点 `holoDot` | 基准 `(0, sightHeight, -60)`，`1.68 × 1.68` |
 
+- 默认无增高桥：`sightHeight = 0.145` 时镜框直接坐在枪身导轨上；枪身所有非瞄具部件整体上移 `GUN_BODY_RAISE = 0.067`。
+- 瞄准镜高度可调 `sightHeight`（0.145–0.28）：镜框/玻璃/全息整体上移，`adsPos.y = -sightHeight` 保持开镜对准；镜框与导轨之间的支架 `sightSupport` 自动伸长，保证抬高后不悬空。
 - `holoRing` 只画细圆环 + 四向刻度；`holoDot` 只画中心红点；两者 `renderOrder = 2`、`depthTest: false`、`toneMapped: false`、`fog: false`、`EqualStencilFunc`，只在模板窗口内显示。
 - 两平面均挂在 `gun` 上，枪体任何偏移/旋转都会带动全息分化。
 - 外圈距离滑块：`holoRingDist` 改变 `holoRing.position.z = -dist` 并 `scale = dist / 15`，保持视觉大小。
@@ -497,8 +499,9 @@ bobY = |sin(phase)| * bobScale
 - 每次开火同时做两件事：
   1. **固定后座**：给弹簧设置目标 `kickZ` / `kickPitch` / `±kickYaw` / `±kickRoll`，由弹簧上升再回归 0；
   2. **随机扰动**：累积 `driftPitch/Yaw/Roll += ±randomPitch/Yaw/Roll`，不随弹簧回归。
+- `viewmodelRecoilMult`（0–2，步长 0.001）统一乘到固定后座与随机扰动的增量上，默认 1.0。
 - 枪体旋转 = `(弹簧值 + drift) × adsKickScale`；ADS 时随机扰动与后座一起按 `adsKickScale` 缩小。
-- 距上次开火 `timeSinceLastShot * 1000 > recenterDelay` 时（不检查是否按住左键），drift 回正到 0，实现总 viewmodel 回正。
+- 距上次开火 `timeSinceLastShot * 1000 > recenterDelay` 时，drift 回正到 0，实现总 viewmodel 回正（单段不检查是否按住左键；二段见下）。
 - 单段（`twoStageRecovery = false`）：以 `returnTime` 的时标指数回正。
 - 二段（`twoStageRecovery = true`）：回正开始时把当前 drift 按 `recenterFastRatio` 拆成快速池与缓慢池。
   - 快速池从默认 `recenterDelay` 后立即以 `recenterFastSpeed` 指数衰减。
@@ -622,7 +625,7 @@ raycaster.setFromCamera(rayTarget, camera)
 
 `new GUI({ title: '手感调参面板 (ESC解锁调节)', width: 320 })`；`maxHeight: 100vh`、纵向滚动；对 `pointerdown / mousedown / click / contextmenu / wheel` 阻止冒泡（**不拦截 mouseup**，否则滑块会黏住）。
 
-六个文件夹，共 **73 个滑块 + 10 个复选框 + 5 个下拉 + 1 个曲线编辑器**：
+六个文件夹，共 **75 个滑块 + 10 个复选框 + 5 个下拉 + 1 个曲线编辑器**：
 
 ### 预设（顶部，文件夹外）
 
@@ -676,12 +679,13 @@ raycaster.setFromCamera(rayTarget, camera)
 | 参数 | 名称 | min | max | step |
 | :--- | :--- | :---: | :---: | :---: |
 | `kickZ` | 枪身后座位移 | 0.0 | 0.15 | 0.0001 |
-| `kickPitch` | 枪体俯仰后座 | 0.0 | 0.3 | 0.005 |
-| `kickYaw` | 枪体偏航后座 | 0.0 | 0.15 | 0.005 |
-| `kickRoll` | 枪体滚转后座 | 0.0 | 0.15 | 0.005 |
-| `randomPitch` | 俯仰随机范围 | 0.0 | 0.03 | 0.001 |
-| `randomYaw` | 偏航随机范围 | 0.0 | 0.03 | 0.001 |
-| `randomRoll` | 滚转随机范围 | 0.0 | 0.04 | 0.001 |
+| `kickPitch` | 枪体俯仰后座 | 0.0 | 0.3 | 0.0001 |
+| `kickYaw` | 枪体偏航后座 | 0.0 | 0.15 | 0.0001 |
+| `kickRoll` | 枪体滚转后座 | 0.0 | 0.15 | 0.0001 |
+| `viewmodelRecoilMult` | 后坐力全局倍率 | 0 | 2 | 0.001 |
+| `randomPitch` | 俯仰随机范围 | 0.0 | 0.03 | 0.0001 |
+| `randomYaw` | 偏航随机范围 | 0.0 | 0.03 | 0.0001 |
+| `randomRoll` | 滚转随机范围 | 0.0 | 0.04 | 0.0001 |
 | `kickTime` | 后座上升时间 (ms) | 20 | 300 | 10 |
 | `returnTime` | 后座回归时间 (ms) | 20 | 400 | 10 |
 | `recenterDelay` | 回正延迟 (ms) | 0 | 2000 | 50 |
@@ -708,6 +712,7 @@ raycaster.setFromCamera(rayTarget, camera)
 | `pivotRollY` | 滚转 Pivot ΔY (m) | -1 | 1 | 0.005 |
 | `pivotRollZ` | 滚转 Pivot ΔZ (m) | -1 | 1 | 0.005 |
 | `showPivot` | 显示旋转中心（枪体半透明） | — | — | 复选框 |
+| `sightHeight` | 瞄准镜高度 | 0.145 | 0.28 | 0.001 |
 | `viewmodelFov` | Viewmodel FOV | 30 | 120 | 1 |
 | `fovPunch` | 开火FOV扩张 | 0.0 | 3.0 | 0.1 |
 
@@ -774,7 +779,7 @@ raycaster.setFromCamera(rayTarget, camera)
 推送前逐项确认，并更新本文件：
 
 1. 行为 / 参数 / 默认值是否与第 2.1 节一致；
-2. 面板滑块数量与范围是否与第 13 节一致（当前 73 滑块 + 10 复选框 + 5 下拉 + 曲线编辑器），六个预设是否与 2.3 节一致；
+2. 面板滑块数量与范围是否与第 13 节一致（当前 75 滑块 + 10 复选框 + 5 下拉 + 曲线编辑器），六个预设是否与 2.3 节一致；
 3. 新增或删除的交互、HUD、场景元素是否写入对应章节；
 4. 预设列表、localStorage key、迁移/合并规则与保存时机是否与第 2.2 / 2.3 节一致；
 5. `AGENTS.md` 的验证项是否仍成立（控制台无报错、canvas 正常、滑块齐全、预设可切换、交互符合本文件）。

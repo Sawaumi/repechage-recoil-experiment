@@ -314,6 +314,7 @@ const DEFAULT_CONFIG = {
     kickPitch: 0.06,         // 枪体俯仰后座 (rad，向上)
     kickYaw: 0.02,           // 枪体偏航后座 (rad，随机左右)
     kickRoll: 0.03,          // 枪体滚转后座 (rad，随机左右)
+    viewmodelRecoilMult: 1.0, // 枪模后坐力全局倍率 (0-2)
     randomPitch: 0.003,      // 俯仰随机扰动范围 (rad/发，累积不回归)
     randomYaw: 0.003,        // 偏航随机扰动范围 (rad/发)
     randomRoll: 0.002,       // 滚转随机扰动范围 (rad/发)
@@ -345,6 +346,7 @@ const DEFAULT_CONFIG = {
     pivotRollY: 0,           // 滚转（Z 轴）旋转中心 ΔY（m）
     pivotRollZ: 0,           // 滚转（Z 轴）旋转中心 ΔZ（m）
     showPivot: false,        // 显示三个后坐力旋转中心（开启时枪体半透明）
+    sightHeight: 0.145,      // 瞄准镜高度（枪模局部 y，默认坐在导轨上）
     viewmodelFov: 90,        // 独立枪模 FOV（不受世界相机 FOV 影响）
     fovPunch: 0.6            // 开火瞬间 FOV 扩张度数
   },
@@ -1223,15 +1225,17 @@ function spawnHole(point, normal) {
 const gun = new THREE.Group();
 viewmodelRoot.add(gun);
 
-const sightY = 0.145;                                   // 全息镜窗口中心（枪模局部高度）
+const sightY = 0.145;                                   // 全息镜默认高度（枪模局部）
+const GUN_BODY_RAISE = 0.067;                           // 去掉增高桥后枪身上移量（镜位不变）
+const RAIL_TOP_Y = 0.06 + GUN_BODY_RAISE;               // 枪身导轨顶面高度
 const HOLO_DOT_BASE = new THREE.Vector3(0, sightY, -60); // 全息中心红点的基准局部位置
-const MUZZLE_LOCAL = new THREE.Vector3(0, 0.008, -0.66); // 枪口局部位置（枪管轴线前端）
+const MUZZLE_LOCAL = new THREE.Vector3(0, 0.008 + GUN_BODY_RAISE, -0.66); // 枪口局部位置
 const hipPos = new THREE.Vector3(0.22, -0.22, -0.45);
 const adsPos = new THREE.Vector3(0.0, -sightY, -0.32);  // adsPos.y = -sightY，开镜时镜窗对到画面中心
 const hipRot = new THREE.Euler(0, 0, -0.012);            // 腰射也正对前方（仅保留轻微侧倾）
 
 // 枪模 kick 的默认旋转轴（护木位置）与三个轴各自的 Pivot
-const GUN_PIVOT = new THREE.Vector3(0, 0.002, -0.29);
+const GUN_PIVOT = new THREE.Vector3(0, 0.002 + GUN_BODY_RAISE, -0.29);
 const PIVOT_PITCH = new THREE.Vector3();
 const PIVOT_YAW = new THREE.Vector3();
 const PIVOT_ROLL = new THREE.Vector3();
@@ -1246,6 +1250,8 @@ let muzzleTimer = 0;
 let holoGlass;      // 模板窗口：只写 stencil，用来裁切全息分化
 let holoRing;       // 近平面外圈（圆环 + 四向刻度）
 let holoDot;        // 远平面中心红点，开火时作为弹道跟随点
+let sightFrameGroup; // 镜框整体，随瞄准镜高度上下移动
+let sightSupport;    // 镜框与导轨之间的支架
 
 // 全息外圈贴图：细圆环 + 四向短刻度
 function makeHoloRingTexture() {
@@ -1302,9 +1308,31 @@ function makeHoloDotTexture() {
 function applyHoloRingDist() {
   if (!holoRing) return;
   const dist = CONFIG.aim.holoRingDist;
-  holoRing.position.set(0, sightY, -dist);
+  holoRing.position.set(0, CONFIG.viewmodel.sightHeight, -dist);
   const s = dist / 15;
   holoRing.scale.set(s, s, 1);
+}
+
+// 瞄准镜高度：镜框/玻璃/全息整体上移，支架随高度伸长，枪身不动
+let lastAppliedSightHeight = CONFIG.viewmodel.sightHeight;
+function applySightHeight() {
+  const h = THREE.MathUtils.clamp(CONFIG.viewmodel.sightHeight, sightY, 0.28);
+  CONFIG.viewmodel.sightHeight = h;
+  lastAppliedSightHeight = h;
+  adsPos.y = -h;
+  HOLO_DOT_BASE.y = h;
+
+  if (sightFrameGroup) sightFrameGroup.position.y = h;
+  if (holoGlass) holoGlass.position.y = h;
+  if (holoDot) holoDot.position.copy(HOLO_DOT_BASE);
+  applyHoloRingDist();
+
+  if (sightSupport) {
+    const postH = Math.max(0, h - sightY);
+    sightSupport.visible = postH > 0.0005;
+    sightSupport.scale.y = Math.max(0.001, postH);
+    sightSupport.position.set(0, RAIL_TOP_Y + postH / 2, 0);
+  }
 }
 
 (function buildGun() {
@@ -1313,50 +1341,56 @@ function applyHoloRingDist() {
   const matPoly = new THREE.MeshStandardMaterial({ color: 0x474e57, roughness: 0.86, metalness: 0.08 });
   const matAccent = new THREE.MeshStandardMaterial({ color: 0xa32222, roughness: 0.5, metalness: 0.3 });
 
-  const add = (geo, mat, x, y, z, rx = 0, ry = 0, rz = 0) => {
+  const add = (geo, mat, x, y, z, rx = 0, ry = 0, rz = 0, parent = gun) => {
     const m = new THREE.Mesh(geo, mat);
     m.position.set(x, y, z);
     m.rotation.set(rx, ry, rz);
-    gun.add(m);
+    parent.add(m);
     return m;
   };
+  // 枪身整体上移；瞄具使用原始 y，因此镜位保持不变、增高桥被移除
+  const addBody = (geo, mat, x, y, z, rx = 0, ry = 0, rz = 0) =>
+    add(geo, mat, x, y + GUN_BODY_RAISE, z, rx, ry, rz);
 
   // 机匣
-  add(new THREE.BoxGeometry(0.082, 0.088, 0.30), matBody, 0, 0, -0.02);
+  addBody(new THREE.BoxGeometry(0.082, 0.088, 0.30), matBody, 0, 0, -0.02);
   // 顶部导轨
-  add(new THREE.BoxGeometry(0.05, 0.016, 0.28), matDark, 0, 0.052, -0.02);
+  addBody(new THREE.BoxGeometry(0.05, 0.016, 0.28), matDark, 0, 0.052, -0.02);
   // 护木
-  add(new THREE.BoxGeometry(0.068, 0.072, 0.24), matPoly, 0, 0.002, -0.29);
+  addBody(new THREE.BoxGeometry(0.068, 0.072, 0.24), matPoly, 0, 0.002, -0.29);
   // 护木散热槽装饰
-  add(new THREE.BoxGeometry(0.07, 0.008, 0.16), matDark, 0, -0.028, -0.29);
-  add(new THREE.BoxGeometry(0.07, 0.006, 0.05), matAccent, 0, 0.042, -0.35);
+  addBody(new THREE.BoxGeometry(0.07, 0.008, 0.16), matDark, 0, -0.028, -0.29);
+  addBody(new THREE.BoxGeometry(0.07, 0.006, 0.05), matAccent, 0, 0.042, -0.35);
   // 枪管
-  add(new THREE.CylinderGeometry(0.0105, 0.0105, 0.20, 16), matDark, 0, 0.008, -0.50, Math.PI / 2);
+  addBody(new THREE.CylinderGeometry(0.0105, 0.0105, 0.20, 16), matDark, 0, 0.008, -0.50, Math.PI / 2);
   // 枪口制退器
-  add(new THREE.CylinderGeometry(0.016, 0.016, 0.055, 16), matDark, 0, 0.008, -0.625, Math.PI / 2);
+  addBody(new THREE.CylinderGeometry(0.016, 0.016, 0.055, 16), matDark, 0, 0.008, -0.625, Math.PI / 2);
   // 弹匣
-  add(new THREE.BoxGeometry(0.046, 0.15, 0.08), matDark, 0, -0.112, 0.02, 0.16);
+  addBody(new THREE.BoxGeometry(0.046, 0.15, 0.08), matDark, 0, -0.112, 0.02, 0.16);
   // 握把
-  add(new THREE.BoxGeometry(0.044, 0.12, 0.056), matDark, 0, -0.10, 0.115, -0.28);
+  addBody(new THREE.BoxGeometry(0.044, 0.12, 0.056), matDark, 0, -0.10, 0.115, -0.28);
   // 枪托缓冲管（枪托本体在画面外，避免近平面出现巨大黑块）
-  add(new THREE.CylinderGeometry(0.018, 0.018, 0.09, 12), matDark, 0, 0.012, 0.09, Math.PI / 2);
-  add(new THREE.BoxGeometry(0.05, 0.062, 0.035), matPoly, 0, 0.004, 0.135);
+  addBody(new THREE.CylinderGeometry(0.018, 0.018, 0.09, 12), matDark, 0, 0.012, 0.09, Math.PI / 2);
+  addBody(new THREE.BoxGeometry(0.05, 0.062, 0.035), matPoly, 0, 0.004, 0.135);
 
-  // 全息瞄具：底座 + 立柱 + 矩形镜框
-  add(new THREE.BoxGeometry(0.044, 0.016, 0.10), matDark, 0, 0.062, 0.0);
-  add(new THREE.BoxGeometry(0.018, 0.072, 0.018), matDark, 0, 0.098, 0.0);
-
+  // 全息瞄具：镜框整体随瞄准镜高度移动，默认直接坐在导轨上
   const frameW = 0.048;
   const frameH = 0.036;
   const frameBar = 0.004;
+  sightFrameGroup = new THREE.Group();
+  gun.add(sightFrameGroup);
   add(new THREE.BoxGeometry(frameW, frameBar, 0.006), matBody,
-    0, sightY + (frameH - frameBar) / 2, 0);
+    0, (frameH - frameBar) / 2, 0, 0, 0, 0, sightFrameGroup);
   add(new THREE.BoxGeometry(frameW, frameBar, 0.006), matBody,
-    0, sightY - (frameH - frameBar) / 2, 0);
+    0, -(frameH - frameBar) / 2, 0, 0, 0, 0, sightFrameGroup);
   add(new THREE.BoxGeometry(frameBar, frameH, 0.006), matBody,
-    -(frameW - frameBar) / 2, sightY, 0);
+    -(frameW - frameBar) / 2, 0, 0, 0, 0, 0, sightFrameGroup);
   add(new THREE.BoxGeometry(frameBar, frameH, 0.006), matBody,
-    (frameW - frameBar) / 2, sightY, 0);
+    (frameW - frameBar) / 2, 0, 0, 0, 0, 0, sightFrameGroup);
+
+  // 镜框与导轨之间的支架：高度为 0 时隐藏，抬高镜框时自动伸长
+  sightSupport = add(new THREE.BoxGeometry(0.018, 1, 0.024), matDark, 0, 0, 0);
+  sightSupport.visible = false;
 
   // 模板窗口：仅写 stencil（ref = 1），不写颜色与深度
   const glassMat = new THREE.MeshBasicMaterial({
@@ -1384,7 +1418,7 @@ function applyHoloRingDist() {
   });
 
   holoRing = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.42), holoMat(makeHoloRingTexture()));
-  holoRing.position.set(0, sightY, -CONFIG.aim.holoRingDist);
+  holoRing.position.set(0, CONFIG.viewmodel.sightHeight, -CONFIG.aim.holoRingDist);
   holoRing.renderOrder = 2;
   gun.add(holoRing);
   applyHoloRingDist();
@@ -1400,14 +1434,16 @@ function applyHoloRingDist() {
     blending: THREE.AdditiveBlending, depthWrite: false
   });
   const flash = new THREE.Mesh(new THREE.PlaneGeometry(0.13, 0.13), flashMat);
-  flash.position.set(0, 0.008, -0.655);
+  flash.position.set(0, 0.008 + GUN_BODY_RAISE, -0.655);
   flash.rotation.z = Math.random() * Math.PI;
   gun.add(flash);
 
   muzzleLight = new THREE.PointLight(0xffb066, 0, 9, 2);
-  muzzleLight.position.set(0, 0.008, -0.66);
+  muzzleLight.position.set(0, 0.008 + GUN_BODY_RAISE, -0.66);
   gun.add(muzzleLight);
 })();
+
+applySightHeight();
 
 /* ---------------- 后坐力旋转中心指示器 ---------------- */
 const gunMaterialState = [];
@@ -1882,12 +1918,13 @@ setupCurveEditor(fCurve);
 
 const fViewmodel = gui.addFolder('Viewmodel (枪模弹簧与反馈)');
 fViewmodel.add(CONFIG.viewmodel, 'kickZ', 0.0, 0.15, 0.0001).name('枪身后座位移');
-fViewmodel.add(CONFIG.viewmodel, 'kickPitch', 0.0, 0.3, 0.005).name('枪体俯仰后座');
-fViewmodel.add(CONFIG.viewmodel, 'kickYaw', 0.0, 0.15, 0.005).name('枪体偏航后座');
-fViewmodel.add(CONFIG.viewmodel, 'kickRoll', 0.0, 0.15, 0.005).name('枪体滚转后座');
-fViewmodel.add(CONFIG.viewmodel, 'randomPitch', 0.0, 0.03, 0.001).name('俯仰随机范围');
-fViewmodel.add(CONFIG.viewmodel, 'randomYaw', 0.0, 0.03, 0.001).name('偏航随机范围');
-fViewmodel.add(CONFIG.viewmodel, 'randomRoll', 0.0, 0.04, 0.001).name('滚转随机范围');
+fViewmodel.add(CONFIG.viewmodel, 'kickPitch', 0.0, 0.3, 0.0001).name('枪体俯仰后座');
+fViewmodel.add(CONFIG.viewmodel, 'kickYaw', 0.0, 0.15, 0.0001).name('枪体偏航后座');
+fViewmodel.add(CONFIG.viewmodel, 'kickRoll', 0.0, 0.15, 0.0001).name('枪体滚转后座');
+fViewmodel.add(CONFIG.viewmodel, 'viewmodelRecoilMult', 0, 2, 0.001).name('后坐力全局倍率');
+fViewmodel.add(CONFIG.viewmodel, 'randomPitch', 0.0, 0.03, 0.0001).name('俯仰随机范围');
+fViewmodel.add(CONFIG.viewmodel, 'randomYaw', 0.0, 0.03, 0.0001).name('偏航随机范围');
+fViewmodel.add(CONFIG.viewmodel, 'randomRoll', 0.0, 0.04, 0.0001).name('滚转随机范围');
 fViewmodel.add(CONFIG.viewmodel, 'kickTime', 20, 300, 10).name('后座上升时间 (ms)');
 fViewmodel.add(CONFIG.viewmodel, 'returnTime', 20, 400, 10).name('后座回归时间 (ms)');
 fViewmodel.add(CONFIG.viewmodel, 'recenterDelay', 0, 2000, 50).name('回正延迟 (ms)');
@@ -1906,6 +1943,7 @@ fViewmodel.add(CONFIG.viewmodel, 'swayAmount', 0.0, 0.005, 0.0002).name('甩枪�
 fViewmodel.add(CONFIG.viewmodel, 'swayRotAmount', 0.0, 0.008, 0.0002).name('甩枪偏转幅度');
 fViewmodel.add(CONFIG.viewmodel, 'bobAmp', 0.0, 0.03, 0.001).name('步频晃动幅度');
 fViewmodel.add(CONFIG.viewmodel, 'bobLength', 0.2, 3.0, 0.05).name('步频长度 (倍率)');
+const sightHeightController = fViewmodel.add(CONFIG.viewmodel, 'sightHeight', sightY, 0.28, 0.001).name('瞄准镜高度');
 fViewmodel.add(CONFIG.viewmodel, 'viewmodelFov', 30, 120, 1).name('Viewmodel FOV');
 fViewmodel.add(CONFIG.viewmodel, 'fovPunch', 0.0, 3.0, 0.1).name('开火FOV扩张');
 
@@ -1988,6 +2026,7 @@ function switchPreset(label) {
   deepAssign(CONFIG, structuredClone(PRESETS[label]));
   refreshGui();
   applyHoloRingDist();
+  applySightHeight();
   applyPivotIndicator();
   redrawCurves();
   saveConfig();
@@ -2075,6 +2114,7 @@ function applyImportedBundle(raw) {
   deepAssign(CONFIG, structuredClone(PRESETS[activePreset]));
   refreshGui();
   applyHoloRingDist();
+  applySightHeight();
   applyPivotIndicator();
   redrawCurves();
   saveConfig();
@@ -2089,6 +2129,7 @@ const actions = {
     deepAssign(CONFIG, structuredClone(factory));
     refreshGui();
     applyHoloRingDist();
+    applySightHeight();
     applyPivotIndicator();
     redrawCurves();
     saveConfig();
@@ -2156,6 +2197,10 @@ rpmController.onChange((v) => {
 
 pivotIndicatorController.onChange(() => {
   applyPivotIndicator();
+  saveConfig();
+});
+sightHeightController.onChange(() => {
+  applySightHeight();
   saveConfig();
 });
 applyPivotIndicator();
@@ -2517,7 +2562,7 @@ function updateHoloReticle() {
 
   if (!CONFIG.aim.holoFollowsBullet || adsT <= 0.001) {
     holoDot.position.copy(HOLO_DOT_BASE);
-    holoRing.position.set(0, sightY, ringZ);
+    holoRing.position.set(0, CONFIG.viewmodel.sightHeight, ringZ);
     return;
   }
 
@@ -2556,7 +2601,7 @@ function updateHoloReticle() {
   if (ndcToGunLocalAtZ(holoReticleNDC, ringZ, holoRingDisplaced)) {
     holoRing.position.set(holoRingDisplaced.x, holoRingDisplaced.y, ringZ);
   } else {
-    holoRing.position.set(0, sightY, ringZ);
+    holoRing.position.set(0, CONFIG.viewmodel.sightHeight, ringZ);
   }
 }
 
@@ -2645,16 +2690,19 @@ function fireShot() {
 
   timeSinceLastShot = 0;
 
+  // 枪模后坐力全局倍率（0-2）
+  const vmRecoil = Math.max(0, CONFIG.viewmodel.viewmodelRecoilMult ?? 1);
+
   // 随机扰动：每发累加，不随弹簧回归；停火后由 recenterDelay 触发回正
-  driftPitch += (Math.random() * 2 - 1) * CONFIG.viewmodel.randomPitch;
-  driftYaw += (Math.random() * 2 - 1) * CONFIG.viewmodel.randomYaw;
-  driftRoll += (Math.random() * 2 - 1) * CONFIG.viewmodel.randomRoll;
+  driftPitch += (Math.random() * 2 - 1) * CONFIG.viewmodel.randomPitch * vmRecoil;
+  driftYaw += (Math.random() * 2 - 1) * CONFIG.viewmodel.randomYaw * vmRecoil;
+  driftRoll += (Math.random() * 2 - 1) * CONFIG.viewmodel.randomRoll * vmRecoil;
 
   // 枪体后座：俯仰 / 偏航 / 滚转 / 位移，上升后回归 0
-  springZ.kick(CONFIG.viewmodel.kickZ);
-  springRotX.kick(CONFIG.viewmodel.kickPitch);
-  springRotY.kick((Math.random() < 0.5 ? -1 : 1) * CONFIG.viewmodel.kickYaw);
-  springRotZ.kick((Math.random() < 0.5 ? -1 : 1) * CONFIG.viewmodel.kickRoll);
+  springZ.kick(CONFIG.viewmodel.kickZ * vmRecoil);
+  springRotX.kick(CONFIG.viewmodel.kickPitch * vmRecoil);
+  springRotY.kick((Math.random() < 0.5 ? -1 : 1) * CONFIG.viewmodel.kickYaw * vmRecoil);
+  springRotZ.kick((Math.random() < 0.5 ? -1 : 1) * CONFIG.viewmodel.kickRoll * vmRecoil);
   fovPunch = CONFIG.viewmodel.fovPunch;
 
   // 枪口火光
@@ -2997,6 +3045,10 @@ function update(dt) {
     camera.updateProjectionMatrix();
   }
   updateViewmodelCamera();
+  if (CONFIG.viewmodel.sightHeight !== lastAppliedSightHeight) {
+    lastAppliedSightHeight = CONFIG.viewmodel.sightHeight;
+    applySightHeight();
+  }
 
   /* ---- 12.9 枪模弹簧 / 甩枪 / 步频 ---- */
   springZ.update(dt);
