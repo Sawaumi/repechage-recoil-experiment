@@ -155,7 +155,12 @@ AR (COD) 的出厂默认（`DEFAULT_CONFIG`）：
     "viewmodelPosX": 0,
     "viewmodelPosY": 0,
     "viewmodelPosZ": 0,
+    "kickX": 0,
+    "kickY": 0,
     "kickZ": 0.055,
+    "viewmodelKickXMult": 1,
+    "viewmodelKickYMult": 1,
+    "viewmodelKickZMult": 1,
     "kickPitch": 0.06,
     "kickYaw": 0.02,
     "kickRoll": 0.03,
@@ -501,15 +506,17 @@ bobY = |sin(phase)| * bobScale
 
 ## 8. Viewmodel 后座与随机扰动
 
-四个独立弹簧：`springZ`、`springRotX`、`springRotY`、`springRotZ`，使用 `TimedSpring` 解析解。
+六个独立弹簧：位移 `springX/Y/Z` 与旋转 `springRotX/Y/Z`，使用 `TimedSpring` 解析解。
 
 - 上升阶段（临界阻尼）：`ω = SPRING_SETTLE / T`，`T = kickTime / 1000`；`x(t) = target + (A + B·t)·e^(-ωt)`，`A = x0 - target`，`B = v0 + ω·A`；在 `kickTime` 内到达约 99.3%。
 - 回归阶段（临界阻尼）：`T = returnTime / 1000`，目标为 0；在 `returnTime` 内回到约 99.3% 的零位。
-- 每次开火同时做两件事：
-  1. **固定后座**：给弹簧设置目标 `kickZ` / `kickPitch` / `±kickYaw` / `±kickRoll`，由弹簧上升再回归 0；
-  2. **随机扰动**：累积 `driftPitch/Yaw/Roll += ±randomPitch/Yaw/Roll`，不随弹簧回归。
-- `viewmodelRecoilMult`（0–2，步长 0.001）统一乘到固定后座与随机扰动的增量上，默认 1.0。
-- 枪体旋转 = `(弹簧值 + drift) × adsKickScale`；ADS 时随机扰动与后座一起按 `adsKickScale` 缩小。
+- 每次开火：
+  1. **三轴位移**：`springX.kick(kickX * viewmodelKickXMult)`、`springY.kick(kickY * viewmodelKickYMult)`、`springZ.kick(kickZ * viewmodelKickZMult)`；三个倍率互相独立，且**不受** `viewmodelRecoilMult` 影响。
+  2. **旋转**：`springRotX/Y/Z` 的目标为 `kickPitch / ±kickYaw / ±kickRoll × viewmodelRecoilMult`。
+  3. **随机扰动**：累积 `driftPitch/Yaw/Roll += ±randomPitch/Yaw/Roll × viewmodelRecoilMult`，不随弹簧回归。
+- `viewmodelRecoilMult` 面板名称改为“其余倍率”（0–2，步长 0.001），只作用于旋转与随机扰动，默认 1.0。
+- 枪体位置 = `base + sway + bob + (springX, springY, springZ) + pivotOffset`。
+- 枪体旋转 = `(旋转弹簧值 + drift) × adsKickScale`；ADS 时随机扰动与旋转后座一起按 `adsKickScale` 缩小。
 - 距上次开火 `timeSinceLastShot * 1000 > recenterDelay` 时，drift 回正到 0，实现总 viewmodel 回正（单段不检查是否按住左键；二段见下）。
 - 单段（`twoStageRecovery = false`）：以 `returnTime` 的时标指数回正。
 - 二段（`twoStageRecovery = true`）：回正开始时把当前 drift 按 `recenterFastRatio` 拆成快速池与缓慢池。
@@ -638,7 +645,7 @@ raycaster.setFromCamera(rayTarget, camera)
 
 `new GUI({ title: '手感调参面板 (ESC解锁调节)', width: 320 })`；`maxHeight: 100vh`、纵向滚动；对 `pointerdown / mousedown / click / contextmenu / wheel` 阻止冒泡（**不拦截 mouseup**，否则滑块会黏住）。
 
-六个文件夹，共 **82 个滑块 + 10 个复选框 + 5 个下拉 + 1 个曲线编辑器**：
+六个文件夹，共 **87 个滑块 + 10 个复选框 + 5 个下拉 + 1 个曲线编辑器**：
 
 ### 预设（顶部，文件夹外）
 
@@ -694,11 +701,16 @@ raycaster.setFromCamera(rayTarget, camera)
 | `viewmodelPosX` | 腰射位置 X (m) | -0.5 | 0.5 | 0.001 |
 | `viewmodelPosY` | 腰射位置 Y (m) | -0.5 | 0.5 | 0.001 |
 | `viewmodelPosZ` | 腰射位置 Z (m) | -0.5 | 0.5 | 0.001 |
-| `kickZ` | 枪身后座位移 | 0.0 | 0.15 | 0.0001 |
+| `kickX` | 位移 X (m) | -0.15 | 0.15 | 0.0001 |
+| `kickY` | 位移 Y (m) | -0.15 | 0.15 | 0.0001 |
+| `kickZ` | 位移 Z (m) | 0.0 | 0.15 | 0.0001 |
+| `viewmodelKickXMult` | 位移 X 独立倍率 | 0 | 2 | 0.001 |
+| `viewmodelKickYMult` | 位移 Y 独立倍率 | 0 | 2 | 0.001 |
+| `viewmodelKickZMult` | 位移 Z 独立倍率 | 0 | 2 | 0.001 |
 | `kickPitch` | 枪体俯仰后座 | 0.0 | 0.3 | 0.0001 |
 | `kickYaw` | 枪体偏航后座 | 0.0 | 0.15 | 0.0001 |
 | `kickRoll` | 枪体滚转后座 | 0.0 | 0.15 | 0.0001 |
-| `viewmodelRecoilMult` | 后坐力全局倍率 | 0 | 2 | 0.001 |
+| `viewmodelRecoilMult` | 其余倍率（旋转与随机） | 0 | 2 | 0.001 |
 | `randomPitch` | 俯仰随机范围 | 0.0 | 0.03 | 0.0001 |
 | `randomYaw` | 偏航随机范围 | 0.0 | 0.03 | 0.0001 |
 | `randomRoll` | 滚转随机范围 | 0.0 | 0.04 | 0.0001 |
@@ -799,7 +811,7 @@ raycaster.setFromCamera(rayTarget, camera)
 推送前逐项确认，并更新本文件：
 
 1. 行为 / 参数 / 默认值是否与第 2.1 节一致；
-2. 面板滑块数量与范围是否与第 13 节一致（当前 82 滑块 + 10 复选框 + 5 下拉 + 曲线编辑器），六个预设是否与 2.3 节一致；
+2. 面板滑块数量与范围是否与第 13 节一致（当前 87 滑块 + 10 复选框 + 5 下拉 + 曲线编辑器），六个预设是否与 2.3 节一致；
 3. 新增或删除的交互、HUD、场景元素是否写入对应章节；
 4. 预设列表、localStorage key、迁移/合并规则与保存时机是否与第 2.2 / 2.3 节一致；
 5. `AGENTS.md` 的验证项是否仍成立（控制台无报错、canvas 正常、滑块齐全、预设可切换、交互符合本文件）。

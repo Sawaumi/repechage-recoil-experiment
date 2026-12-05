@@ -317,11 +317,16 @@ const DEFAULT_CONFIG = {
     viewmodelPosX: 0,        // 枪模位置偏移 X (m)
     viewmodelPosY: 0,        // 枪模位置偏移 Y (m)
     viewmodelPosZ: 0,        // 枪模位置偏移 Z (m)
-    kickZ: 0.055,            // 枪身后座位移 (m)
+    kickX: 0,                // 枪身后座位移 X (m)
+    kickY: 0,                // 枪身后座位移 Y (m)
+    kickZ: 0.055,            // 枪身后座位移 Z (m)
+    viewmodelKickXMult: 1.0, // 位移 X 独立倍率
+    viewmodelKickYMult: 1.0, // 位移 Y 独立倍率
+    viewmodelKickZMult: 1.0, // 位移 Z 独立倍率
     kickPitch: 0.06,         // 枪体俯仰后座 (rad，向上)
     kickYaw: 0.02,           // 枪体偏航后座 (rad，随机左右)
     kickRoll: 0.03,          // 枪体滚转后座 (rad，随机左右)
-    viewmodelRecoilMult: 1.0, // 枪模后坐力全局倍率 (0-2)
+    viewmodelRecoilMult: 1.0, // 其余后坐力倍率（旋转与随机漂移）
     randomPitch: 0.003,      // 俯仰随机扰动范围 (rad/发，累积不回归)
     randomYaw: 0.003,        // 偏航随机扰动范围 (rad/发)
     randomRoll: 0.002,       // 滚转随机扰动范围 (rad/发)
@@ -1585,6 +1590,8 @@ class TimedSpring {
   }
 }
 
+const springX = new TimedSpring();
+const springY = new TimedSpring();
 const springZ = new TimedSpring();
 const springRotX = new TimedSpring();
 const springRotY = new TimedSpring();
@@ -1935,11 +1942,18 @@ fVmPos.add(CONFIG.viewmodel, 'viewmodelPosX', -0.5, 0.5, 0.001).name('腰射位�
 fVmPos.add(CONFIG.viewmodel, 'viewmodelPosY', -0.5, 0.5, 0.001).name('腰射位置 Y (m)');
 fVmPos.add(CONFIG.viewmodel, 'viewmodelPosZ', -0.5, 0.5, 0.001).name('腰射位置 Z (m)');
 fVmPos.open();
-fViewmodel.add(CONFIG.viewmodel, 'kickZ', 0.0, 0.15, 0.0001).name('枪身后座位移');
+const fVmKick = fViewmodel.addFolder('后座位移三轴');
+fVmKick.add(CONFIG.viewmodel, 'kickX', -0.15, 0.15, 0.0001).name('位移 X (m)');
+fVmKick.add(CONFIG.viewmodel, 'viewmodelKickXMult', 0, 2, 0.001).name('X 倍率');
+fVmKick.add(CONFIG.viewmodel, 'kickY', -0.15, 0.15, 0.0001).name('位移 Y (m)');
+fVmKick.add(CONFIG.viewmodel, 'viewmodelKickYMult', 0, 2, 0.001).name('Y 倍率');
+fVmKick.add(CONFIG.viewmodel, 'kickZ', 0.0, 0.15, 0.0001).name('位移 Z (m)');
+fVmKick.add(CONFIG.viewmodel, 'viewmodelKickZMult', 0, 2, 0.001).name('Z 倍率');
+fVmKick.open();
 fViewmodel.add(CONFIG.viewmodel, 'kickPitch', 0.0, 0.3, 0.0001).name('枪体俯仰后座');
 fViewmodel.add(CONFIG.viewmodel, 'kickYaw', 0.0, 0.15, 0.0001).name('枪体偏航后座');
 fViewmodel.add(CONFIG.viewmodel, 'kickRoll', 0.0, 0.15, 0.0001).name('枪体滚转后座');
-fViewmodel.add(CONFIG.viewmodel, 'viewmodelRecoilMult', 0, 2, 0.001).name('后坐力全局倍率');
+fViewmodel.add(CONFIG.viewmodel, 'viewmodelRecoilMult', 0, 2, 0.001).name('其余倍率');
 fViewmodel.add(CONFIG.viewmodel, 'randomPitch', 0.0, 0.03, 0.0001).name('俯仰随机范围');
 fViewmodel.add(CONFIG.viewmodel, 'randomYaw', 0.0, 0.03, 0.0001).name('偏航随机范围');
 fViewmodel.add(CONFIG.viewmodel, 'randomRoll', 0.0, 0.04, 0.0001).name('滚转随机范围');
@@ -2724,8 +2738,15 @@ function fireShot() {
   driftYaw += (Math.random() * 2 - 1) * CONFIG.viewmodel.randomYaw * vmRecoil;
   driftRoll += (Math.random() * 2 - 1) * CONFIG.viewmodel.randomRoll * vmRecoil;
 
-  // 枪体后座：俯仰 / 偏航 / 滚转 / 位移，上升后回归 0
-  springZ.kick(CONFIG.viewmodel.kickZ * vmRecoil);
+  // 枪体位移：X/Y/Z 各自独立倍率，不受“其余倍率”影响
+  const kickXMult = Math.max(0, CONFIG.viewmodel.viewmodelKickXMult ?? 1);
+  const kickYMult = Math.max(0, CONFIG.viewmodel.viewmodelKickYMult ?? 1);
+  const kickZMult = Math.max(0, CONFIG.viewmodel.viewmodelKickZMult ?? 1);
+  springX.kick(CONFIG.viewmodel.kickX * kickXMult);
+  springY.kick(CONFIG.viewmodel.kickY * kickYMult);
+  springZ.kick(CONFIG.viewmodel.kickZ * kickZMult);
+
+  // 枪体旋转：俯仰 / 偏航 / 滚转，受“其余倍率”影响
   springRotX.kick(CONFIG.viewmodel.kickPitch * vmRecoil);
   springRotY.kick((Math.random() < 0.5 ? -1 : 1) * CONFIG.viewmodel.kickYaw * vmRecoil);
   springRotZ.kick((Math.random() < 0.5 ? -1 : 1) * CONFIG.viewmodel.kickRoll * vmRecoil);
@@ -3083,6 +3104,8 @@ function update(dt) {
   }
 
   /* ---- 12.9 枪模弹簧 / 甩枪 / 步频 ---- */
+  springX.update(dt);
+  springY.update(dt);
   springZ.update(dt);
   springRotX.update(dt);
   springRotY.update(dt);
@@ -3172,8 +3195,8 @@ function update(dt) {
   pivotOffset.sub(PIVOT_PITCH).applyMatrix4(kickRotX).add(PIVOT_PITCH);
 
   gun.position.set(
-    baseX + swayX + bobX + pivotOffset.x,
-    baseY + swayY + bobY + pivotOffset.y,
+    baseX + swayX + bobX + springX.value + pivotOffset.x,
+    baseY + swayY + bobY + springY.value + pivotOffset.y,
     baseZ + springZ.value + pivotOffset.z
   );
   gun.rotation.set(
