@@ -1893,12 +1893,83 @@ class TimedSpring {
   }
 }
 
-const springX = new TimedSpring();
-const springY = new TimedSpring();
-const springZ = new TimedSpring();
-const springRotX = new TimedSpring();
-const springRotY = new TimedSpring();
-const springRotZ = new TimedSpring();
+// Viewmodel 六轴使用可叠加包络：每一发追加一条独立包络，总值为所有活动包络之和。
+// 后一发不会重置前一发的上升/回归，因此连续射击时位移与旋转可以叠加超过单发极值。
+class StackedTimedSpring {
+  constructor() {
+    this.value = 0;
+    this.velocity = 0;
+    this.target = 0;
+    this.envelopes = [];
+  }
+  kick(amount) {
+    if (!Number.isFinite(amount) || Math.abs(amount) < 1e-9) return;
+    this.envelopes.push({ amount, t: 0 });
+    this.target = this.envelopes.reduce((sum, env) => sum + env.amount, 0);
+  }
+  update(dt, attackMs, returnMs) {
+    if (this.envelopes.length === 0) {
+      this.value = 0;
+      this.velocity = 0;
+      this.target = 0;
+      return 0;
+    }
+
+    const attack = Math.max(0.001, (attackMs ?? CONFIG.viewmodel.kickTime) / 1000);
+    const release = Math.max(0.001, (returnMs ?? CONFIG.viewmodel.returnTime) / 1000);
+    const omegaA = SPRING_SETTLE / attack;
+    const omegaR = SPRING_SETTLE / release;
+    const riseEnd = Math.exp(-SPRING_SETTLE);
+    let total = 0;
+    let velocity = 0;
+    let target = 0;
+
+    for (let i = this.envelopes.length - 1; i >= 0; i--) {
+      const env = this.envelopes[i];
+      env.t += dt;
+      const amount = env.amount;
+      let value;
+      let v;
+
+      if (env.t < attack) {
+        // 上升：从 0 到 amount，临界阻尼解析解
+        const e = Math.exp(-omegaA * env.t);
+        value = amount * (1 - (1 + omegaA * env.t) * e);
+        v = amount * omegaA * omegaA * env.t * e;
+      } else {
+        const tr = env.t - attack;
+        if (tr >= release) {
+          this.envelopes.splice(i, 1);
+          continue;
+        }
+        // 回归：接上升段末端的值与速度，自然衰减到 0
+        const x0 = amount * (1 - (1 + SPRING_SETTLE) * riseEnd);
+        const v0 = amount * (SPRING_SETTLE * SPRING_SETTLE / attack) * riseEnd;
+        const e = Math.exp(-omegaR * tr);
+        const a = x0;
+        const b = v0 + omegaR * a;
+        value = (a + b * tr) * e;
+        v = (b - omegaR * (a + b * tr)) * e;
+      }
+
+      total += value;
+      velocity += v;
+      target += amount;
+    }
+
+    this.value = total;
+    this.velocity = velocity;
+    this.target = target;
+    return total;
+  }
+}
+
+const springX = new StackedTimedSpring();
+const springY = new StackedTimedSpring();
+const springZ = new StackedTimedSpring();
+const springRotX = new StackedTimedSpring();
+const springRotY = new StackedTimedSpring();
+const springRotZ = new StackedTimedSpring();
 // 中心点偏移（准星跟随弹着点模式）：由 viewmodel 俯仰/滚转驱动的屏幕 NDC 偏移
 const centerOffsetSpringX = new TimedSpring();
 const centerOffsetSpringY = new TimedSpring();

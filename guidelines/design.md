@@ -523,13 +523,14 @@ bobY = |sin(phase)| * bobScale
 
 ## 8. Viewmodel 后座与随机扰动
 
-六个独立弹簧：位移 `springX/Y/Z` 与旋转 `springRotX/Y/Z`，使用 `TimedSpring` 解析解。
+六个独立弹簧：位移 `springX/Y/Z` 与旋转 `springRotX/Y/Z`，使用可叠加的 `StackedTimedSpring`；中心点偏移仍使用单次 `TimedSpring`。
 
-- 上升阶段（临界阻尼）：`ω = SPRING_SETTLE / T`，`T = kickTime / 1000`（位移使用 `kickTimePos`）；`x(t) = target + (A + B·t)·e^(-ωt)`，`A = x0 - target`，`B = v0 + ω·A`；在对应计时内到达约 99.3%。
-- 回归阶段（临界阻尼）：`T = returnTime / 1000`（位移使用 `returnTimePos`），目标为 0；在对应计时内回到约 99.3% 的零位。
+- 每次开火向对应轴追加一条独立包络，而不是覆盖上一发的目标。同一轴上的所有活动包络逐点相加，后一发不会重置前一发的上升/回归，因此连续射击可以叠加并超过单发极值。
+- 上升阶段（临界阻尼）：`ω = SPRING_SETTLE / T`，`T = kickTime / 1000`（位移使用 `kickTimePos`）；`x(t) = amount·(1 - (1 + ωt)·e^(-ωt))`，在对应计时内到达约 99.3% 的单发包络峰值。
+- 回归阶段（临界阻尼）：`T = returnTime / 1000`（位移使用 `returnTimePos`），从上升段末端的值与速度继续衰减到 0；每条包络在 `attack + release` 后移除，全部移除后该轴归零。
 - 每次开火：
   1. **三轴位移**：`springX.kick(kickX * viewmodelKickXMult)`、`springY.kick(kickY * viewmodelKickYMult)`、`springZ.kick(kickZ * viewmodelKickZMult)`；三个倍率互相独立，且**不受** `viewmodelRecoilMult` 影响。
-  2. **旋转**：`springRotX/Y/Z` 的目标为 `kickPitch / ±kickYaw / ±kickRoll × viewmodelRecoilMult`。
+  2. **旋转**：`springRotX/Y/Z` 分别追加 `kickPitch / ±kickYaw / ±kickRoll × viewmodelRecoilMult` 的包络。
   3. **随机扰动**：累积 `driftPitch/Yaw/Roll += ±randomPitch/Yaw/Roll × viewmodelRecoilMult`，不随弹簧回归。
 - `viewmodelRecoilMult` 面板名称改为“其余倍率”（0–2，步长 0.001），只作用于旋转与随机扰动，默认 1.0。
 - 枪体位置 = `base + sway + bob + (springX, springY, springZ) × adsKickScale + pivotOffset`。
@@ -835,6 +836,7 @@ raycaster.setFromCamera(rayTarget, camera)
 - 全息分化与枪模共用 `gun` 变换，枪体任何旋转/位移都会带动瞄点与预测命中点；开镜时以护木为旋转轴反解并补偿 kick，净扰动只保留 `adsKickScale`。
 - GLB 自带分化是固定在镜片上的贴图，不参与 `holoFollowsBullet` 的弹着点跟随；需要跟随效果时关闭 `useModelReticle`，使用页面可调分化。
 - `kickTime` / `returnTime` 控制旋转三轴，`kickTimePos` / `returnTimePos` 控制位移三轴，单位均为 ms；回归只作用于后座弹簧，随机扰动累积不回归；停火 `recenterDelay` 后随机扰动以 `returnTime` 的时标回正。
+- 六轴后座包络为线性叠加，不设单发上限；高射速下总位移/旋转会明显超过单发值，需要收敛时调低 `kick*` 或对应倍率。
 - 垂直后坐包含固定 + 随机两部分；水平后坐包含固定（带符号）+ 随机两部分。
 - 项目没有自动化测试；手感与视觉验收由用户人工完成。
 
