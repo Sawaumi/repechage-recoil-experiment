@@ -505,6 +505,7 @@ fireTime      = min(1000, fireTime + curveStep)
 ## 7. 枪模与全息瞄具
 
 - 枪模根：`gun`（`viewmodelRoot` 子节点）。运行时用 `GLTFLoader` 加载根目录 `gun.glb`（`M4_Carbine_Root`，M4 + XPS2/EOTech，1:1 真实尺度，枪口朝 -Z）；GLB 自带瞄具外壳、蓝色镜片 `HoloGlassLens` 与固定分化贴图 `HoloReticle`，并带多张 PBR 贴图。
+- GLB 加载不阻塞启动：模块不再顶层 `await`。场景、HUD、指针锁定、调参面板与主循环先启动；`gun.glb` 完成后回调 `setupGunModel()`，再挂到 `gun`、设置 viewmodel layer / 瞄具节点 / 材质 / 展示枪。加载中状态栏显示 `枪模加载 X%`，失败时显示 `枪模加载失败` 并继续运行（无枪模仍可查看靶场与调参）。
 - 腰射：`hipPos = (0.22, -0.145, -0.45)`，`hipRot = (0, 0, -0.012)`（位置可以不对齐屏幕中心，但枪身正对前方，只保留轻微侧倾）。
 - 开镜：`adsPos = (0, -sightHeight, -0.32)`，旋转线性插值到 0。
 - 镜窗中心高度：`sightHeight` 默认 `0.07`（GLB 镜片中心原生 y），可调 `0.07–0.28`。`adsPos.y = -sightHeight` 使开镜时镜窗中心投影到屏幕中心。
@@ -755,7 +756,7 @@ raycaster.setFromCamera(rayTarget, camera)
 - Hitmarker：中心 X 形短线，躯干白 / 爆头红。
 - 屏幕中心空心十字：`#center-cross`，30×30 SVG 加号轮廓（`fill:none`、描边），固定在视口中心，不随 ADS 淡出；开关 `CONFIG.aim.showCenterCross`（默认 true），关闭时 `display:none`。
 - 预测命中点：见 9.1，开关 `showImpactPoint`。
-- 左下状态：`STAND / CROUCH` 与 `HIP / ADS`。
+- 左下状态：`STAND / CROUCH` 与 `HIP / ADS`；第二行末尾的 `#load-status` 显示 `枪模加载 X%`，完成后清空，失败时显示 `枪模加载失败`。
 - 包络逼近调试：`#debug-approach` 位于左下状态上方；任一 `envelopeApproachPos` / `envelopeApproachRot` 开启时显示当前 `X` 与对应轴的 `Y`（按该轴当前选择的逼近函数与 a/b/c 计算），关闭时隐藏。
 - 未锁定时显示操作提示；`toast` 用于重置 / 复制反馈。
 

@@ -228,7 +228,7 @@
   </div>
   <div id="status">
     <div class="line1"><span id="stance">STAND</span><span class="sep">·</span><span id="aimstate">HIP</span></div>
-    <div class="line2">WASD 移动 · CTRL / C 下蹲 · 左键 开火 · 右键 开镜 · ESC 解锁鼠标</div>
+    <div class="line2">WASD 移动 · CTRL / C 下蹲 · 左键 开火 · 右键 开镜 · ESC 解锁鼠标<span id="load-status"> · 枪模加载中…</span></div>
   </div>
   <div id="debug-approach"></div>
 </div>
@@ -1884,36 +1884,65 @@ function applyReticleMode() {
   if (holoOverlayGroup) holoOverlayGroup.visible = !useModel;
 }
 
-/* ---------------- 加载 GLB 枪模 ---------------- */
+/* ---------------- 加载 GLB 枪模（不阻塞启动） ---------------- */
 const gltfLoader = new GLTFLoader();
 let gunModel = null;
-try {
-  const gltf = await gltfLoader.loadAsync('gun.glb');
+const loadStatusEl = document.getElementById('load-status');
+
+// GLB 下载期间场景、HUD、指针锁定与调参面板照常启动；
+// 枪模就绪后再挂到 gun 上，避免 79MB 资源把整个模块卡在顶层 await。
+function setupGunModel(gltf) {
   gunModel = gltf.scene;
-} catch (err) {
-  console.error('GLB 枪模加载失败：', err);
-  throw err;
-}
-gun.add(gunModel);
+  gun.add(gunModel);
 
-// GLB 内置瞄具/镜片/分化节点
-sightFrameGroup = gunModel.getObjectByName('EOTech_HoloSight') || null;
-modelReticle = gunModel.getObjectByName('HoloReticle') || null;
-const modelLens = gunModel.getObjectByName('HoloGlassLens') || null;
+  // GLB 内置瞄具/镜片/分化节点
+  sightFrameGroup = gunModel.getObjectByName('EOTech_HoloSight') || null;
+  modelReticle = gunModel.getObjectByName('HoloReticle') || null;
+  const modelLens = gunModel.getObjectByName('HoloGlassLens') || null;
 
-// 透明件排序：镜片不写深度，分化最后绘制，避免互相遮挡
-if (modelLens && modelLens.material) {
-  modelLens.material.depthWrite = false;
-  modelLens.material.needsUpdate = true;
-  modelLens.renderOrder = 3;
+  // 透明件排序：镜片不写深度，分化最后绘制，避免互相遮挡
+  if (modelLens && modelLens.material) {
+    modelLens.material.depthWrite = false;
+    modelLens.material.needsUpdate = true;
+    modelLens.renderOrder = 3;
+  }
+  if (modelReticle && modelReticle.material) {
+    modelReticle.material.depthWrite = false;
+    modelReticle.material.toneMapped = false;
+    modelReticle.material.fog = false;
+    modelReticle.material.needsUpdate = true;
+    modelReticle.renderOrder = 4;
+  }
+
+  // 后加载的枪模子节点需要手动归入 viewmodel layer
+  gunModel.traverse((obj) => {
+    obj.layers.set(VIEWMODEL_LAYER);
+    if (obj.isLight) obj.layers.enable(0);
+  });
+
+  collectGunMaterials();
+  applyReticleMode();
+  applySightHeight();
+  applyPivotIndicator();
+  addDisplayGun();
+
+  if (loadStatusEl) loadStatusEl.textContent = '';
 }
-if (modelReticle && modelReticle.material) {
-  modelReticle.material.depthWrite = false;
-  modelReticle.material.toneMapped = false;
-  modelReticle.material.fog = false;
-  modelReticle.material.needsUpdate = true;
-  modelReticle.renderOrder = 4;
-}
+
+gltfLoader.load(
+  'gun.glb',
+  setupGunModel,
+  (ev) => {
+    if (loadStatusEl && ev.lengthComputable && ev.total > 0) {
+      const pct = Math.min(99, Math.floor((ev.loaded / ev.total) * 100));
+      loadStatusEl.textContent = ` · 枪模加载 ${pct}%`;
+    }
+  },
+  (err) => {
+    console.error('GLB 枪模加载失败：', err);
+    if (loadStatusEl) loadStatusEl.textContent = ' · 枪模加载失败';
+  }
+);
 
 // 抬高瞄具时补在导轨与瞄具之间的支架
 sightSupport = new THREE.Mesh(
@@ -2007,14 +2036,14 @@ applySightHeight();
 
 /* ---------------- 后坐力旋转中心指示器 ---------------- */
 const gunMaterialState = [];
-(function collectGunMaterials() {
-  const seen = new Set();
+function collectGunMaterials() {
+  const seen = new Set(gunMaterialState.map((s) => s.mat.uuid));
   gun.traverse((obj) => {
     if (!obj.isMesh || !obj.material || !obj.material.isMeshStandardMaterial) return;
     // 镜片与 GLB 分化不参与“旋转中心半透明”处理
     if (obj.name === 'HoloReticle' || obj.name === 'HoloGlassLens') return;
-    if (seen.has(obj.material)) return;
-    seen.add(obj.material);
+    if (seen.has(obj.material.uuid)) return;
+    seen.add(obj.material.uuid);
     gunMaterialState.push({
       mat: obj.material,
       transparent: obj.material.transparent,
@@ -2022,7 +2051,8 @@ const gunMaterialState = [];
       depthWrite: obj.material.depthWrite
     });
   });
-})();
+}
+collectGunMaterials();
 
 const pivotIndicator = new THREE.Group();
 pivotIndicator.visible = false;
@@ -2062,7 +2092,7 @@ viewmodelRoot.traverse((obj) => obj.layers.set(VIEWMODEL_LAYER));
 muzzleLight.layers.enable(0);
 
 /* ---------------- 地图中央静态枪模展示 ---------------- */
-(function addDisplayGun() {
+function addDisplayGun() {
   const displayMat = new THREE.MeshStandardMaterial({ color: 0x23282e, roughness: 0.85, metalness: 0.15 });
   const pedestal = new THREE.Mesh(new THREE.BoxGeometry(0.30, 1.00, 0.30), displayMat);
   pedestal.position.set(0, 0.50, -9.5);
@@ -2098,7 +2128,7 @@ muzzleLight.layers.enable(0);
   displayGun.position.set(0, 1.16, -9.5);
   displayGun.rotation.set(0, Math.PI / 2, 0);
   scene.add(displayGun);
-})();
+}
 
 /* ---------------- 枪口 / 抛壳窗烟雾 ---------------- */
 function makeSmokeTexture() {
