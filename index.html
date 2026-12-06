@@ -244,7 +244,7 @@
 <div id="import-modal" class="hidden">
   <div class="im-card">
     <div class="im-title">导入全部预设 (Import All Presets)</div>
-    <div class="im-hint">粘贴 Export All Presets 的 JSON；也可以直接从剪贴板读取。导入会覆盖当前五个预设。</div>
+    <div class="im-hint">粘贴 Download All Presets / Export All Presets 的 JSON；也可以直接从剪贴板读取。导入会覆盖当前六个预设。</div>
     <textarea id="im-text" spellcheck="false" placeholder='{"version":1,"active":"AR (JE)","presets":{...}}'></textarea>
     <div class="im-actions">
       <button type="button" id="im-read">从剪贴板读取</button>
@@ -267,184 +267,205 @@ import { GUI } from 'lil-gui';
    ===================================================================== */
 const DEFAULT_CONFIG = {
   move: {
-    walkSpeed: 6.5,          // m/s
-    crouchSpeed: 3.2,        // m/s
-    adsSpeedMult: 0.65,      // 开镜移速倍率
-    firingMovePenalty: 30,   // 开火时移速惩罚（减少的百分比，0-100）
+    walkSpeed: 6.5, // m/s
+    crouchSpeed: 3.2, // m/s
+    adsSpeedMult: 0.65, // 开镜移速倍率
+    firingMovePenalty: 30, // 开火时移速惩罚（减少的百分比，0-100）
     firingMovePenaltyDuration: 250, // 开火惩罚持续时间（ms）
-    accel: 65.0,             // 起步加速度
-    friction: 11.0,          // 地面摩擦力（高摩擦保证急停干脆）
-    standHeight: 1.7,        // 站立相机高度
-    crouchHeight: 1.1,       // 下蹲相机高度
-    crouchLerpSpeed: 14.0,   // 下蹲过渡速度
-    strafeTiltMax: 0.02,     // 左右平移相机 Z 轴倾斜弧度 (~1.15°)
-    strafeTiltSpeed: 10.0
+    accel: 65, // 起步加速度
+    friction: 11, // 地面摩擦力（高摩擦保证急停干脆）
+    standHeight: 1.7, // 站立相机高度
+    crouchHeight: 1.1, // 下蹲相机高度
+    crouchLerpSpeed: 14, // 下蹲过渡速度
+    strafeTiltMax: 0.02, // 左右平移相机 Z 轴倾斜弧度 (~1.15°)
+    strafeTiltSpeed: 10
   },
   aim: {
-    hipSensitivity: 0.0011,  // 基础鼠标灵敏度 (rad/px)
-    hipFov: 105,
-    adsFov: 45,
-    adsLerpSpeed: 10.0,      // 开镜速度
-    adsMode: 'toggle',       // 开镜模式：hold = 按住右键，toggle = 按一下切换
-    holoFollowsBullet: false, // false = 子弹追全息准星；true = 开镜时全息准星追弹着点（腰射不变）
-    holoBulletFollow: 1.0,   // 全息准星跟随权重：默认模式=子弹追瞄点；跟随模式=准星追弹着点 (0 = 枪身, 1 = 完全跟随)
-    impactFollowScreen: 1.0, // 弹着点跟随屏幕中心权重：0 = 枪身枪管, 1 = 屏幕中心
-    centerOffsetPitchRatio: 1.0, // 中心点偏移：俯仰比例（viewmodel 俯仰 → 弹着点 NDC）
-    centerOffsetRollRatio: 1.0,  // 中心点偏移：滚转比例（viewmodel 滚转 → 弹着点 NDC）
+    hipSensitivity: 0.0011, // 基础鼠标灵敏度 (rad/px)
+    hipFov: 95,
+    adsFov: 54,
+    adsLerpSpeed: 10, // 开镜速度（基准）
+    adsRaiseSpeedMult: 1, // 开镜（抬枪）速度倍率
+    adsLowerSpeedMult: 1, // 关镜（收枪）速度倍率
+    adsFastSpeedMult: 2, // 快速段速度倍率
+    adsSlowSpeedMult: 0.8, // 慢速段速度倍率
+    adsSegmentPos: 0.7, // 快速段结束位置（0-1，开镜/关镜对称）
+    adsMode: "toggle", // 开镜模式：hold = 按住右键，toggle = 按一下切换
+    holoFollowsBullet: true, // false = 子弹追全息准星；true = 开镜时全息准星追弹着点（腰射不变）
+    holoBulletFollow: 1, // 全息准星跟随权重：默认模式=子弹追瞄点；跟随模式=准星追弹着点 (0 = 枪身, 1 = 完全跟随)
+    impactFollowScreen: 1, // 弹着点跟随屏幕中心权重：0 = 枪身枪管, 1 = 屏幕中心
+    centerOffsetPitchRatio: 0.176, // 中心点偏移：俯仰比例（viewmodel 俯仰 → 弹着点 NDC）
+    centerOffsetRollRatio: 0.028, // 中心点偏移：滚转比例（viewmodel 滚转 → 弹着点 NDC）
     centerOffsetPitchAttackTime: 30, // 中心点偏移：俯仰启动时长 (ms)
-    centerOffsetRollAttackTime: 30,  // 中心点偏移：滚转启动时长 (ms)
-    centerOffsetReturnTime: 160, // 中心点偏移回归时长 (ms)
-    hipBulletFollow: 1.0,    // 腰射时子弹跟随枪体指向的权重 (0 = 纯屏幕中心, 1 = 100% 跟随)
-    holoRingDist: 60,        // 全息外圈成像距离 (m)，调整时按比例缩放保持视觉大小
-    holoRingSize: 1.4,       // 外圈大小倍率
-    holoRingThickness: 14,   // 外圈厚度（贴图线宽）
-    holoDotSize: 1.5,        // 红点大小倍率
-    holoCrossMode: 'center', // 十字位置：center = 中点在环上；outward = 从环向外；inward = 从环向内
-    holoCrossLength: 56,     // 十字线段总长度（贴图像素单位）
-    holoCrossThickness: 12,  // 十字厚度
-    useModelReticle: true,   // true = 使用 GLB 自带镜片与分化；false = 使用页面可调分化
-    showImpactPoint: true,   // 显示实际落点指示器（准星上的红点）
-    showCenterCross: true    // 显示屏幕中心空心十字
+    centerOffsetRollAttackTime: 30, // 中心点偏移：滚转启动时长 (ms)
+    centerOffsetReturnTime: 217, // 中心点偏移回归时长 (ms)
+    hipBulletFollow: 0, // 腰射时子弹跟随枪体指向的权重 (0 = 纯屏幕中心, 1 = 100% 跟随)
+    spreadHorizontal: 0.976, // 水平散布角（椭圆锥半角，度；0 = 无散布）
+    spreadVertical: 0.803, // 垂直散布角（椭圆锥半角，度；0 = 无散布）
+    spreadAdsMult: 0.126, // 开镜固定散布倍率
+    spreadApproachA: 7.813, // 腰射散布指数逼近：增长系数 a
+    spreadApproachB: 0.01, // 腰射散布指数逼近：起始倍率 b
+    spreadApproachC: 1.236, // 腰射散布指数逼近：增长幅度 c
+    holoRingDist: 60, // 全息外圈成像距离 (m)，调整时按比例缩放保持视觉大小
+    holoRingSize: 1.6, // 外圈大小倍率
+    holoRingThickness: 12, // 外圈厚度（贴图线宽）
+    holoDotSize: 0.8, // 红点大小倍率
+    holoCrossMode: "center", // 十字位置：center = 中点在环上；outward = 从环向外；inward = 从环向内
+    holoCrossLength: 54, // 十字线段总长度（贴图像素单位）
+    holoCrossThickness: 12, // 十字厚度
+    useModelReticle: false, // true = 使用 GLB 自带镜片与分化；false = 使用页面可调分化
+    showImpactPoint: false, // 显示实际落点指示器（准星上的红点）
+    showCenterCross: false // 显示屏幕中心空心十字
   },
   recoil: {
-    enabled: true,           // 总开关：视角后坐
-    rpm: 850,                // 射速 (发/分钟)
-    fireMode: 'auto',        // 开火模式：auto = 按住连发，semi = 每次点击一发
-    firstShotMult: 1.85,     // 首发射击后坐力倍率
-    verticalKick: 0.008,     // 单发垂直上跳 (rad)
-    verticalRandom: 0.004,   // 垂直随机量 (rad，叠加在 verticalKick 上)
-    horizontalRange: 0.002,  // 单发水平随机偏移幅度 (rad)
-    horizontalFixed: -0.004, // 固定水平后坐 (rad，带符号)
-    kickSnappiness: 9.0,     // 后坐力注入速度（越大越脆）
-    recoveryDelay: 140,      // 停火后开始回正的延迟 (ms)
-    recoverySpeed: 11.5,     // 单段自动回正速度
-    twoStageRecovery: true,  // 启用视角二段回正
-    recoveryFastRatio: 0.7,  // 快速段比例 (0..1)
-    recoveryFastSpeed: 24,   // 快速段回正速度 (1/s)
-    recoverySlowSpeed: 3.5,  // 缓慢段回正速度 (1/s)
-    slowStartMode: 'fastEnd',// 慢速段起点：fastEnd / fastTimer / fastRatio
-    slowStartTimer: 120,     // fastTimer 模式：快速段计时 (ms)
-    slowStartRatio: 0.7,     // fastRatio 模式：快速段完成比例 (0..1)
-    slowDelay: 100,          // 慢速段独立延迟 (ms)
-    crouchMult: 1.0,         // 下蹲后坐力倍率
-    adsMult: 1.0,            // 开镜后坐力倍率
+    enabled: true, // 总开关：视角后坐
+    rpm: 600, // 射速 (发/分钟)
+    fireMode: "auto", // 开火模式：auto = 按住连发，semi = 每次点击一发
+    firstShotMult: 1.3, // 首发射击后坐力倍率
+    verticalKick: 0.0089, // 单发垂直上跳 (rad)
+    verticalRandom: 0.0003, // 垂直随机量 (rad，叠加在 verticalKick 上)
+    horizontalRange: 0, // 单发水平随机偏移幅度 (rad)
+    horizontalFixed: -0.013, // 固定水平后坐 (rad，带符号)
+    kickSnappiness: 5, // 后坐力注入速度（越大越脆）
+    recoveryDelay: 160, // 停火后开始回正的延迟 (ms)
+    recoverySpeed: 11.5, // 单段自动回正速度
+    twoStageRecovery: true, // 启用视角二段回正
+    recoveryFastRatio: 0.81, // 快速段比例 (0..1)
+    recoveryFastSpeed: 14, // 快速段回正速度 (1/s)
+    recoverySlowSpeed: 3.8, // 缓慢段回正速度 (1/s)
+    slowStartMode: "fastTimer", // 慢速段起点：fastEnd / fastTimer / fastRatio
+    slowStartTimer: 240, // fastTimer 模式：快速段计时 (ms)
+    slowStartRatio: 0.7, // fastRatio 模式：快速段完成比例 (0..1)
+    slowDelay: 0, // 慢速段独立延迟 (ms)
+    crouchMult: 0.8, // 下蹲后坐力倍率
+    adsMult: 0.8, // 开镜后坐力倍率
     smoothingEnabled: false, // 跟枪减抖总开关（false = 关闭机制）
-    smoothingThreshold: 4.0, // 鼠标横向移动 px/帧 超过此值时触发跟枪减抖
-    smoothingMult: 1.0,      // 触发跟枪减抖时的水平后坐力倍率
-    curveStep: 30,           // 每次开火增加的开火时间 (ms)
-    curveDecay: 2000,        // 不开火时每秒减少的开火时间 (ms/s)
-    vertCurve: [             // 垂直后坐倍率曲线（开火时间 ms → 倍率，标准值 ±1）
-      { t: 0, v: 1.8586291297007416 },
-      { t: 621.9660161420015, v: 0.39291330111228806 },
-      { t: 785.4975589411198, v: 1.0539302502648304 },
-      { t: 999.0897781073149, v: 0.697998046875 }
+    smoothingThreshold: 4, // 鼠标横向移动 px/帧 超过此值时触发跟枪减抖
+    smoothingMult: 1, // 触发跟枪减抖时的水平后坐力倍率
+    curveStep: 50, // 每次开火增加的开火时间 (ms)
+    curveDecay: 2000, // 不开火时每秒减少的开火时间 (ms/s)
+    vertCurve: [ // 垂直后坐倍率曲线（开火时间 ms → 倍率，标准值 ±1）
+      { t: 0, v: 1.858629 },
+      { t: 241.504876, v: 1.308168 },
+      { t: 441.747581, v: 1.6641 },
+      { t: 601.941746, v: 0.748846 },
+      { t: 785.497559, v: 1.05393 },
+      { t: 999.0897781073149, v: 1.3081675384004239 }
     ],
-    horizCurve: [            // 水平后坐倍率曲线
-      { t: 0, v: -0.2935273768538136 },
-      { t: 87.98546822651358, v: -0.0901375463453391 },
-      { t: 131.37138774464697, v: 1.4861336400953389 },
-      { t: 238.16749732774457, v: 1.3335912672139831 },
-      { t: 251.51701102563177, v: 0.011557368908898358 },
-      { t: 331.61409321295497, v: -0.0901375463453391 },
-      { t: 358.3131206087293, v: -1.2596290717690675 },
-      { t: 438.41020279605254, v: -1.3613239870233045 },
-      { t: 455.09709491841147, v: -0.19183246159957656 }
+    horizCurve: [ // 水平后坐倍率曲线
+      { t: 0, v: -0.293527 },
+      { t: 71.29857610415456, v: -0.12249445511122925 },
+      { t: 174.75730726278036, v: 0.7326670501191739 },
+      { t: 331.61409321295497, v: 0.6309721348649364 },
+      { t: 508.49514970996034, v: -0.039290088718220595 },
+      { t: 605.2791240196425, v: -0.7835114042637707 },
+      { t: 685.3762062069657, v: -0.020799539856991345 },
+      { t: 868.9320195529148, v: 0.2842852059057206 },
+      { t: 992.4150212583714, v: -0.12249445511122925 }
     ]
   },
   viewmodel: {
-    recoilEnabled: true,     // 总开关：枪模后坐
-    viewmodelPosX: 0,        // 腰射枪模位置偏移 X (m)
-    viewmodelPosY: 0,        // 腰射枪模位置偏移 Y (m)
-    viewmodelPosZ: 0,        // 腰射枪模位置偏移 Z (m)
-    viewmodelAdsPosX: 0,     // 开镜枪模位置偏移 X (m)
-    viewmodelAdsPosY: 0,     // 开镜枪模位置偏移 Y (m)
-    viewmodelAdsPosZ: 0,     // 开镜枪模位置偏移 Z (m)
-    kickX: 0,                // 枪身后座位移 X (m)
-    kickY: 0,                // 枪身后座位移 Y (m)
-    kickZ: 0.055,            // 枪身后座位移 Z (m)
-    viewmodelKickXMult: 1.0, // 位移 X 独立倍率
-    viewmodelKickYMult: 1.0, // 位移 Y 独立倍率
-    viewmodelKickZMult: 1.0, // 位移 Z 独立倍率
-    randomKickX: 0,          // 位移随机范围 X (m/发，±)
-    randomKickY: 0,          // 位移随机范围 Y (m/发，±)
-    randomKickZ: 0,          // 位移随机范围 Z (m/发，±)
-    kickPitch: 0.06,         // 枪体俯仰后座 (rad，向上)
-    kickYaw: 0.02,           // 枪体偏航后座 (rad，随机左右)
-    kickRoll: 0.03,          // 枪体滚转后座 (rad，随机左右)
-    viewmodelRecoilMult: 1.0, // 其余后坐力倍率（旋转与随机漂移）
-    randomPitch: 0.003,      // 俯仰随机扰动范围 (rad/发，累积不回归)
-    randomYaw: 0.003,        // 偏航随机扰动范围 (rad/发)
-    randomRoll: 0.002,       // 滚转随机扰动范围 (rad/发)
-    kickTime: 30,            // 旋转后座上升（到达峰值）用时 (ms)
-    returnTime: 160,         // 旋转后座回归零位用时 (ms)
-    kickTimePos: 30,         // 位移后座上升（到达峰值）用时 (ms)
-    returnTimePos: 160,      // 位移后座回归零位用时 (ms)
-    envelopeRetargetRatio: 0.5, // 开火时旧包络终点移到新包络时长的比例 (0-3，>1 = 向前延长)
-    envelopeRetargetPos: true,  // 位移：开火时重绘旧包络终点
-    envelopeRetargetRot: true,  // 旋转：开火时重绘旧包络终点
-    envelopeApproachPos: false, // 位移：启用包络逼近
-    envelopeApproachRot: false, // 旋转：启用包络逼近
-    envelopeApproachFuncPos: '倒数逼近', // 位移逼近函数
-    envelopeApproachFuncRot: '倒数逼近', // 旋转逼近函数
-    envelopeApproachPosF1A: 1.0, // 位移 倒数逼近 增长系数 a
-    envelopeApproachPosF1B: 0.0, // 位移 倒数逼近 起始倍率 b
-    envelopeApproachPosF1C: 1.0, // 位移 倒数逼近 增长幅度 c
-    envelopeApproachPosF2A: 1.0, // 位移 指数逼近 增长系数 a
-    envelopeApproachPosF2B: 0.0, // 位移 指数逼近 起始倍率 b
-    envelopeApproachPosF2C: 1.0, // 位移 指数逼近 增长幅度 c
-    envelopeApproachRotF1A: 1.0, // 旋转 倒数逼近 增长系数 a
-    envelopeApproachRotF1B: 0.0, // 旋转 倒数逼近 起始倍率 b
-    envelopeApproachRotF1C: 1.0, // 旋转 倒数逼近 增长幅度 c
-    envelopeApproachRotF2A: 1.0, // 旋转 指数逼近 增长系数 a
-    envelopeApproachRotF2B: 0.0, // 旋转 指数逼近 起始倍率 b
-    envelopeApproachRotF2C: 1.0, // 旋转 指数逼近 增长幅度 c
+    recoilEnabled: true, // 总开关：枪模后坐
+    viewmodelPosX: -0.151, // 腰射枪模位置偏移 X (m)
+    viewmodelPosY: 0.004, // 腰射枪模位置偏移 Y (m)
+    viewmodelPosZ: 0.169, // 腰射枪模位置偏移 Z (m)
+    viewmodelAdsPosX: 0, // 开镜枪模位置偏移 X (m)
+    viewmodelAdsPosY: 0, // 开镜枪模位置偏移 Y (m)
+    viewmodelAdsPosZ: 0.15, // 开镜枪模位置偏移 Z (m)
+    kickX: 0, // 枪身后座位移 X (m)
+    kickY: 0, // 枪身后座位移 Y (m)
+    kickZ: 0.0432, // 枪身后座位移 Z (m)
+    viewmodelKickXMult: 0.143, // 位移 X 独立倍率
+    viewmodelKickYMult: 0.143, // 位移 Y 独立倍率
+    viewmodelKickZMult: 0.784, // 位移 Z 独立倍率
+    randomKickX: 0.0027, // 位移随机范围 X (m/发，±)
+    randomKickY: 0.0032, // 位移随机范围 Y (m/发，±)
+    randomKickZ: 0.0036, // 位移随机范围 Z (m/发，±)
+    kickPitch: 0.0952, // 枪体俯仰后座 (rad，向上)
+    kickYaw: 0.025, // 枪体偏航后座 (rad，随机左右)
+    kickRoll: 0.0162, // 枪体滚转后座 (rad，随机左右)
+    viewmodelRecoilMult: 0.2, // 其余后坐力倍率（旋转与随机漂移）
+    randomPitch: 0.0025, // 俯仰随机扰动范围 (rad/发，累积不回归)
+    randomYaw: 0.0012, // 偏航随机扰动范围 (rad/发)
+    randomRoll: 0.0017, // 滚转随机扰动范围 (rad/发)
+    kickTime: 70, // 旋转后座上升（到达峰值）用时 (ms)
+    returnTime: 150, // 旋转后座回归零位用时 (ms)
+    kickTimePos: 40, // 位移后座上升（到达峰值）用时 (ms)
+    returnTimePos: 300, // 位移后座回归零位用时 (ms)
+    envelopeRetargetRatio: 1, // 开火时旧包络终点移到新包络时长的比例 (0-3，>1 = 向前延长)
+    envelopeRetargetPos: false, // 位移：开火时重绘旧包络终点
+    envelopeRetargetRot: false, // 旋转：开火时重绘旧包络终点
+    envelopeApproachPos: true, // 位移：启用包络逼近
+    envelopeApproachRot: true, // 旋转：启用包络逼近
+    envelopeApproachFuncPos: "指数逼近", // 位移逼近函数
+    envelopeApproachFuncRot: "指数逼近", // 旋转逼近函数
+    envelopeApproachPosF1A: 1, // 位移 倒数逼近 增长系数 a
+    envelopeApproachPosF1B: 0, // 位移 倒数逼近 起始倍率 b
+    envelopeApproachPosF1C: 1, // 位移 倒数逼近 增长幅度 c
+    envelopeApproachPosF2A: 6.549, // 位移 指数逼近 增长系数 a
+    envelopeApproachPosF2B: 0.5, // 位移 指数逼近 起始倍率 b
+    envelopeApproachPosF2C: 2.221, // 位移 指数逼近 增长幅度 c
+    envelopeApproachRotF1A: 10, // 旋转 倒数逼近 增长系数 a
+    envelopeApproachRotF1B: 0.2, // 旋转 倒数逼近 起始倍率 b
+    envelopeApproachRotF1C: 5, // 旋转 倒数逼近 增长幅度 c
+    envelopeApproachRotF2A: 4.836, // 旋转 指数逼近 增长系数 a
+    envelopeApproachRotF2B: 0.238, // 旋转 指数逼近 起始倍率 b
+    envelopeApproachRotF2C: 1.049, // 旋转 指数逼近 增长幅度 c
     envelopeApproachDecayTime: 400, // 停火后 x 线性降到 0 的用时 (ms)
-    recenterDelay: 300,      // 停火后开始单段 drift 回正的延迟 (ms)
-    twoStageRecovery: true,  // 启用枪模二段回正（包络尾段）
-    vmPosTailMode: 'fastEnd', // 位移尾段起点：fastEnd / fastTimer / fastRatio
-    vmPosTailTimer: 120,      // 位移 fastTimer 计时 (ms)
-    vmPosTailRatio: 0.7,      // 位移 fastRatio：当前值 / 本发峰值
-    vmPosTailSpeed: 0.5,      // 位移尾段固定速度 (m/s)
-    vmRotTailMode: 'fastEnd', // 旋转尾段起点：fastEnd / fastTimer / fastRatio
-    vmRotTailTimer: 120,      // 旋转 fastTimer 计时 (ms)
-    vmRotTailRatio: 0.7,      // 旋转 fastRatio：当前值 / 本发峰值
-    vmRotTailSpeed: 1.0,      // 旋转尾段固定速度 (rad/s)
-    adsKickScale: 0.08,      // ADS 时枪模扰动保留比例（瞄具回中，仅留微小扰动）
-    swayAmount: 0.0024,      // 甩枪惯性幅度
-    swayRotAmount: 0.003,    // 甩枪时枪模的偏转角幅度（带动机瞄在画面内偏转）
-    swayMax: 0.04,           // 甩枪最大偏移
-    bobFreq: 10.0,           // 步频晃动频率
-    bobAmp: 0.011,           // 步频晃动幅度
-    bobLength: 1.0,          // 步频长度（周期倍率，越大摆动越慢）
-    pivotPitchX: 0,          // 俯仰（X 轴）旋转中心 ΔX（m，0 = 护木轴）
-    pivotPitchY: 0,          // 俯仰（X 轴）旋转中心 ΔY（m）
-    pivotPitchZ: 0,          // 俯仰（X 轴）旋转中心 ΔZ（m）
-    pivotYawX: 0,            // 偏航（Y 轴）旋转中心 ΔX（m）
-    pivotYawY: 0,            // 偏航（Y 轴）旋转中心 ΔY（m）
-    pivotYawZ: 0,            // 偏航（Y 轴）旋转中心 ΔZ（m）
-    pivotRollX: 0,           // 滚转（Z 轴）旋转中心 ΔX（m）
-    pivotRollY: 0,           // 滚转（Z 轴）旋转中心 ΔY（m）
-    pivotRollZ: 0,           // 滚转（Z 轴）旋转中心 ΔZ（m）
-    showPivot: false,        // 显示三个后坐力旋转中心（开启时枪体半透明）
-    sightHeight: 0.07,       // 瞄准镜基准高度（枪模局部 y，GLB 镜片中心原生高度）
-    sightOffsetY: 0,         // 瞄准镜 Y 偏移 (m)
-    sightOffsetZ: 0,         // 瞄准镜 Z 偏移 (m)
-    viewmodelFov: 90,        // 独立枪模 FOV（不受世界相机 FOV 影响）
-    fovPunch: 0.6            // 开火瞬间 FOV 扩张度数
+    approachTwoStage: false, // 包络逼近 x 二段回正（关闭 = 按 decayTime 线性）
+    approachFastRatio: 0.3, // 快速段结束时的剩余比例（相对本次衰减起始 x）
+    approachFastSpeedMult: 3, // 快速段速度倍率（相对 decayTime 基准）
+    approachSlowSpeedMult: 0.5, // 慢速段速度倍率（相对 decayTime 基准）
+    recenterDelay: 2000, // 停火后开始单段 drift 回正的延迟 (ms)
+    twoStageRecovery: true, // 启用枪模二段回正（总开关）
+    twoStageRecoveryPos: true, // 位移二段回正（受总开关约束）
+    twoStageRecoveryRot: true, // 旋转二段回正（受总开关约束）
+    vmPosTailMode: "fastTimer", // 位移尾段起点：fastEnd / fastTimer / fastRatio
+    vmPosTailTimer: 140, // 位移 fastTimer 计时 (ms)
+    vmPosTailRatio: 0.844, // 位移 fastRatio：当前值 / 本发峰值
+    vmPosTailSpeed: 0.16, // 位移尾段固定速度 (m/s)
+    vmRotTailMode: "fastTimer", // 旋转尾段起点：fastEnd / fastTimer / fastRatio
+    vmRotTailTimer: 60, // 旋转 fastTimer 计时 (ms)
+    vmRotTailRatio: 0.195, // 旋转 fastRatio：当前值 / 本发峰值
+    vmRotTailSpeed: 1.06, // 旋转尾段固定速度 (rad/s)
+    adsKickScale: 0.4, // ADS 时枪模扰动保留比例（瞄具回中，仅留微小扰动）
+    swayAmount: 0.0024, // 甩枪惯性幅度
+    swayRotAmount: 0.003, // 甩枪时枪模的偏转角幅度（带动机瞄在画面内偏转）
+    swayMax: 0.04, // 甩枪最大偏移
+    bobFreq: 10, // 步频晃动频率
+    bobAmp: 0.011, // 步频晃动幅度
+    bobLength: 3, // 步频长度（周期倍率，越大摆动越慢）
+    pivotPitchX: 0, // 俯仰（X 轴）旋转中心 ΔX（m，0 = 护木轴）
+    pivotPitchY: -0.035, // 俯仰（X 轴）旋转中心 ΔY（m）
+    pivotPitchZ: 0.38, // 俯仰（X 轴）旋转中心 ΔZ（m）
+    pivotYawX: 0, // 偏航（Y 轴）旋转中心 ΔX（m）
+    pivotYawY: 0.04, // 偏航（Y 轴）旋转中心 ΔY（m）
+    pivotYawZ: 0.3, // 偏航（Y 轴）旋转中心 ΔZ（m）
+    pivotRollX: 0, // 滚转（Z 轴）旋转中心 ΔX（m）
+    pivotRollY: 0.055, // 滚转（Z 轴）旋转中心 ΔY（m）
+    pivotRollZ: -0.015, // 滚转（Z 轴）旋转中心 ΔZ（m）
+    showPivot: false, // 显示三个后坐力旋转中心（开启时枪体半透明）
+    sightHeight: 0.07, // 瞄准镜基准高度（枪模局部 y，GLB 镜片中心原生高度）
+    sightOffsetY: 0, // 瞄准镜 Y 偏移 (m)
+    sightOffsetZ: -0.018, // 瞄准镜 Z 偏移 (m)
+    viewmodelFov: 87, // 独立枪模 FOV（不受世界相机 FOV 影响）
+    fovPunch: 0.5 // 开火瞬间 FOV 扩张度数
   },
   audio: {
-    shotEnabled: true,       // 枪声开关
-    shotVolume: 1.0,         // 枪声音量倍率 0-1
-    hitEnabled: true,        // 普通命中音开关
-    hitVolume: 1.0,          // 普通命中音音量倍率 0-1
-    headshotEnabled: true,   // 爆头音开关
-    headshotVolume: 1.0      // 爆头音音量倍率 0-1
+    shotEnabled: true, // 枪声开关
+    shotVolume: 1, // 枪声音量倍率 0-1
+    hitEnabled: true, // 普通命中音开关
+    hitVolume: 1, // 普通命中音音量倍率 0-1
+    headshotEnabled: true, // 爆头音开关
+    headshotVolume: 1 // 爆头音音量倍率 0-1
   }
 };
 /* ---------------- 手感预设 ---------------- */
 const PRESET_LABELS = ['AK (CS)', 'AR (COD)', 'AR (JE)', 'SMG (TTF2)', 'SMG (DL)', 'SG (DL)'];
-const DEFAULT_PRESET = 'AR (JE)';
-const LEGACY_SEED_PRESET = 'AR (COD)';
+// DEFAULT_CONFIG 以该预设为完整基准，其余预设只存相对差异
+const BASE_PRESET = 'AR (JE)';
+const DEFAULT_PRESET = BASE_PRESET;
+const LEGACY_SEED_PRESET = BASE_PRESET;
 const PRESET_STORAGE_KEY = 'repechage.presets.v1';
 
 function buildFactoryPresets() {
@@ -455,7 +476,7 @@ function buildFactoryPresets() {
   };
 
   return {
-    // AK (CS): overrides relative to AR (COD)
+    // AK (CS): overrides relative to AR (JE)
     'AK (CS)': make(
       {
         "move": {
@@ -473,10 +494,26 @@ function buildFactoryPresets() {
           "adsFov": 50,
           "adsLerpSpeed": 9,
           "adsMode": "hold",
-          "hipBulletFollow": 0.9
+          "holoBulletFollow": 0,
+          "centerOffsetPitchRatio": 1,
+          "centerOffsetRollRatio": 1,
+          "centerOffsetReturnTime": 160,
+          "hipBulletFollow": 1,
+          "spreadHorizontal": 0,
+          "spreadVertical": 0,
+          "spreadAdsMult": 0.25,
+          "spreadApproachA": 1,
+          "spreadApproachB": 0,
+          "spreadApproachC": 1,
+          "holoRingSize": 1.3,
+          "holoRingThickness": 16,
+          "holoDotSize": 1.5,
+          "holoCrossLength": 16,
+          "useModelReticle": true,
+          "showImpactPoint": true,
+          "showCenterCross": true
         },
         "recoil": {
-          "rpm": 600,
           "firstShotMult": 2.1,
           "verticalKick": 0.013,
           "verticalRandom": 0.003,
@@ -485,7 +522,12 @@ function buildFactoryPresets() {
           "kickSnappiness": 14,
           "recoveryDelay": 120,
           "recoverySpeed": 9.5,
-          "crouchMult": 0.8,
+          "recoveryFastRatio": 0.7,
+          "recoveryFastSpeed": 24,
+          "recoverySlowSpeed": 3.5,
+          "slowStartMode": "fastEnd",
+          "slowStartTimer": 120,
+          "slowDelay": 100,
           "adsMult": 0.9,
           "curveStep": 60,
           "curveDecay": 1800,
@@ -535,10 +577,21 @@ function buildFactoryPresets() {
           ]
         },
         "viewmodel": {
+          "viewmodelPosX": 0,
+          "viewmodelPosY": 0,
+          "viewmodelPosZ": 0,
+          "viewmodelAdsPosZ": 0,
           "kickZ": 0.07,
+          "viewmodelKickXMult": 1,
+          "viewmodelKickYMult": 1,
+          "viewmodelKickZMult": 1,
+          "randomKickX": 0,
+          "randomKickY": 0,
+          "randomKickZ": 0,
           "kickPitch": 0.09,
           "kickYaw": 0.03,
           "kickRoll": 0.045,
+          "viewmodelRecoilMult": 1,
           "randomPitch": 0.004,
           "randomYaw": 0.004,
           "randomRoll": 0.003,
@@ -546,132 +599,213 @@ function buildFactoryPresets() {
           "returnTime": 190,
           "kickTimePos": 35,
           "returnTimePos": 190,
+          "envelopeRetargetRatio": 0.5,
+          "envelopeRetargetPos": true,
+          "envelopeRetargetRot": true,
+          "envelopeApproachPos": false,
+          "envelopeApproachRot": false,
+          "envelopeApproachFuncPos": "倒数逼近",
+          "envelopeApproachFuncRot": "倒数逼近",
+          "envelopeApproachPosF2A": 1,
+          "envelopeApproachPosF2B": 0,
+          "envelopeApproachPosF2C": 1,
+          "envelopeApproachRotF1A": 1,
+          "envelopeApproachRotF1B": 0,
+          "envelopeApproachRotF1C": 1,
+          "envelopeApproachRotF2A": 1,
+          "envelopeApproachRotF2B": 0,
+          "envelopeApproachRotF2C": 1,
           "recenterDelay": 350,
+          "vmPosTailMode": "fastEnd",
+          "vmPosTailTimer": 120,
+          "vmPosTailRatio": 0.7,
+          "vmPosTailSpeed": 0.5,
+          "vmRotTailMode": "fastEnd",
+          "vmRotTailTimer": 120,
+          "vmRotTailRatio": 0.7,
+          "vmRotTailSpeed": 1,
           "adsKickScale": 0.12,
           "swayAmount": 0.002,
           "swayRotAmount": 0.0025,
           "bobAmp": 0.012,
+          "bobLength": 1,
+          "pivotPitchY": 0,
+          "pivotPitchZ": 0,
+          "pivotYawY": 0,
+          "pivotYawZ": 0,
+          "pivotRollY": 0,
+          "pivotRollZ": 0,
+          "sightHeight": 0.145,
+          "sightOffsetZ": 0,
+          "viewmodelFov": 90,
           "fovPunch": 0.8
         }
       }
     ),
-    // AR (JE): overrides relative to AR (COD)
-    'AR (JE)': make(
+    // AR (COD): overrides relative to AR (JE)
+    'AR (COD)': make(
       {
         "aim": {
-          "hipFov": 95,
-          "adsFov": 54,
-          "holoFollowsBullet": true,
-          "centerOffsetPitchRatio": 0.08,
-          "centerOffsetRollRatio": 0.028,
-          "centerOffsetReturnTime": 217,
-          "hipBulletFollow": 0,
-          "holoRingSize": 1.75,
-          "holoRingThickness": 12,
-          "holoDotSize": 0.73,
-          "holoCrossMode": "outward",
-          "holoCrossLength": 44,
-          "useModelReticle": false,
-          "showImpactPoint": false,
-          "showCenterCross": false
+          "hipFov": 105,
+          "adsFov": 45,
+          "holoFollowsBullet": false,
+          "centerOffsetPitchRatio": 1,
+          "centerOffsetRollRatio": 1,
+          "centerOffsetReturnTime": 160,
+          "hipBulletFollow": 1,
+          "spreadHorizontal": 0,
+          "spreadVertical": 0,
+          "spreadAdsMult": 0.25,
+          "spreadApproachA": 1,
+          "spreadApproachB": 0,
+          "spreadApproachC": 1,
+          "holoRingSize": 1.3,
+          "holoRingThickness": 16,
+          "holoDotSize": 1.5,
+          "holoCrossLength": 16,
+          "useModelReticle": true,
+          "showImpactPoint": true,
+          "showCenterCross": true
         },
         "recoil": {
-          "rpm": 600,
-          "firstShotMult": 1.4,
-          "verticalKick": 0.0055,
-          "verticalRandom": 0.001,
-          "horizontalRange": 0.001,
-          "horizontalFixed": -0.009,
-          "recoveryDelay": 160,
-          "recoveryFastRatio": 0.81,
-          "recoveryFastSpeed": 18.5,
-          "recoverySlowSpeed": 4.2,
-          "slowStartMode": "fastTimer",
-          "slowStartTimer": 240,
-          "slowDelay": 0,
-          "crouchMult": 0.8,
-          "adsMult": 0.8,
-          "curveStep": 50,
+          "rpm": 850,
+          "firstShotMult": 1.85,
+          "verticalKick": 0.008,
+          "verticalRandom": 0.004,
+          "horizontalRange": 0.002,
+          "horizontalFixed": -0.004,
+          "kickSnappiness": 9,
+          "recoveryDelay": 140,
+          "recoveryFastRatio": 0.7,
+          "recoveryFastSpeed": 24,
+          "recoverySlowSpeed": 3.5,
+          "slowStartMode": "fastEnd",
+          "slowStartTimer": 120,
+          "slowDelay": 100,
+          "crouchMult": 1,
+          "adsMult": 1,
+          "curveStep": 30,
           "vertCurve": [
-            {"t":0,"v":1.858629},
-            {"t":241.504876,"v":1.308168},
-            {"t":441.747581,"v":1.6641},
-            {"t":601.941746,"v":0.748846},
-            {"t":785.497559,"v":1.05393},
-            {"t":999.0897781073149,"v":1.3081675384004239}
+            {
+              "t": 0,
+              "v": 1.8586291297007416
+            },
+            {
+              "t": 621.9660161420015,
+              "v": 0.39291330111228806
+            },
+            {
+              "t": 785.4975589411198,
+              "v": 1.0539302502648304
+            },
+            {
+              "t": 999.0897781073149,
+              "v": 0.697998046875
+            }
           ],
           "horizCurve": [
-            {"t":0,"v":-0.293527},
-            {"t":178.094686,"v":0.265795},
-            {"t":278.2160384214062,"v":0.8759641485699152},
-            {"t":391.68690485344734,"v":0.23805883375264836},
-            {"t":508.49514970996034,"v":-0.039290088718220595},
-            {"t":605.2791240196425,"v":-0.6494595802436436},
-            {"t":745.4490178474581,"v":0.07627118644067821},
-            {"t":882.2815332508019,"v":0.48305084745762716},
-            {"t":989.0776428338994,"v":0.3305084745762712}
+            {
+              "t": 0,
+              "v": -0.2935273768538136
+            },
+            {
+              "t": 87.98546822651358,
+              "v": -0.0901375463453391
+            },
+            {
+              "t": 131.37138774464697,
+              "v": 1.4861336400953389
+            },
+            {
+              "t": 238.16749732774457,
+              "v": 1.3335912672139831
+            },
+            {
+              "t": 251.51701102563177,
+              "v": 0.011557368908898358
+            },
+            {
+              "t": 331.61409321295497,
+              "v": -0.0901375463453391
+            },
+            {
+              "t": 358.3131206087293,
+              "v": -1.2596290717690675
+            },
+            {
+              "t": 438.41020279605254,
+              "v": -1.3613239870233045
+            },
+            {
+              "t": 455.09709491841147,
+              "v": -0.19183246159957656
+            }
           ]
         },
         "viewmodel": {
-          "viewmodelPosX": -0.151,
-          "viewmodelPosY": 0.004,
-          "viewmodelPosZ": 0.165,
-          "viewmodelAdsPosZ": 0.151,
-          "kickZ": 0.0653,
-          "viewmodelKickXMult": 0.126,
-          "viewmodelKickYMult": 0.109,
-          "viewmodelKickZMult": 0.23,
-          "randomKickX": 0.0027,
-          "randomKickY": 0.0032,
-          "randomKickZ": 0.0036,
-          "kickPitch": 0.1856,
-          "kickYaw": 0.0087,
-          "kickRoll": 0.0463,
-          "viewmodelRecoilMult": 0.166,
-          "randomPitch": 0.001,
-          "randomYaw": 0.0012,
-          "randomRoll": 0.0017,
-          "kickTime": 50,
-          "returnTime": 180,
-          "kickTimePos": 60,
-          "returnTimePos": 300,
-          "envelopeRetargetPos": false,
-          "envelopeRetargetRot": false,
-          "envelopeApproachPos": true,
-          "envelopeApproachRot": true,
-          "envelopeApproachFuncPos": "指数逼近",
-          "envelopeApproachFuncRot": "指数逼近",
-          "envelopeApproachPosF2A": 3.844,
-          "envelopeApproachPosF2B": 0.2,
-          "envelopeApproachPosF2C": 2.672,
-          "envelopeApproachRotF2A": 6.189,
-          "envelopeApproachRotF2B": 0.3,
-          "envelopeApproachRotF2C": 1.68,
-          "envelopeApproachDecayTime": 450,
-          "recenterDelay": 450,
-          "vmPosTailMode": "fastRatio",
-          "vmPosTailTimer": 100,
-          "vmPosTailRatio": 0.15,
-          "vmPosTailSpeed": 0.05,
-          "vmRotTailMode": "fastRatio",
-          "vmRotTailTimer": 40,
-          "vmRotTailRatio": 0.159,
-          "vmRotTailSpeed": 0.05,
-          "adsKickScale": 0.5,
-          "pivotPitchY": -0.035,
-          "pivotPitchZ": 0.285,
-          "pivotYawY": 0.02,
-          "pivotYawZ": 0.3,
-          "pivotRollY": 0.03,
-          "pivotRollZ": 0.12,
-          "sightHeight": 0.071,
-          "sightOffsetZ": -0.007,
-          "viewmodelFov": 87,
-          "fovPunch": 0.5
+          "viewmodelPosX": 0,
+          "viewmodelPosY": 0,
+          "viewmodelPosZ": 0,
+          "viewmodelAdsPosZ": 0,
+          "kickZ": 0.055,
+          "viewmodelKickXMult": 1,
+          "viewmodelKickYMult": 1,
+          "viewmodelKickZMult": 1,
+          "randomKickX": 0,
+          "randomKickY": 0,
+          "randomKickZ": 0,
+          "kickPitch": 0.06,
+          "kickYaw": 0.02,
+          "kickRoll": 0.03,
+          "viewmodelRecoilMult": 1,
+          "randomPitch": 0.003,
+          "randomYaw": 0.003,
+          "randomRoll": 0.002,
+          "kickTime": 30,
+          "returnTime": 160,
+          "kickTimePos": 30,
+          "returnTimePos": 160,
+          "envelopeRetargetRatio": 0.5,
+          "envelopeRetargetPos": true,
+          "envelopeRetargetRot": true,
+          "envelopeApproachPos": false,
+          "envelopeApproachRot": false,
+          "envelopeApproachFuncPos": "倒数逼近",
+          "envelopeApproachFuncRot": "倒数逼近",
+          "envelopeApproachPosF2A": 1,
+          "envelopeApproachPosF2B": 0,
+          "envelopeApproachPosF2C": 1,
+          "envelopeApproachRotF1A": 1,
+          "envelopeApproachRotF1B": 0,
+          "envelopeApproachRotF1C": 1,
+          "envelopeApproachRotF2A": 1,
+          "envelopeApproachRotF2B": 0,
+          "envelopeApproachRotF2C": 1,
+          "recenterDelay": 300,
+          "vmPosTailMode": "fastEnd",
+          "vmPosTailTimer": 120,
+          "vmPosTailRatio": 0.7,
+          "vmPosTailSpeed": 0.5,
+          "vmRotTailMode": "fastEnd",
+          "vmRotTailTimer": 120,
+          "vmRotTailRatio": 0.7,
+          "vmRotTailSpeed": 1,
+          "adsKickScale": 0.08,
+          "bobLength": 1,
+          "pivotPitchY": 0,
+          "pivotPitchZ": 0,
+          "pivotYawY": 0,
+          "pivotYawZ": 0,
+          "pivotRollY": 0,
+          "pivotRollZ": 0,
+          "sightHeight": 0.145,
+          "sightOffsetZ": 0,
+          "viewmodelFov": 90,
+          "fovPunch": 0.6
         }
       }
     ),
-    // SMG (TTF2): overrides relative to AR (COD)
+    // SMG (TTF2): overrides relative to AR (JE)
     'SMG (TTF2)': make(
       {
         "move": {
@@ -687,11 +821,28 @@ function buildFactoryPresets() {
           "hipFov": 110,
           "adsFov": 56,
           "adsLerpSpeed": 13,
-          "adsMode": "hold"
+          "adsMode": "hold",
+          "holoFollowsBullet": false,
+          "centerOffsetPitchRatio": 1,
+          "centerOffsetRollRatio": 1,
+          "centerOffsetReturnTime": 160,
+          "hipBulletFollow": 1,
+          "spreadHorizontal": 0,
+          "spreadVertical": 0,
+          "spreadAdsMult": 0.25,
+          "spreadApproachA": 1,
+          "spreadApproachB": 0,
+          "spreadApproachC": 1,
+          "holoRingSize": 1.3,
+          "holoRingThickness": 16,
+          "holoDotSize": 1.5,
+          "holoCrossLength": 16,
+          "useModelReticle": true,
+          "showImpactPoint": true,
+          "showCenterCross": true
         },
         "recoil": {
           "rpm": 1080,
-          "firstShotMult": 1.3,
           "verticalKick": 0.011,
           "verticalRandom": 0,
           "horizontalRange": 0.003,
@@ -699,7 +850,12 @@ function buildFactoryPresets() {
           "kickSnappiness": 12,
           "recoveryDelay": 60,
           "recoverySpeed": 14,
-          "crouchMult": 0.8,
+          "recoveryFastRatio": 0.7,
+          "recoveryFastSpeed": 24,
+          "recoverySlowSpeed": 3.5,
+          "slowStartMode": "fastEnd",
+          "slowStartTimer": 120,
+          "slowDelay": 100,
           "adsMult": 0.9,
           "smoothingEnabled": true,
           "smoothingThreshold": 11,
@@ -748,26 +904,70 @@ function buildFactoryPresets() {
           ]
         },
         "viewmodel": {
+          "viewmodelPosX": 0,
+          "viewmodelPosY": 0,
+          "viewmodelPosZ": 0,
+          "viewmodelAdsPosZ": 0,
           "kickZ": 0.04,
+          "viewmodelKickXMult": 1,
+          "viewmodelKickYMult": 1,
+          "viewmodelKickZMult": 1,
+          "randomKickX": 0,
+          "randomKickY": 0,
+          "randomKickZ": 0,
           "kickPitch": 0.04,
-          "kickYaw": 0.025,
           "kickRoll": 0.035,
+          "viewmodelRecoilMult": 1,
+          "randomPitch": 0.003,
           "randomYaw": 0.004,
           "randomRoll": 0.003,
           "kickTime": 24,
           "returnTime": 130,
           "kickTimePos": 24,
           "returnTimePos": 130,
+          "envelopeRetargetRatio": 0.5,
+          "envelopeRetargetPos": true,
+          "envelopeRetargetRot": true,
+          "envelopeApproachPos": false,
+          "envelopeApproachRot": false,
+          "envelopeApproachFuncPos": "倒数逼近",
+          "envelopeApproachFuncRot": "倒数逼近",
+          "envelopeApproachPosF2A": 1,
+          "envelopeApproachPosF2B": 0,
+          "envelopeApproachPosF2C": 1,
+          "envelopeApproachRotF1A": 1,
+          "envelopeApproachRotF1B": 0,
+          "envelopeApproachRotF1C": 1,
+          "envelopeApproachRotF2A": 1,
+          "envelopeApproachRotF2B": 0,
+          "envelopeApproachRotF2C": 1,
           "recenterDelay": 260,
+          "vmPosTailMode": "fastEnd",
+          "vmPosTailTimer": 120,
+          "vmPosTailRatio": 0.7,
+          "vmPosTailSpeed": 0.5,
+          "vmRotTailMode": "fastEnd",
+          "vmRotTailTimer": 120,
+          "vmRotTailRatio": 0.7,
+          "vmRotTailSpeed": 1,
           "adsKickScale": 0.06,
           "swayAmount": 0.003,
           "swayRotAmount": 0.0035,
           "bobAmp": 0.014,
-          "fovPunch": 0.5
+          "bobLength": 1,
+          "pivotPitchY": 0,
+          "pivotPitchZ": 0,
+          "pivotYawY": 0,
+          "pivotYawZ": 0,
+          "pivotRollY": 0,
+          "pivotRollZ": 0,
+          "sightHeight": 0.145,
+          "sightOffsetZ": 0,
+          "viewmodelFov": 90
         }
       }
     ),
-    // SMG (DL): overrides relative to AR (COD)
+    // SMG (DL): overrides relative to AR (JE)
     'SMG (DL)': make(
       {
         "move": {
@@ -784,7 +984,24 @@ function buildFactoryPresets() {
           "adsFov": 60,
           "adsLerpSpeed": 11,
           "adsMode": "hold",
-          "hipBulletFollow": 0.15
+          "holoFollowsBullet": false,
+          "centerOffsetPitchRatio": 1,
+          "centerOffsetRollRatio": 1,
+          "centerOffsetReturnTime": 160,
+          "hipBulletFollow": 0.15,
+          "spreadHorizontal": 0,
+          "spreadVertical": 0,
+          "spreadAdsMult": 0.25,
+          "spreadApproachA": 1,
+          "spreadApproachB": 0,
+          "spreadApproachC": 1,
+          "holoRingSize": 1.3,
+          "holoRingThickness": 16,
+          "holoDotSize": 1.5,
+          "holoCrossLength": 16,
+          "useModelReticle": true,
+          "showImpactPoint": true,
+          "showCenterCross": true
         },
         "recoil": {
           "rpm": 570,
@@ -794,8 +1011,16 @@ function buildFactoryPresets() {
           "horizontalRange": 0.003,
           "horizontalFixed": 0,
           "kickSnappiness": 8,
+          "recoveryDelay": 140,
           "recoverySpeed": 15,
+          "recoveryFastRatio": 0.7,
+          "recoveryFastSpeed": 24,
+          "recoverySlowSpeed": 3.5,
+          "slowStartMode": "fastEnd",
+          "slowStartTimer": 120,
+          "slowDelay": 100,
           "crouchMult": 0.9,
+          "adsMult": 1,
           "curveStep": 45,
           "curveDecay": 2200,
           "vertCurve": [
@@ -812,26 +1037,71 @@ function buildFactoryPresets() {
           ]
         },
         "viewmodel": {
+          "viewmodelPosX": 0,
+          "viewmodelPosY": 0,
+          "viewmodelPosZ": 0,
+          "viewmodelAdsPosZ": 0,
           "kickZ": 0.06,
+          "viewmodelKickXMult": 1,
+          "viewmodelKickYMult": 1,
+          "viewmodelKickZMult": 1,
+          "randomKickX": 0,
+          "randomKickY": 0,
+          "randomKickZ": 0,
           "kickPitch": 0.055,
           "kickYaw": 0.03,
           "kickRoll": 0.045,
+          "viewmodelRecoilMult": 1,
           "randomPitch": 0.004,
           "randomYaw": 0.004,
           "randomRoll": 0.003,
           "kickTime": 28,
-          "returnTime": 150,
           "kickTimePos": 28,
           "returnTimePos": 150,
+          "envelopeRetargetRatio": 0.5,
+          "envelopeRetargetPos": true,
+          "envelopeRetargetRot": true,
+          "envelopeApproachPos": false,
+          "envelopeApproachRot": false,
+          "envelopeApproachFuncPos": "倒数逼近",
+          "envelopeApproachFuncRot": "倒数逼近",
+          "envelopeApproachPosF2A": 1,
+          "envelopeApproachPosF2B": 0,
+          "envelopeApproachPosF2C": 1,
+          "envelopeApproachRotF1A": 1,
+          "envelopeApproachRotF1B": 0,
+          "envelopeApproachRotF1C": 1,
+          "envelopeApproachRotF2A": 1,
+          "envelopeApproachRotF2B": 0,
+          "envelopeApproachRotF2C": 1,
+          "recenterDelay": 300,
+          "vmPosTailMode": "fastEnd",
+          "vmPosTailTimer": 120,
+          "vmPosTailRatio": 0.7,
+          "vmPosTailSpeed": 0.5,
+          "vmRotTailMode": "fastEnd",
+          "vmRotTailTimer": 120,
+          "vmRotTailRatio": 0.7,
+          "vmRotTailSpeed": 1,
           "adsKickScale": 0.1,
           "swayAmount": 0.0026,
           "swayRotAmount": 0.0032,
           "bobAmp": 0.012,
+          "bobLength": 1,
+          "pivotPitchY": 0,
+          "pivotPitchZ": 0,
+          "pivotYawY": 0,
+          "pivotYawZ": 0,
+          "pivotRollY": 0,
+          "pivotRollZ": 0,
+          "sightHeight": 0.145,
+          "sightOffsetZ": 0,
+          "viewmodelFov": 90,
           "fovPunch": 0.65
         }
       }
     ),
-    // SG (DL): overrides relative to AR (COD)
+    // SG (DL): overrides relative to AR (JE)
     'SG (DL)': make(
       {
         "move": {
@@ -846,7 +1116,25 @@ function buildFactoryPresets() {
           "hipFov": 90,
           "adsFov": 75,
           "adsLerpSpeed": 30,
-          "adsMode": "hold"
+          "adsMode": "hold",
+          "holoFollowsBullet": false,
+          "centerOffsetPitchRatio": 1,
+          "centerOffsetRollRatio": 1,
+          "centerOffsetReturnTime": 160,
+          "hipBulletFollow": 1,
+          "spreadHorizontal": 0,
+          "spreadVertical": 0,
+          "spreadAdsMult": 0.25,
+          "spreadApproachA": 1,
+          "spreadApproachB": 0,
+          "spreadApproachC": 1,
+          "holoRingSize": 1.3,
+          "holoRingThickness": 16,
+          "holoDotSize": 1.5,
+          "holoCrossLength": 16,
+          "useModelReticle": true,
+          "showImpactPoint": true,
+          "showCenterCross": true
         },
         "recoil": {
           "rpm": 95.4,
@@ -858,6 +1146,14 @@ function buildFactoryPresets() {
           "kickSnappiness": 52,
           "recoveryDelay": 320,
           "recoverySpeed": 4,
+          "recoveryFastRatio": 0.7,
+          "recoveryFastSpeed": 24,
+          "recoverySlowSpeed": 3.5,
+          "slowStartMode": "fastEnd",
+          "slowStartTimer": 120,
+          "slowDelay": 100,
+          "crouchMult": 1,
+          "adsMult": 1,
           "curveStep": 100,
           "curveDecay": 1200,
           "vertCurve": [
@@ -906,24 +1202,73 @@ function buildFactoryPresets() {
           ]
         },
         "viewmodel": {
+          "viewmodelPosX": 0,
+          "viewmodelPosY": 0,
+          "viewmodelPosZ": 0,
+          "viewmodelAdsPosZ": 0,
+          "kickZ": 0.055,
+          "viewmodelKickXMult": 1,
+          "viewmodelKickYMult": 1,
+          "viewmodelKickZMult": 1,
+          "randomKickX": 0,
+          "randomKickY": 0,
+          "randomKickZ": 0,
           "kickPitch": 0.16,
           "kickYaw": 0.06,
           "kickRoll": 0.1,
+          "viewmodelRecoilMult": 1,
           "randomPitch": 0.001,
           "randomYaw": 0.001,
           "randomRoll": 0.001,
+          "kickTime": 30,
           "returnTime": 260,
+          "kickTimePos": 30,
           "returnTimePos": 260,
+          "envelopeRetargetRatio": 0.5,
+          "envelopeRetargetPos": true,
+          "envelopeRetargetRot": true,
+          "envelopeApproachPos": false,
+          "envelopeApproachRot": false,
+          "envelopeApproachFuncPos": "倒数逼近",
+          "envelopeApproachFuncRot": "倒数逼近",
+          "envelopeApproachPosF2A": 1,
+          "envelopeApproachPosF2B": 0,
+          "envelopeApproachPosF2C": 1,
+          "envelopeApproachRotF1A": 1,
+          "envelopeApproachRotF1B": 0,
+          "envelopeApproachRotF1C": 1,
+          "envelopeApproachRotF2A": 1,
+          "envelopeApproachRotF2B": 0,
+          "envelopeApproachRotF2C": 1,
+          "recenterDelay": 300,
+          "vmPosTailMode": "fastEnd",
+          "vmPosTailTimer": 120,
+          "vmPosTailRatio": 0.7,
+          "vmPosTailSpeed": 0.5,
+          "vmRotTailMode": "fastEnd",
+          "vmRotTailTimer": 120,
+          "vmRotTailRatio": 0.7,
+          "vmRotTailSpeed": 1,
           "adsKickScale": 0.05,
           "swayAmount": 0.003,
           "swayRotAmount": 0.0004,
           "bobAmp": 0.023,
+          "bobLength": 1,
+          "pivotPitchY": 0,
+          "pivotPitchZ": 0,
+          "pivotYawY": 0,
+          "pivotYawZ": 0,
+          "pivotRollY": 0,
+          "pivotRollZ": 0,
+          "sightHeight": 0.145,
+          "sightOffsetZ": 0,
+          "viewmodelFov": 90,
           "fovPunch": 1.7
         }
       }
     ),
-    // AR (COD) factory = DEFAULT_CONFIG
-    'AR (COD)': structuredClone(DEFAULT_CONFIG)
+    // AR (JE) factory = DEFAULT_CONFIG
+    'AR (JE)': structuredClone(DEFAULT_CONFIG)
   };
 }
 
@@ -1030,7 +1375,7 @@ function initPresets() {
   for (const label of PRESET_LABELS) {
     PRESETS[label] = structuredClone(FACTORY_PRESETS[label]);
   }
-  // 本地旧版单配置（或本次启动的 CONFIG）作为 AR (COD) 的初始值，保留用户已有手感
+  // 本地旧版单配置（或本次启动的 CONFIG）作为开屏默认预设（AR (JE)）的初始值，保留用户已有手感
   PRESETS[LEGACY_SEED_PRESET] = structuredClone(CONFIG);
 
   if (PERSIST_CONFIG) {
@@ -2474,10 +2819,16 @@ const rotBC = fEnvelopeRot.add(approachViewRot, 'b', 0, 10, 0.001).name('起始�
 const rotCC = fEnvelopeRot.add(approachViewRot, 'c', 0, 10, 0.001).name('增长幅度 c');
 fEnvelopeRot.open();
 fEnvelope.add(CONFIG.viewmodel, 'envelopeApproachDecayTime', 0, 2000, 10).name('逼近衰减时间 (ms)');
+fEnvelope.add(CONFIG.viewmodel, 'approachTwoStage').name('逼近 x 二段回正');
+fEnvelope.add(CONFIG.viewmodel, 'approachFastRatio', 0, 1, 0.001).name('快速段结束剩余比例');
+fEnvelope.add(CONFIG.viewmodel, 'approachFastSpeedMult', 0.01, 10, 0.001).name('快速段速度倍率');
+fEnvelope.add(CONFIG.viewmodel, 'approachSlowSpeedMult', 0.01, 10, 0.001).name('慢速段速度倍率');
 fEnvelope.open();
 fViewmodel.add(CONFIG.viewmodel, 'recenterDelay', 0, 2000, 50).name('单段 drift 回正延迟 (ms)');
 const fVmTwoStage = fViewmodel.addFolder('枪模二段回正');
-fVmTwoStage.add(CONFIG.viewmodel, 'twoStageRecovery').name('启用枪模二段回正');
+fVmTwoStage.add(CONFIG.viewmodel, 'twoStageRecovery').name('启用枪模二段回正 (总开关)');
+fVmTwoStage.add(CONFIG.viewmodel, 'twoStageRecoveryPos').name('位移二段回正');
+fVmTwoStage.add(CONFIG.viewmodel, 'twoStageRecoveryRot').name('旋转二段回正');
 const fVmTailPos = fVmTwoStage.addFolder('位移尾段');
 fVmTailPos.add(CONFIG.viewmodel, 'vmPosTailMode', ['fastEnd', 'fastTimer', 'fastRatio']).name('起点判据');
 fVmTailPos.add(CONFIG.viewmodel, 'vmPosTailTimer', 0, 1000, 10).name('fastTimer 计时 (ms)');
@@ -2537,7 +2888,14 @@ const fAim = gui.addFolder('Aim (瞄准与视角)');
 fAim.add(CONFIG.aim, 'hipSensitivity', 0.0005, 0.006, 0.0001).name('鼠标灵敏度');
 fAim.add(CONFIG.aim, 'hipFov', 60, 110, 1).name('腰射 FOV');
 fAim.add(CONFIG.aim, 'adsFov', 30, 75, 1).name('开镜 FOV');
-fAim.add(CONFIG.aim, 'adsLerpSpeed', 5.0, 30.0, 1.0).name('开镜速度');
+fAim.add(CONFIG.aim, 'adsLerpSpeed', 5.0, 30.0, 1.0).name('开镜速度 (基准)');
+const fAdsMotion = fAim.addFolder('开镜二段动画');
+fAdsMotion.add(CONFIG.aim, 'adsRaiseSpeedMult', 0, 5, 0.001).name('开镜速度倍率');
+fAdsMotion.add(CONFIG.aim, 'adsLowerSpeedMult', 0, 5, 0.001).name('关镜速度倍率');
+fAdsMotion.add(CONFIG.aim, 'adsFastSpeedMult', 0, 5, 0.001).name('快速段速度倍率');
+fAdsMotion.add(CONFIG.aim, 'adsSlowSpeedMult', 0, 5, 0.001).name('慢速段速度倍率');
+fAdsMotion.add(CONFIG.aim, 'adsSegmentPos', 0.05, 0.95, 0.001).name('分段位置');
+fAdsMotion.open();
 fAim.add(CONFIG.aim, 'adsMode', ['hold', 'toggle']).name('开镜模式 (hold / toggle)');
 fAim.add(CONFIG.aim, 'holoFollowsBullet').name('全息准星跟随弹着点');
 fAim.add(CONFIG.aim, 'holoBulletFollow', 0.0, 1.0, 0.05).name('全息准星跟随权重');
@@ -2550,6 +2908,14 @@ fCenterOffset.add(CONFIG.aim, 'centerOffsetRollAttackTime', 10, 500, 1).name('�
 fCenterOffset.add(CONFIG.aim, 'centerOffsetReturnTime', 20, 1000, 1).name('回归时长 (ms)');
 fCenterOffset.open();
 fAim.add(CONFIG.aim, 'hipBulletFollow', 0.0, 1.0, 0.05).name('腰射跟随权重');
+const fSpread = fAim.addFolder('随机散布');
+fSpread.add(CONFIG.aim, 'spreadHorizontal', 0, 10, 0.001).name('水平散布角 (°)');
+fSpread.add(CONFIG.aim, 'spreadVertical', 0, 10, 0.001).name('垂直散布角 (°)');
+fSpread.add(CONFIG.aim, 'spreadAdsMult', 0, 2, 0.001).name('开镜散布倍率');
+fSpread.add(CONFIG.aim, 'spreadApproachA', 0, 10, 0.001).name('腰射逼近 a');
+fSpread.add(CONFIG.aim, 'spreadApproachB', 0, 10, 0.001).name('腰射逼近 b');
+fSpread.add(CONFIG.aim, 'spreadApproachC', 0, 10, 0.001).name('腰射逼近 c');
+fSpread.open();
 fAim.add(CONFIG.aim, 'holoRingDist', 5, 60, 1).name('外圈成像距离')
   .onChange(applyHoloRingDist);
 const reticleModeController = fAim.add(CONFIG.aim, 'useModelReticle').name('使用模型自带分化');
@@ -2733,8 +3099,36 @@ const actions = {
   exportAll() {
     // 导出全部预设，便于换浏览器 / 换设备后交回代码
     PRESETS[activePreset] = structuredClone(CONFIG);
-    const payload = { version: 1, active: activePreset, presets: PRESETS };
+    const payload = {
+      kind: 'repechage-presets',
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      active: activePreset,
+      presets: PRESETS
+    };
     copyText(JSON.stringify(payload, null, 2), '全部预设 JSON 已复制到剪贴板');
+  },
+  downloadAll() {
+    // 直接下载全部预设 JSON，供 tools/sync-defaults.mjs 自动读取
+    PRESETS[activePreset] = structuredClone(CONFIG);
+    const payload = {
+      kind: 'repechage-presets',
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      active: activePreset,
+      presets: PRESETS
+    };
+    const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `repechage-presets-${stamp}.json`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    showToast('全部预设 JSON 已下载');
   },
   async importAll() {
     // 优先从剪贴板一键导入；失败 / 为空时打开粘贴框
@@ -2751,6 +3145,7 @@ const actions = {
 gui.add(actions, 'reset').name('重置当前预设 (Reset Preset)');
 gui.add(actions, 'copy').name('复制当前参数 (Copy Config JSON)');
 gui.add(actions, 'exportAll').name('导出全部预设 (Export All Presets)');
+gui.add(actions, 'downloadAll').name('下载全部预设 (Download All Presets)');
 gui.add(actions, 'importAll').name('导入全部预设 (Import All Presets)');
 
 document.getElementById('im-read').addEventListener('click', async () => {
@@ -3206,8 +3601,79 @@ function updateAimRay() {
   raycaster.ray.direction.copy(hipRayDir).lerp(adsRayDir, adsT).normalize();
 }
 
+// 椭圆锥内截断正态散布：以预测落点为锥心，屏幕水平 / 垂直为椭圆轴。
+// 参数是椭圆锥半角（度），每轴 σ = 半角 / 2；超出 ±2σ 椭圆边界的样本拒绝重采样。
+// 仅真实开火使用；预测点、全息准星与 HUD 仍使用未散布的中心射线。
+let spreadGaussSpare = null;
+function gaussianSample() {
+  if (spreadGaussSpare !== null) {
+    const v = spreadGaussSpare;
+    spreadGaussSpare = null;
+    return v;
+  }
+  const u1 = Math.max(1e-12, Math.random());
+  const u2 = Math.random();
+  const mag = Math.sqrt(-2 * Math.log(u1));
+  const ang = 2 * Math.PI * u2;
+  spreadGaussSpare = mag * Math.sin(ang);
+  return mag * Math.cos(ang);
+}
+
+const spreadRight = new THREE.Vector3();
+const spreadUp = new THREE.Vector3();
+const spreadDir = new THREE.Vector3();
+
+// 腰射散布倍率：以逼近 x 为自变量，固定使用指数逼近函数 y = c + b - c·e^(-x/a)
+function spreadApproachMultiplier(x) {
+  return envelopeApproachY(
+    CONFIG.aim.spreadApproachA ?? 1,
+    CONFIG.aim.spreadApproachB ?? 0,
+    CONFIG.aim.spreadApproachC ?? 1,
+    Math.max(0, x),
+    APPROACH_FUNCS[1]
+  );
+}
+
+function applySpreadToRay() {
+  const baseH = THREE.MathUtils.clamp(CONFIG.aim.spreadHorizontal || 0, 0, 10);
+  const baseV = THREE.MathUtils.clamp(CONFIG.aim.spreadVertical || 0, 0, 10);
+  if (baseH <= 0 && baseV <= 0) return;
+
+  // 腰射倍率跟随逼近 x；开镜为固定倍率；开关镜过程中按 adsT 线性插值。
+  const hipMult = spreadApproachMultiplier(approachX);
+  const adsMult = Math.max(0, CONFIG.aim.spreadAdsMult || 0);
+  const mult = THREE.MathUtils.lerp(hipMult, adsMult, adsT);
+  const halfH = THREE.MathUtils.clamp(baseH * mult, 0, 10);
+  const halfV = THREE.MathUtils.clamp(baseV * mult, 0, 10);
+  if (halfH <= 0 && halfV <= 0) return;
+
+  let offsetH = 0;
+  let offsetV = 0;
+  let accepted = false;
+  for (let i = 0; i < 32; i++) {
+    offsetH = halfH > 0 ? gaussianSample() * halfH * 0.5 : 0;
+    offsetV = halfV > 0 ? gaussianSample() * halfV * 0.5 : 0;
+    const nx = halfH > 0 ? offsetH / halfH : 0;
+    const ny = halfV > 0 ? offsetV / halfV : 0;
+    if (nx * nx + ny * ny <= 1) {
+      accepted = true;
+      break;
+    }
+  }
+  if (!accepted) return;
+
+  spreadRight.setFromMatrixColumn(camera.matrixWorld, 0).normalize();
+  spreadUp.setFromMatrixColumn(camera.matrixWorld, 1).normalize();
+  spreadDir.copy(raycaster.ray.direction)
+    .addScaledVector(spreadRight, Math.tan(THREE.MathUtils.degToRad(offsetH)))
+    .addScaledVector(spreadUp, Math.tan(THREE.MathUtils.degToRad(offsetV)))
+    .normalize();
+  raycaster.ray.direction.copy(spreadDir);
+}
+
 function hitscan() {
   updateAimRay();
+  applySpreadToRay();
   const hits = raycaster.intersectObjects(collidables, false);
   if (!hits.length) return;
 
@@ -3478,11 +3944,8 @@ function fireShot() {
   }
   const vmRecoilOn = CONFIG.viewmodel.recoilEnabled !== false;
   shotCount++;
-  if (vmRecoilOn) {
-    approachX += 1;
-  } else {
-    approachX = 0;
-  }
+  // 逼近 x 常态运行：不受枪模后坐 / 包络逼近开关影响，供后坐逼近与散布共用
+  approachX += 1;
   approachDecayStartX = 0;
   approachDecayElapsed = 0;
   // 开火移速惩罚：每次开火只刷新持续时间，不叠加
@@ -3561,11 +4024,13 @@ function fireShot() {
     (Math.random() < 0.5 ? -1 : 1) * CONFIG.viewmodel.kickRoll * vmRecoil * approachRot
   ] : [0, 0, 0];
   const rotDriftNow = [driftPitch, driftYaw, driftRoll];
+  const useTwoStagePos = !!CONFIG.viewmodel.twoStageRecovery && CONFIG.viewmodel.twoStageRecoveryPos !== false;
+  const useTwoStageRot = !!CONFIG.viewmodel.twoStageRecovery && CONFIG.viewmodel.twoStageRecoveryRot !== false;
 
   for (let i = 0; i < 3; i++) {
     const tail = posTails[i];
     if (tail.active) {
-      tail.base = CONFIG.viewmodel.twoStageRecovery ? tail.value : 0;
+      tail.base = useTwoStagePos ? tail.value : 0;
       tail.active = false;
       tail.value = 0;
     }
@@ -3577,7 +4042,7 @@ function fireShot() {
   for (let i = 0; i < 3; i++) {
     const tail = rotTails[i];
     if (tail.active) {
-      tail.base = CONFIG.viewmodel.twoStageRecovery ? tail.value : 0;
+      tail.base = useTwoStageRot ? tail.value : 0;
       tail.active = false;
       tail.value = 0;
     }
@@ -3646,9 +4111,6 @@ function applyRecoilEnabled() {
 }
 
 function applyViewmodelRecoilEnabled() {
-  approachX = 0;
-  approachDecayStartX = 0;
-  approachDecayElapsed = 0;
   if (CONFIG.viewmodel.recoilEnabled) return;
   // 关闭枪模后坐：清空六个弹簧、drift、二段尾段与 FOV punch
   for (const spring of [springX, springY, springZ, springRotX, springRotY, springRotZ]) {
@@ -3671,7 +4133,8 @@ function applyViewmodelRecoilEnabled() {
 }
 
 function updateViewmodelTails(dt) {
-  const useTwoStage = !!CONFIG.viewmodel.twoStageRecovery;
+  const useTwoStagePos = !!CONFIG.viewmodel.twoStageRecovery && CONFIG.viewmodel.twoStageRecoveryPos !== false;
+  const useTwoStageRot = !!CONFIG.viewmodel.twoStageRecovery && CONFIG.viewmodel.twoStageRecoveryRot !== false;
   const posSprings = [springX, springY, springZ];
   const rotSprings = [springRotX, springRotY, springRotZ];
   const rotDrifts = [driftPitch, driftYaw, driftRoll];
@@ -3698,7 +4161,7 @@ function updateViewmodelTails(dt) {
     }
 
     tail.sinceShot += dt;
-    if (useTwoStage && !firing && tail.peak > 1e-9 && tail.sinceShot >= posAttack) {
+    if (useTwoStagePos && !firing && tail.peak > 1e-9 && tail.sinceShot >= posAttack) {
       const ratio = Math.abs(spring.value) / tail.peak;
       const mode = CONFIG.viewmodel.vmPosTailMode;
       let start = false;
@@ -3741,7 +4204,7 @@ function updateViewmodelTails(dt) {
     }
 
     tail.sinceShot += dt;
-    if (useTwoStage && !firing && tail.peak > 1e-9 && tail.sinceShot >= rotAttack) {
+    if (useTwoStageRot && !firing && tail.peak > 1e-9 && tail.sinceShot >= rotAttack) {
       const ratio = Math.abs(spring.value) / tail.peak;
       const mode = CONFIG.viewmodel.vmRotTailMode;
       let start = false;
@@ -3825,17 +4288,29 @@ function update(dt) {
     fireTime = Math.max(0, fireTime - CONFIG.recoil.curveDecay * dt);
   }
 
-  // 包络逼近 x：停火后按“逼近衰减时间”线性降到 0
+  // 包络逼近 x：常态运行，与逼近开关 / 枪模后坐开关解耦。
+  // 默认按 envelopeApproachDecayTime 线性降到 0；开启二段时先快速段后慢速段。
   if (!firing && approachX > 0) {
     if (approachDecayStartX <= 0) {
       approachDecayStartX = approachX;
       approachDecayElapsed = 0;
     }
-    const decaySec = Math.max(0.001, (CONFIG.viewmodel.envelopeApproachDecayTime ?? 400) / 1000);
-    approachDecayElapsed += dt;
-    const t = Math.min(1, approachDecayElapsed / decaySec);
-    approachX = approachDecayStartX * (1 - t);
-    if (t >= 1) {
+    if (CONFIG.viewmodel.approachTwoStage) {
+      const fastRatio = THREE.MathUtils.clamp(CONFIG.viewmodel.approachFastRatio ?? 0.3, 0, 1);
+      const fastThreshold = approachDecayStartX * fastRatio;
+      const decaySec = Math.max(0.001, (CONFIG.viewmodel.envelopeApproachDecayTime ?? 400) / 1000);
+      const baseSpeed = approachDecayStartX / decaySec;
+      const fastSpeed = baseSpeed * Math.max(0.0001, CONFIG.viewmodel.approachFastSpeedMult ?? 3);
+      const slowSpeed = baseSpeed * Math.max(0.0001, CONFIG.viewmodel.approachSlowSpeedMult ?? 0.5);
+      const speed = approachX > fastThreshold ? fastSpeed : slowSpeed;
+      approachX = Math.max(0, approachX - speed * dt);
+    } else {
+      const decaySec = Math.max(0.001, (CONFIG.viewmodel.envelopeApproachDecayTime ?? 400) / 1000);
+      approachDecayElapsed += dt;
+      const t = Math.min(1, approachDecayElapsed / decaySec);
+      approachX = approachDecayStartX * (1 - t);
+    }
+    if (approachX <= 1e-9) {
       approachX = 0;
       approachDecayStartX = 0;
       approachDecayElapsed = 0;
@@ -3846,9 +4321,10 @@ function update(dt) {
   }
   updateApproachDebug();
 
-  // 关闭二段时，随机 drift 仍用单段指数回正。
-  // 开启二段时，drift 会并入旋转尾段总值，由 updateViewmodelTails 处理。
-  if (!CONFIG.viewmodel.twoStageRecovery &&
+  // 关闭旋转二段时，随机 drift 仍用单段指数回正。
+  // 开启旋转二段时，drift 会并入旋转尾段总值，由 updateViewmodelTails 处理。
+  const useTwoStageRot = !!CONFIG.viewmodel.twoStageRecovery && CONFIG.viewmodel.twoStageRecoveryRot !== false;
+  if (!useTwoStageRot &&
       timeSinceLastShot * 1000 > CONFIG.viewmodel.recenterDelay) {
     const recenterRate = 7 / Math.max(0.02, CONFIG.viewmodel.returnTime / 1000);
     const recenterAlpha = 1 - Math.exp(-recenterRate * dt);
@@ -4034,8 +4510,27 @@ function update(dt) {
   camera.rotation.z += (tiltTarget - camera.rotation.z) * tiltAlpha;
 
   /* ---- 12.8 开镜过渡 / FOV ---- */
+  // 二段开镜：快速段推进到 adsSegmentPos，随后以较慢速度对准；
+  // 收镜对称：快速收回 70%，最后 30% 慢速回到腰射位置。
+  // 以 adsLerpSpeed 为基准换算成进度速度（等效时间常数 T = 3 / adsLerpSpeed）。
   const adsTarget = adsHeld ? 1 : 0;
-  adsT += (adsTarget - adsT) * (1 - Math.exp(-CONFIG.aim.adsLerpSpeed * dt));
+  const adsRaising = adsTarget > adsT;
+  const adsSegPos = THREE.MathUtils.clamp(CONFIG.aim.adsSegmentPos ?? 0.7, 0.001, 0.999);
+  const adsInFast = adsRaising ? adsT < adsSegPos : adsT > 1 - adsSegPos;
+  const adsDirMult = adsRaising
+    ? (CONFIG.aim.adsRaiseSpeedMult ?? 1)
+    : (CONFIG.aim.adsLowerSpeedMult ?? 1);
+  const adsSegMult = adsInFast
+    ? (CONFIG.aim.adsFastSpeedMult ?? 1)
+    : (CONFIG.aim.adsSlowSpeedMult ?? 1);
+  const adsRate = (CONFIG.aim.adsLerpSpeed / 3) * Math.max(0, adsDirMult) * Math.max(0, adsSegMult);
+  const adsStep = adsRate * dt;
+  if (adsRaising) {
+    adsT = Math.min(adsTarget, adsT + adsStep);
+  } else if (adsTarget < adsT) {
+    adsT = Math.max(adsTarget, adsT - adsStep);
+  }
+  adsT = THREE.MathUtils.clamp(adsT, 0, 1);
 
   fovPunch *= Math.exp(-18 * dt);
   if (fovPunch < 0.0005) fovPunch = 0;

@@ -42,18 +42,51 @@ python -m http.server 8000
 ## 调参
 
 1. ESC 解锁鼠标，拖动右上角面板滑块实时试手感。
-2. 满意后点 **Copy Config JSON**（当前预设）或 **Export All Presets**（全部 6 个预设）。
-3. 把 JSON 写回 `DEFAULT_CONFIG`（AR 预设的出厂值），其余预设可在 `FACTORY_PRESETS` 中调整；也可以直接把 Export All 的 JSON 交给 agent 处理。
+2. 满意后点 **Download All Presets**（直接下载 JSON）或 **Export All Presets**（复制到剪贴板）。
+3. 运行 `node tools/sync-defaults.mjs`，自动写回 `DEFAULT_CONFIG` / `FACTORY_PRESETS` 并同步 `guidelines/design.md`（见下一节）。
 4. 本地刷新确认，提交并 push。
 5. 线上约 30 秒后自动更新。
 
 面板改动会存进当前预设并实时保存（仅本地开发持久化）；不写回 `DEFAULT_CONFIG` / `FACTORY_PRESETS` 就不会成为线上默认值。
 
+## 同步浏览器调参到默认值
+
+本地调参保存在浏览器 `localStorage`，推送前用脚本写回源码默认值：
+
+1. 在本地开发页面（`localhost` / `127.0.0.1`）点 **Download All Presets**，会下载 `repechage-presets-<timestamp>.json`。也可以点 **Export All Presets** 复制到剪贴板。
+2. 运行：
+
+   ```bash
+   node tools/sync-defaults.mjs
+   ```
+
+   默认自动读取 Downloads 里最新的 `repechage-presets-*.json`；找不到时读剪贴板。也可以显式指定：
+
+   ```bash
+   node tools/sync-defaults.mjs --file presets.json
+   node tools/sync-defaults.mjs --downloads "D:/Downloads"
+   node tools/sync-defaults.mjs --clipboard
+   node tools/sync-defaults.mjs --stdin
+   ```
+3. 脚本会更新：
+   - `index.html` 的 `DEFAULT_CONFIG`（取浏览器里的 `AR (JE)`）与 `FACTORY_PRESETS`（其余预设相对 JE 的差异）；
+   - `guidelines/design.md` 的 2.1 默认 JSON 与 2.3 预设覆盖表。
+4. 用 `git diff` 检查后提交、推送。
+
+其他参数：
+
+```bash
+node tools/sync-defaults.mjs --dry-run   # 只报告会改什么，不写文件
+node tools/sync-defaults.mjs --check     # 不写文件；有差异时退出码 1
+```
+
+> 脚本会保留 `DEFAULT_CONFIG` 里已有的行尾注释；首次运行可能会重排 `buildFactoryPresets` 与 design.md 2.3 表格，之后重复运行是幂等的。
+
 **注意**：localStorage 按「浏览器 + 地址（协议/端口）」隔离。用 Firefox 调的参数不会出现在 Chrome 里，换浏览器/换端口后请在原页面点 **Export All Presets** 再交接。
 
 ## 部署
 
-GitHub Pages：`main` 分支 / 仓库根目录。
+GitHub Pages：`main` 分支 / 仓库根目录。推送前如果本地浏览器调过参，先在页面点 **Download All Presets**，运行 `node tools/sync-defaults.mjs` 写回默认值，确认 `git diff` 后再提交。
 
 ```bash
 git add index.html gun.glb
@@ -84,6 +117,7 @@ index.html            # 全部 HTML / CSS / JS
 gun.glb               # M4 + XPS2/EOTech 枪模（GLTFLoader 加载，含 PBR 贴图）
 guidelines/design.md  # 当前实现设计（唯一事实）
 guidelines/fps.md     # 早期需求文档（历史参考）
+tools/sync-defaults.mjs # 浏览器调参 → 默认值同步脚本
 README.md             # 本文件
 AGENTS.md             # 给 AI / 自动化 agent 的项目约束
 handoffs/             # 历史 handoff（全部保留；命名与索引见 handoffs/README.md）
