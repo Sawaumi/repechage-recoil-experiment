@@ -334,7 +334,7 @@ const DEFAULT_CONFIG = {
     recoveryFastSpeed: 14, // 快速段回正速度 (1/s)
     recoverySlowSpeed: 3.8, // 缓慢段回正速度 (1/s)
     slowStartMode: "fastTimer", // 慢速段起点：fastEnd / fastTimer / fastRatio
-    slowStartTimer: 240, // fastTimer 模式：快速段计时 (ms)
+    slowStartTimer: 260, // fastTimer 模式：快速段计时 (ms)
     slowStartRatio: 0.7, // fastRatio 模式：快速段完成比例 (0..1)
     slowDelay: 0, // 慢速段独立延迟 (ms)
     crouchMult: 0.8, // 下蹲后坐力倍率
@@ -366,6 +366,7 @@ const DEFAULT_CONFIG = {
   },
   viewmodel: {
     recoilEnabled: true, // 总开关：枪模后坐
+    accumulateRecoil: true, // 累计枪模后坐：包络不变，包络逼近改为累计偏移
     viewmodelPosX: -0.151, // 腰射枪模位置偏移 X (m)
     viewmodelPosY: 0.004, // 腰射枪模位置偏移 Y (m)
     viewmodelPosZ: 0.169, // 腰射枪模位置偏移 Z (m)
@@ -377,13 +378,13 @@ const DEFAULT_CONFIG = {
     kickZ: 0.0432, // 枪身后座位移 Z (m)
     viewmodelKickXMult: 0.143, // 位移 X 独立倍率
     viewmodelKickYMult: 0.143, // 位移 Y 独立倍率
-    viewmodelKickZMult: 0.784, // 位移 Z 独立倍率
+    viewmodelKickZMult: 0.438, // 位移 Z 独立倍率
     randomKickX: 0.0027, // 位移随机范围 X (m/发，±)
     randomKickY: 0.0032, // 位移随机范围 Y (m/发，±)
     randomKickZ: 0.0036, // 位移随机范围 Z (m/发，±)
-    kickPitch: 0.0952, // 枪体俯仰后座 (rad，向上)
-    kickYaw: 0.025, // 枪体偏航后座 (rad，随机左右)
-    kickRoll: 0.0162, // 枪体滚转后座 (rad，随机左右)
+    kickPitch: 0.0701, // 枪体俯仰后座 (rad，向上)
+    kickYaw: 0.0162, // 枪体偏航后座 (rad，随机左右)
+    kickRoll: 0.0263, // 枪体滚转后座 (rad，随机左右)
     viewmodelRecoilMult: 0.2, // 其余后坐力倍率（旋转与随机漂移）
     randomPitch: 0.0025, // 俯仰随机扰动范围 (rad/发，累积不回归)
     randomYaw: 0.0012, // 偏航随机扰动范围 (rad/发)
@@ -402,15 +403,15 @@ const DEFAULT_CONFIG = {
     envelopeApproachPosF1A: 1, // 位移 倒数逼近 增长系数 a
     envelopeApproachPosF1B: 0, // 位移 倒数逼近 起始倍率 b
     envelopeApproachPosF1C: 1, // 位移 倒数逼近 增长幅度 c
-    envelopeApproachPosF2A: 6.549, // 位移 指数逼近 增长系数 a
-    envelopeApproachPosF2B: 0.5, // 位移 指数逼近 起始倍率 b
-    envelopeApproachPosF2C: 2.221, // 位移 指数逼近 增长幅度 c
+    envelopeApproachPosF2A: 10.844, // 位移 指数逼近 增长系数 a
+    envelopeApproachPosF2B: 0.328, // 位移 指数逼近 起始倍率 b
+    envelopeApproachPosF2C: 1.77, // 位移 指数逼近 增长幅度 c
     envelopeApproachRotF1A: 10, // 旋转 倒数逼近 增长系数 a
     envelopeApproachRotF1B: 0.2, // 旋转 倒数逼近 起始倍率 b
     envelopeApproachRotF1C: 5, // 旋转 倒数逼近 增长幅度 c
-    envelopeApproachRotF2A: 4.836, // 旋转 指数逼近 增长系数 a
+    envelopeApproachRotF2A: 11.98, // 旋转 指数逼近 增长系数 a
     envelopeApproachRotF2B: 0.238, // 旋转 指数逼近 起始倍率 b
-    envelopeApproachRotF2C: 1.049, // 旋转 指数逼近 增长幅度 c
+    envelopeApproachRotF2C: 1.32, // 旋转 指数逼近 增长幅度 c
     envelopeApproachDecayTime: 400, // 停火后 x 线性降到 0 的用时 (ms)
     approachTwoStage: false, // 包络逼近 x 二段回正（关闭 = 按 decayTime 线性）
     approachFastRatio: 0.3, // 快速段结束时的剩余比例（相对本次衰减起始 x）
@@ -428,7 +429,7 @@ const DEFAULT_CONFIG = {
     vmRotTailTimer: 60, // 旋转 fastTimer 计时 (ms)
     vmRotTailRatio: 0.195, // 旋转 fastRatio：当前值 / 本发峰值
     vmRotTailSpeed: 1.06, // 旋转尾段固定速度 (rad/s)
-    adsKickScale: 0.4, // ADS 时枪模扰动保留比例（瞄具回中，仅留微小扰动）
+    adsKickScale: 0.5, // ADS 时枪模扰动保留比例（瞄具回中，仅留微小扰动）
     swayAmount: 0.0024, // 甩枪惯性幅度
     swayRotAmount: 0.003, // 甩枪时枪模的偏转角幅度（带动机瞄在画面内偏转）
     swayMax: 0.04, // 甩枪最大偏移
@@ -577,6 +578,7 @@ function buildFactoryPresets() {
           ]
         },
         "viewmodel": {
+          "accumulateRecoil": false,
           "viewmodelPosX": 0,
           "viewmodelPosY": 0,
           "viewmodelPosZ": 0,
@@ -743,6 +745,7 @@ function buildFactoryPresets() {
           ]
         },
         "viewmodel": {
+          "accumulateRecoil": false,
           "viewmodelPosX": 0,
           "viewmodelPosY": 0,
           "viewmodelPosZ": 0,
@@ -904,6 +907,7 @@ function buildFactoryPresets() {
           ]
         },
         "viewmodel": {
+          "accumulateRecoil": false,
           "viewmodelPosX": 0,
           "viewmodelPosY": 0,
           "viewmodelPosZ": 0,
@@ -916,6 +920,7 @@ function buildFactoryPresets() {
           "randomKickY": 0,
           "randomKickZ": 0,
           "kickPitch": 0.04,
+          "kickYaw": 0.025,
           "kickRoll": 0.035,
           "viewmodelRecoilMult": 1,
           "randomPitch": 0.003,
@@ -1037,6 +1042,7 @@ function buildFactoryPresets() {
           ]
         },
         "viewmodel": {
+          "accumulateRecoil": false,
           "viewmodelPosX": 0,
           "viewmodelPosY": 0,
           "viewmodelPosZ": 0,
@@ -1202,6 +1208,7 @@ function buildFactoryPresets() {
           ]
         },
         "viewmodel": {
+          "accumulateRecoil": false,
           "viewmodelPosX": 0,
           "viewmodelPosY": 0,
           "viewmodelPosZ": 0,
@@ -2581,6 +2588,8 @@ let rotSwayY = 0;
 let driftPitch = 0;   // 随机扰动累积（不回归，停火后回正）
 let driftYaw = 0;
 let driftRoll = 0;
+let approachSignYaw = 1;   // 累计后座：最近一发的偏航方向
+let approachSignRoll = 1;  // 累计后座：最近一发的滚转方向
 let bobPhase = 0;
 
 let pendingPitch = 0;
@@ -2797,6 +2806,7 @@ setupCurveEditor(fCurve);
 
 const fViewmodel = gui.addFolder('Viewmodel (枪模弹簧与反馈)');
 const vmRecoilEnabledController = fViewmodel.add(CONFIG.viewmodel, 'recoilEnabled').name('启用枪模后坐');
+fViewmodel.add(CONFIG.viewmodel, 'accumulateRecoil').name('累计枪模后坐');
 const fVmPos = fViewmodel.addFolder('Viewmodel 位置 (腰射)');
 fVmPos.add(CONFIG.viewmodel, 'viewmodelPosX', -0.5, 0.5, 0.001).name('腰射位置 X (m)');
 fVmPos.add(CONFIG.viewmodel, 'viewmodelPosY', -0.5, 0.5, 0.001).name('腰射位置 Y (m)');
@@ -2837,14 +2847,14 @@ fEnvelope.add(CONFIG.viewmodel, 'envelopeRetargetRot').name('重绘旧包络终�
 fEnvelope.add(CONFIG.viewmodel, 'envelopeApproachPos').name('包络逼近 (位移)');
 const fEnvelopePos = fEnvelope.addFolder('位移逼近参数');
 const posFuncC = fEnvelopePos.add(CONFIG.viewmodel, 'envelopeApproachFuncPos', APPROACH_FUNCS).name('逼近函数');
-const posAC = fEnvelopePos.add(approachViewPos, 'a', 0, 10, 0.001).name('增长系数 a');
+const posAC = fEnvelopePos.add(approachViewPos, 'a', 0, 42, 0.001).name('增长系数 a');
 const posBC = fEnvelopePos.add(approachViewPos, 'b', 0, 10, 0.001).name('起始倍率 b');
 const posCC = fEnvelopePos.add(approachViewPos, 'c', 0, 10, 0.001).name('增长幅度 c');
 fEnvelopePos.open();
 fEnvelope.add(CONFIG.viewmodel, 'envelopeApproachRot').name('包络逼近 (旋转)');
 const fEnvelopeRot = fEnvelope.addFolder('旋转逼近参数');
 const rotFuncC = fEnvelopeRot.add(CONFIG.viewmodel, 'envelopeApproachFuncRot', APPROACH_FUNCS).name('逼近函数');
-const rotAC = fEnvelopeRot.add(approachViewRot, 'a', 0, 10, 0.001).name('增长系数 a');
+const rotAC = fEnvelopeRot.add(approachViewRot, 'a', 0, 42, 0.001).name('增长系数 a');
 const rotBC = fEnvelopeRot.add(approachViewRot, 'b', 0, 10, 0.001).name('起始倍率 b');
 const rotCC = fEnvelopeRot.add(approachViewRot, 'c', 0, 10, 0.001).name('增长幅度 c');
 fEnvelopeRot.open();
@@ -4022,16 +4032,20 @@ function fireShot() {
   const kickYMult = Math.max(0, CONFIG.viewmodel.viewmodelKickYMult ?? 1);
   const kickZMult = Math.max(0, CONFIG.viewmodel.viewmodelKickZMult ?? 1);
   const x = Math.max(1, approachX);
+  const accumulateRecoil = !!CONFIG.viewmodel.accumulateRecoil;
   const posFunc = currentApproachFunc('pos');
   const rotFunc = currentApproachFunc('rot');
   const posApproachParams = getApproachParams('pos', posFunc);
   const rotApproachParams = getApproachParams('rot', rotFunc);
-  const approachPos = CONFIG.viewmodel.envelopeApproachPos
+  const approachPosRaw = CONFIG.viewmodel.envelopeApproachPos
     ? envelopeApproachY(posApproachParams.a, posApproachParams.b, posApproachParams.c, x, posFunc)
     : 1;
-  const approachRot = CONFIG.viewmodel.envelopeApproachRot
+  const approachRotRaw = CONFIG.viewmodel.envelopeApproachRot
     ? envelopeApproachY(rotApproachParams.a, rotApproachParams.b, rotApproachParams.c, x, rotFunc)
     : 1;
+  // 累计后座模式：每发包络保持基础值，包络逼近只改变整体累计偏移（见 update）。
+  const approachPos = accumulateRecoil ? 1 : approachPosRaw;
+  const approachRot = accumulateRecoil ? 1 : approachRotRaw;
   const posAttack = CONFIG.viewmodel.kickTimePos;
   const posRelease = CONFIG.viewmodel.returnTimePos * approachPos;
   const rotAttack = CONFIG.viewmodel.kickTime;
@@ -4048,10 +4062,14 @@ function fireShot() {
     CONFIG.viewmodel.kickY * kickYMult * approachPos + kickRandomY,
     CONFIG.viewmodel.kickZ * kickZMult * approachPos + kickRandomZ
   ] : [0, 0, 0];
+  const yawSign = Math.random() < 0.5 ? -1 : 1;
+  const rollSign = Math.random() < 0.5 ? -1 : 1;
+  approachSignYaw = yawSign;
+  approachSignRoll = rollSign;
   const rotAmounts = vmRecoilOn ? [
     CONFIG.viewmodel.kickPitch * vmRecoil * approachRot,
-    (Math.random() < 0.5 ? -1 : 1) * CONFIG.viewmodel.kickYaw * vmRecoil * approachRot,
-    (Math.random() < 0.5 ? -1 : 1) * CONFIG.viewmodel.kickRoll * vmRecoil * approachRot
+    yawSign * CONFIG.viewmodel.kickYaw * vmRecoil * approachRot,
+    rollSign * CONFIG.viewmodel.kickRoll * vmRecoil * approachRot
   ] : [0, 0, 0];
   const rotDriftNow = [driftPitch, driftYaw, driftRoll];
   const useTwoStagePos = !!CONFIG.viewmodel.twoStageRecovery && CONFIG.viewmodel.twoStageRecoveryPos !== false;
@@ -4638,9 +4656,42 @@ function update(dt) {
   // 开镜时反解并补偿枪模扰动：net kick = spring * kickScale（仅留微小扰动）。
   // 三个旋转轴各自围绕自己的 Pivot 旋转：X 俯仰、Y 偏航、Z 滚转。
   const kickScale = THREE.MathUtils.lerp(1, CONFIG.viewmodel.adsKickScale, adsT);
-  const kickX = (springRotX.value + driftPitch) * kickScale;
-  const kickY = (springRotY.value + driftYaw) * kickScale;
-  const kickZ = (springRotZ.value + driftRoll) * kickScale;
+
+  // 累计后座：包络本身保持基础值，包络逼近只把整体基准偏移到 y(x)-b。
+  // 包络起点/终点因此在世界空间里落在当前累计位置上，而每发的起伏形状不变。
+  let accPosX = 0;
+  let accPosY = 0;
+  let accPosZ = 0;
+  let accRotX = 0;
+  let accRotY = 0;
+  let accRotZ = 0;
+  if (CONFIG.viewmodel.accumulateRecoil && CONFIG.viewmodel.recoilEnabled !== false && approachX > 0) {
+    const accX = Math.max(0, approachX);
+    const posFunc = currentApproachFunc('pos');
+    const rotFunc = currentApproachFunc('rot');
+    const posParams = getApproachParams('pos', posFunc);
+    const rotParams = getApproachParams('rot', rotFunc);
+    const posMult = CONFIG.viewmodel.envelopeApproachPos
+      ? Math.max(0, envelopeApproachY(posParams.a, posParams.b, posParams.c, accX, posFunc) - posParams.b)
+      : 0;
+    const rotMult = CONFIG.viewmodel.envelopeApproachRot
+      ? Math.max(0, envelopeApproachY(rotParams.a, rotParams.b, rotParams.c, accX, rotFunc) - rotParams.b)
+      : 0;
+    const vmRecoilMult = Math.max(0, CONFIG.viewmodel.viewmodelRecoilMult ?? 1);
+    const kickXMult = Math.max(0, CONFIG.viewmodel.viewmodelKickXMult ?? 1);
+    const kickYMult = Math.max(0, CONFIG.viewmodel.viewmodelKickYMult ?? 1);
+    const kickZMult = Math.max(0, CONFIG.viewmodel.viewmodelKickZMult ?? 1);
+    accPosX = CONFIG.viewmodel.kickX * kickXMult * posMult * kickScale;
+    accPosY = CONFIG.viewmodel.kickY * kickYMult * posMult * kickScale;
+    accPosZ = CONFIG.viewmodel.kickZ * kickZMult * posMult * kickScale;
+    accRotX = CONFIG.viewmodel.kickPitch * vmRecoilMult * rotMult * kickScale;
+    accRotY = approachSignYaw * CONFIG.viewmodel.kickYaw * vmRecoilMult * rotMult * kickScale;
+    accRotZ = approachSignRoll * CONFIG.viewmodel.kickRoll * vmRecoilMult * rotMult * kickScale;
+  }
+
+  const kickX = (springRotX.value + driftPitch) * kickScale + accRotX;
+  const kickY = (springRotY.value + driftYaw) * kickScale + accRotY;
+  const kickZ = (springRotZ.value + driftRoll) * kickScale + accRotZ;
 
   PIVOT_PITCH.set(
     GUN_PIVOT.x + (CONFIG.viewmodel.pivotPitchX || 0),
@@ -4673,9 +4724,9 @@ function update(dt) {
   pivotOffset.sub(PIVOT_PITCH).applyMatrix4(kickRotX).add(PIVOT_PITCH);
 
   gun.position.set(
-    baseX + swayX + bobX + springX.value * kickScale + pivotOffset.x,
-    baseY + swayY + bobY + springY.value * kickScale + pivotOffset.y,
-    baseZ + springZ.value * kickScale + pivotOffset.z
+    baseX + swayX + bobX + springX.value * kickScale + accPosX + pivotOffset.x,
+    baseY + swayY + bobY + springY.value * kickScale + accPosY + pivotOffset.y,
+    baseZ + springZ.value * kickScale + accPosZ + pivotOffset.z
   );
   gun.rotation.set(
     THREE.MathUtils.lerp(hipRot.x, 0, adsT) + kickX,

@@ -105,7 +105,7 @@ AR (JE) 的出厂默认（`DEFAULT_CONFIG`）：
     "recoveryFastSpeed": 14,
     "recoverySlowSpeed": 3.8,
     "slowStartMode": "fastTimer",
-    "slowStartTimer": 240,
+    "slowStartTimer": 260,
     "slowStartRatio": 0.7,
     "slowDelay": 0,
     "crouchMult": 0.8,
@@ -182,6 +182,7 @@ AR (JE) 的出厂默认（`DEFAULT_CONFIG`）：
   },
   "viewmodel": {
     "recoilEnabled": true,
+    "accumulateRecoil": true,
     "viewmodelPosX": -0.151,
     "viewmodelPosY": 0.004,
     "viewmodelPosZ": 0.169,
@@ -193,13 +194,13 @@ AR (JE) 的出厂默认（`DEFAULT_CONFIG`）：
     "kickZ": 0.0432,
     "viewmodelKickXMult": 0.143,
     "viewmodelKickYMult": 0.143,
-    "viewmodelKickZMult": 0.784,
+    "viewmodelKickZMult": 0.438,
     "randomKickX": 0.0027,
     "randomKickY": 0.0032,
     "randomKickZ": 0.0036,
-    "kickPitch": 0.0952,
-    "kickYaw": 0.025,
-    "kickRoll": 0.0162,
+    "kickPitch": 0.0701,
+    "kickYaw": 0.0162,
+    "kickRoll": 0.0263,
     "viewmodelRecoilMult": 0.2,
     "randomPitch": 0.0025,
     "randomYaw": 0.0012,
@@ -218,15 +219,15 @@ AR (JE) 的出厂默认（`DEFAULT_CONFIG`）：
     "envelopeApproachPosF1A": 1,
     "envelopeApproachPosF1B": 0,
     "envelopeApproachPosF1C": 1,
-    "envelopeApproachPosF2A": 6.549,
-    "envelopeApproachPosF2B": 0.5,
-    "envelopeApproachPosF2C": 2.221,
+    "envelopeApproachPosF2A": 10.844,
+    "envelopeApproachPosF2B": 0.328,
+    "envelopeApproachPosF2C": 1.77,
     "envelopeApproachRotF1A": 10,
     "envelopeApproachRotF1B": 0.2,
     "envelopeApproachRotF1C": 5,
-    "envelopeApproachRotF2A": 4.836,
+    "envelopeApproachRotF2A": 11.98,
     "envelopeApproachRotF2B": 0.238,
-    "envelopeApproachRotF2C": 1.049,
+    "envelopeApproachRotF2C": 1.32,
     "envelopeApproachDecayTime": 400,
     "approachTwoStage": false,
     "approachFastRatio": 0.3,
@@ -244,7 +245,7 @@ AR (JE) 的出厂默认（`DEFAULT_CONFIG`）：
     "vmRotTailTimer": 60,
     "vmRotTailRatio": 0.195,
     "vmRotTailSpeed": 1.06,
-    "adsKickScale": 0.4,
+    "adsKickScale": 0.5,
     "swayAmount": 0.0024,
     "swayRotAmount": 0.003,
     "swayMax": 0.04,
@@ -329,7 +330,7 @@ AR (JE) 的出厂默认（`DEFAULT_CONFIG`）：
 | move | `walkSpeed 5.9`、`crouchSpeed 2.7`、`adsSpeedMult 0.6`、`accel 55`、`friction 12`、`standHeight 1.8`、`strafeTiltMax 0.018` |
 | aim | `hipSensitivity 0.001`、`hipFov 100`、`adsFov 50`、`adsLerpSpeed 9`、`adsMode hold`、`holoBulletFollow 0`、`centerOffsetPitchRatio 1`、`centerOffsetRollRatio 1`、`centerOffsetReturnTime 160`、`hipBulletFollow 1`、`spreadHorizontal 0`、`spreadVertical 0`、`spreadAdsMult 0.25`、`spreadApproachA 1`、`spreadApproachB 0`、`spreadApproachC 1`、`holoRingSize 1.3`、`holoRingThickness 16`、`holoDotSize 1.5`、`holoCrossLength 16`、`useModelReticle true`、`showImpactPoint true`、`showCenterCross true` |
 | recoil | `firstShotMult 2.1`、`verticalKick 0.013`、`verticalRandom 0.003`、`horizontalRange 0.006`、`horizontalFixed 0.002`、`kickSnappiness 14`、`recoveryDelay 120`、`recoverySpeed 9.5`、`recoveryFastRatio 0.7`、`recoveryFastSpeed 24`、`recoverySlowSpeed 3.5`、`slowStartMode fastEnd`、`slowStartTimer 120`、`slowDelay 100`、`adsMult 0.9`、`curveStep 60`、`curveDecay 1800`、`vertCurve [{0,1.9},{180,1.25},{400,1.1},{650,0.9},{1000,0.75}]`、`horizCurve [{0,-0.2},{150,0.6},{320,1.1},{520,0.4},{800,0.15}]` |
-| viewmodel | `viewmodelPosX 0`、`viewmodelPosY 0`、`viewmodelPosZ 0`、`viewmodelAdsPosZ 0`、`kickZ 0.07`、`viewmodelKickXMult 1`、`viewmodelKickYMult 1`、`viewmodelKickZMult 1`、`randomKickX 0`、`randomKickY 0`、`randomKickZ 0`、`kickPitch 0.09`、`kickYaw 0.03`、`kickRoll 0.045`、`viewmodelRecoilMult 1`、`randomPitch 0.004`、`randomYaw 0.004`、`randomRoll 0.003`、`kickTime 35`、`returnTime 190`、`kickTimePos 35`、`returnTimePos 190`、`envelopeRetargetRatio 0.5`、`envelopeRetargetPos true`、`envelopeRetargetRot true`、`envelopeApproachPos false`、`envelopeApproachRot false`、`envelopeApproachFuncPos 倒数逼近`、`envelopeApproachFuncRot 倒数逼近`、`envelopeApproachPosF2A 1`、`envelopeApproachPosF2B 0`、`envelopeApproachPosF2C 1`、`envelopeApproachRotF1A 1`、`envelopeApproachRotF1B 0`、`envelopeApproachRotF1C 1`、`envelopeApproachRotF2A 1`、`envelopeApproachRotF2B 0`、`envelopeApproachRotF2C 1`、`recenterDelay 350`、`vmPosTailMode fastEnd`、`vmPosTailTimer 120`、`vmPosTailRatio 0.7`、`vmPosTailSpeed 0.5`、`vmRotTailMode fastEnd`、`vmRotTailTimer 120`、`vmRotTailRatio 0.7`、`vmRotTailSpeed 1`、`adsKickScale 0.12`、`swayAmount 0.002`、`swayRotAmount 0.0025`、`bobAmp 0.012`、`bobLength 1`、`pivotPitchY 0`、`pivotPitchZ 0`、`pivotYawY 0`、`pivotYawZ 0`、`pivotRollY 0`、`pivotRollZ 0`、`sightHeight 0.145`、`sightOffsetZ 0`、`viewmodelFov 90`、`fovPunch 0.8` |
+| viewmodel | `accumulateRecoil false`、`viewmodelPosX 0`、`viewmodelPosY 0`、`viewmodelPosZ 0`、`viewmodelAdsPosZ 0`、`kickZ 0.07`、`viewmodelKickXMult 1`、`viewmodelKickYMult 1`、`viewmodelKickZMult 1`、`randomKickX 0`、`randomKickY 0`、`randomKickZ 0`、`kickPitch 0.09`、`kickYaw 0.03`、`kickRoll 0.045`、`viewmodelRecoilMult 1`、`randomPitch 0.004`、`randomYaw 0.004`、`randomRoll 0.003`、`kickTime 35`、`returnTime 190`、`kickTimePos 35`、`returnTimePos 190`、`envelopeRetargetRatio 0.5`、`envelopeRetargetPos true`、`envelopeRetargetRot true`、`envelopeApproachPos false`、`envelopeApproachRot false`、`envelopeApproachFuncPos 倒数逼近`、`envelopeApproachFuncRot 倒数逼近`、`envelopeApproachPosF2A 1`、`envelopeApproachPosF2B 0`、`envelopeApproachPosF2C 1`、`envelopeApproachRotF1A 1`、`envelopeApproachRotF1B 0`、`envelopeApproachRotF1C 1`、`envelopeApproachRotF2A 1`、`envelopeApproachRotF2B 0`、`envelopeApproachRotF2C 1`、`recenterDelay 350`、`vmPosTailMode fastEnd`、`vmPosTailTimer 120`、`vmPosTailRatio 0.7`、`vmPosTailSpeed 0.5`、`vmRotTailMode fastEnd`、`vmRotTailTimer 120`、`vmRotTailRatio 0.7`、`vmRotTailSpeed 1`、`adsKickScale 0.12`、`swayAmount 0.002`、`swayRotAmount 0.0025`、`bobAmp 0.012`、`bobLength 1`、`pivotPitchY 0`、`pivotPitchZ 0`、`pivotYawY 0`、`pivotYawZ 0`、`pivotRollY 0`、`pivotRollZ 0`、`sightHeight 0.145`、`sightOffsetZ 0`、`viewmodelFov 90`、`fovPunch 0.8` |
 
 **AR (COD)** — 以 AR (JE) 为基准的 COD 风格 AR 变体：
 
@@ -337,7 +338,7 @@ AR (JE) 的出厂默认（`DEFAULT_CONFIG`）：
 | :--- | :--- |
 | aim | `hipFov 105`、`adsFov 45`、`holoFollowsBullet false`、`centerOffsetPitchRatio 1`、`centerOffsetRollRatio 1`、`centerOffsetReturnTime 160`、`hipBulletFollow 1`、`spreadHorizontal 0`、`spreadVertical 0`、`spreadAdsMult 0.25`、`spreadApproachA 1`、`spreadApproachB 0`、`spreadApproachC 1`、`holoRingSize 1.3`、`holoRingThickness 16`、`holoDotSize 1.5`、`holoCrossLength 16`、`useModelReticle true`、`showImpactPoint true`、`showCenterCross true` |
 | recoil | `rpm 850`、`firstShotMult 1.85`、`verticalKick 0.008`、`verticalRandom 0.004`、`horizontalRange 0.002`、`horizontalFixed -0.004`、`kickSnappiness 9`、`recoveryDelay 140`、`recoveryFastRatio 0.7`、`recoveryFastSpeed 24`、`recoverySlowSpeed 3.5`、`slowStartMode fastEnd`、`slowStartTimer 120`、`slowDelay 100`、`crouchMult 1`、`adsMult 1`、`curveStep 30`、`vertCurve [{0,1.8586291297007416},{621.9660161420015,0.39291330111228806},{785.4975589411198,1.0539302502648304},{999.0897781073149,0.697998046875}]`、`horizCurve [{0,-0.2935273768538136},{87.98546822651358,-0.0901375463453391},{131.37138774464697,1.4861336400953389},{238.16749732774457,1.3335912672139831},{251.51701102563177,0.011557368908898358},{331.61409321295497,-0.0901375463453391},{358.3131206087293,-1.2596290717690675},{438.41020279605254,-1.3613239870233045},{455.09709491841147,-0.19183246159957656}]` |
-| viewmodel | `viewmodelPosX 0`、`viewmodelPosY 0`、`viewmodelPosZ 0`、`viewmodelAdsPosZ 0`、`kickZ 0.055`、`viewmodelKickXMult 1`、`viewmodelKickYMult 1`、`viewmodelKickZMult 1`、`randomKickX 0`、`randomKickY 0`、`randomKickZ 0`、`kickPitch 0.06`、`kickYaw 0.02`、`kickRoll 0.03`、`viewmodelRecoilMult 1`、`randomPitch 0.003`、`randomYaw 0.003`、`randomRoll 0.002`、`kickTime 30`、`returnTime 160`、`kickTimePos 30`、`returnTimePos 160`、`envelopeRetargetRatio 0.5`、`envelopeRetargetPos true`、`envelopeRetargetRot true`、`envelopeApproachPos false`、`envelopeApproachRot false`、`envelopeApproachFuncPos 倒数逼近`、`envelopeApproachFuncRot 倒数逼近`、`envelopeApproachPosF2A 1`、`envelopeApproachPosF2B 0`、`envelopeApproachPosF2C 1`、`envelopeApproachRotF1A 1`、`envelopeApproachRotF1B 0`、`envelopeApproachRotF1C 1`、`envelopeApproachRotF2A 1`、`envelopeApproachRotF2B 0`、`envelopeApproachRotF2C 1`、`recenterDelay 300`、`vmPosTailMode fastEnd`、`vmPosTailTimer 120`、`vmPosTailRatio 0.7`、`vmPosTailSpeed 0.5`、`vmRotTailMode fastEnd`、`vmRotTailTimer 120`、`vmRotTailRatio 0.7`、`vmRotTailSpeed 1`、`adsKickScale 0.08`、`bobLength 1`、`pivotPitchY 0`、`pivotPitchZ 0`、`pivotYawY 0`、`pivotYawZ 0`、`pivotRollY 0`、`pivotRollZ 0`、`sightHeight 0.145`、`sightOffsetZ 0`、`viewmodelFov 90`、`fovPunch 0.6` |
+| viewmodel | `accumulateRecoil false`、`viewmodelPosX 0`、`viewmodelPosY 0`、`viewmodelPosZ 0`、`viewmodelAdsPosZ 0`、`kickZ 0.055`、`viewmodelKickXMult 1`、`viewmodelKickYMult 1`、`viewmodelKickZMult 1`、`randomKickX 0`、`randomKickY 0`、`randomKickZ 0`、`kickPitch 0.06`、`kickYaw 0.02`、`kickRoll 0.03`、`viewmodelRecoilMult 1`、`randomPitch 0.003`、`randomYaw 0.003`、`randomRoll 0.002`、`kickTime 30`、`returnTime 160`、`kickTimePos 30`、`returnTimePos 160`、`envelopeRetargetRatio 0.5`、`envelopeRetargetPos true`、`envelopeRetargetRot true`、`envelopeApproachPos false`、`envelopeApproachRot false`、`envelopeApproachFuncPos 倒数逼近`、`envelopeApproachFuncRot 倒数逼近`、`envelopeApproachPosF2A 1`、`envelopeApproachPosF2B 0`、`envelopeApproachPosF2C 1`、`envelopeApproachRotF1A 1`、`envelopeApproachRotF1B 0`、`envelopeApproachRotF1C 1`、`envelopeApproachRotF2A 1`、`envelopeApproachRotF2B 0`、`envelopeApproachRotF2C 1`、`recenterDelay 300`、`vmPosTailMode fastEnd`、`vmPosTailTimer 120`、`vmPosTailRatio 0.7`、`vmPosTailSpeed 0.5`、`vmRotTailMode fastEnd`、`vmRotTailTimer 120`、`vmRotTailRatio 0.7`、`vmRotTailSpeed 1`、`adsKickScale 0.08`、`bobLength 1`、`pivotPitchY 0`、`pivotPitchZ 0`、`pivotYawY 0`、`pivotYawZ 0`、`pivotRollY 0`、`pivotRollZ 0`、`sightHeight 0.145`、`sightOffsetZ 0`、`viewmodelFov 90`、`fovPunch 0.6` |
 
 **SMG (TTF2)** — 高射速、低单发后坐、高机动，开启跟枪减抖：
 
@@ -346,7 +347,7 @@ AR (JE) 的出厂默认（`DEFAULT_CONFIG`）：
 | move | `walkSpeed 9`、`crouchSpeed 3.6`、`adsSpeedMult 0.75`、`accel 80`、`friction 10`、`strafeTiltMax 0.025` |
 | aim | `hipSensitivity 0.0014`、`hipFov 110`、`adsFov 56`、`adsLerpSpeed 13`、`adsMode hold`、`holoFollowsBullet false`、`centerOffsetPitchRatio 1`、`centerOffsetRollRatio 1`、`centerOffsetReturnTime 160`、`hipBulletFollow 1`、`spreadHorizontal 0`、`spreadVertical 0`、`spreadAdsMult 0.25`、`spreadApproachA 1`、`spreadApproachB 0`、`spreadApproachC 1`、`holoRingSize 1.3`、`holoRingThickness 16`、`holoDotSize 1.5`、`holoCrossLength 16`、`useModelReticle true`、`showImpactPoint true`、`showCenterCross true` |
 | recoil | `rpm 1080`、`verticalKick 0.011`、`verticalRandom 0`、`horizontalRange 0.003`、`horizontalFixed 0.002`、`kickSnappiness 12`、`recoveryDelay 60`、`recoverySpeed 14`、`recoveryFastRatio 0.7`、`recoveryFastSpeed 24`、`recoverySlowSpeed 3.5`、`slowStartMode fastEnd`、`slowStartTimer 120`、`slowDelay 100`、`adsMult 0.9`、`smoothingEnabled true`、`smoothingThreshold 11`、`smoothingMult 0.7`、`curveStep 35`、`curveDecay 2600`、`vertCurve [{0,1.2},{121.35925247123157,1.4098624536546611},{400,1},{700,0.8},{1000,0.7}]`、`horizCurve [{0,-0.2},{84.64808980204177,0.3166421146716103},{300,0.8},{500,0.3}]` |
-| viewmodel | `viewmodelPosX 0`、`viewmodelPosY 0`、`viewmodelPosZ 0`、`viewmodelAdsPosZ 0`、`kickZ 0.04`、`viewmodelKickXMult 1`、`viewmodelKickYMult 1`、`viewmodelKickZMult 1`、`randomKickX 0`、`randomKickY 0`、`randomKickZ 0`、`kickPitch 0.04`、`kickRoll 0.035`、`viewmodelRecoilMult 1`、`randomPitch 0.003`、`randomYaw 0.004`、`randomRoll 0.003`、`kickTime 24`、`returnTime 130`、`kickTimePos 24`、`returnTimePos 130`、`envelopeRetargetRatio 0.5`、`envelopeRetargetPos true`、`envelopeRetargetRot true`、`envelopeApproachPos false`、`envelopeApproachRot false`、`envelopeApproachFuncPos 倒数逼近`、`envelopeApproachFuncRot 倒数逼近`、`envelopeApproachPosF2A 1`、`envelopeApproachPosF2B 0`、`envelopeApproachPosF2C 1`、`envelopeApproachRotF1A 1`、`envelopeApproachRotF1B 0`、`envelopeApproachRotF1C 1`、`envelopeApproachRotF2A 1`、`envelopeApproachRotF2B 0`、`envelopeApproachRotF2C 1`、`recenterDelay 260`、`vmPosTailMode fastEnd`、`vmPosTailTimer 120`、`vmPosTailRatio 0.7`、`vmPosTailSpeed 0.5`、`vmRotTailMode fastEnd`、`vmRotTailTimer 120`、`vmRotTailRatio 0.7`、`vmRotTailSpeed 1`、`adsKickScale 0.06`、`swayAmount 0.003`、`swayRotAmount 0.0035`、`bobAmp 0.014`、`bobLength 1`、`pivotPitchY 0`、`pivotPitchZ 0`、`pivotYawY 0`、`pivotYawZ 0`、`pivotRollY 0`、`pivotRollZ 0`、`sightHeight 0.145`、`sightOffsetZ 0`、`viewmodelFov 90` |
+| viewmodel | `accumulateRecoil false`、`viewmodelPosX 0`、`viewmodelPosY 0`、`viewmodelPosZ 0`、`viewmodelAdsPosZ 0`、`kickZ 0.04`、`viewmodelKickXMult 1`、`viewmodelKickYMult 1`、`viewmodelKickZMult 1`、`randomKickX 0`、`randomKickY 0`、`randomKickZ 0`、`kickPitch 0.04`、`kickYaw 0.025`、`kickRoll 0.035`、`viewmodelRecoilMult 1`、`randomPitch 0.003`、`randomYaw 0.004`、`randomRoll 0.003`、`kickTime 24`、`returnTime 130`、`kickTimePos 24`、`returnTimePos 130`、`envelopeRetargetRatio 0.5`、`envelopeRetargetPos true`、`envelopeRetargetRot true`、`envelopeApproachPos false`、`envelopeApproachRot false`、`envelopeApproachFuncPos 倒数逼近`、`envelopeApproachFuncRot 倒数逼近`、`envelopeApproachPosF2A 1`、`envelopeApproachPosF2B 0`、`envelopeApproachPosF2C 1`、`envelopeApproachRotF1A 1`、`envelopeApproachRotF1B 0`、`envelopeApproachRotF1C 1`、`envelopeApproachRotF2A 1`、`envelopeApproachRotF2B 0`、`envelopeApproachRotF2C 1`、`recenterDelay 260`、`vmPosTailMode fastEnd`、`vmPosTailTimer 120`、`vmPosTailRatio 0.7`、`vmPosTailSpeed 0.5`、`vmRotTailMode fastEnd`、`vmRotTailTimer 120`、`vmRotTailRatio 0.7`、`vmRotTailSpeed 1`、`adsKickScale 0.06`、`swayAmount 0.003`、`swayRotAmount 0.0035`、`bobAmp 0.014`、`bobLength 1`、`pivotPitchY 0`、`pivotPitchZ 0`、`pivotYawY 0`、`pivotYawZ 0`、`pivotRollY 0`、`pivotRollZ 0`、`sightHeight 0.145`、`sightOffsetZ 0`、`viewmodelFov 90` |
 
 **SMG (DL)** — 中高射速、枪模晃动更强：
 
@@ -355,7 +356,7 @@ AR (JE) 的出厂默认（`DEFAULT_CONFIG`）：
 | move | `walkSpeed 7`、`crouchSpeed 3.4`、`adsSpeedMult 1`、`accel 95`、`friction 10.5`、`standHeight 1.68` |
 | aim | `hipSensitivity 0.0012`、`hipFov 90`、`adsFov 60`、`adsLerpSpeed 11`、`adsMode hold`、`holoFollowsBullet false`、`centerOffsetPitchRatio 1`、`centerOffsetRollRatio 1`、`centerOffsetReturnTime 160`、`hipBulletFollow 0.15`、`spreadHorizontal 0`、`spreadVertical 0`、`spreadAdsMult 0.25`、`spreadApproachA 1`、`spreadApproachB 0`、`spreadApproachC 1`、`holoRingSize 1.3`、`holoRingThickness 16`、`holoDotSize 1.5`、`holoCrossLength 16`、`useModelReticle true`、`showImpactPoint true`、`showCenterCross true` |
 | recoil | `rpm 570`、`firstShotMult 1`、`verticalKick 0.007`、`verticalRandom 0.002`、`horizontalRange 0.003`、`horizontalFixed 0`、`kickSnappiness 8`、`recoveryDelay 140`、`recoverySpeed 15`、`recoveryFastRatio 0.7`、`recoveryFastSpeed 24`、`recoverySlowSpeed 3.5`、`slowStartMode fastEnd`、`slowStartTimer 120`、`slowDelay 100`、`crouchMult 0.9`、`adsMult 1`、`curveStep 45`、`curveDecay 2200`、`vertCurve [{785.497559,1.05393}]`、`horizCurve [{518.507285,0.1641}]` |
-| viewmodel | `viewmodelPosX 0`、`viewmodelPosY 0`、`viewmodelPosZ 0`、`viewmodelAdsPosZ 0`、`kickZ 0.06`、`viewmodelKickXMult 1`、`viewmodelKickYMult 1`、`viewmodelKickZMult 1`、`randomKickX 0`、`randomKickY 0`、`randomKickZ 0`、`kickPitch 0.055`、`kickYaw 0.03`、`kickRoll 0.045`、`viewmodelRecoilMult 1`、`randomPitch 0.004`、`randomYaw 0.004`、`randomRoll 0.003`、`kickTime 28`、`kickTimePos 28`、`returnTimePos 150`、`envelopeRetargetRatio 0.5`、`envelopeRetargetPos true`、`envelopeRetargetRot true`、`envelopeApproachPos false`、`envelopeApproachRot false`、`envelopeApproachFuncPos 倒数逼近`、`envelopeApproachFuncRot 倒数逼近`、`envelopeApproachPosF2A 1`、`envelopeApproachPosF2B 0`、`envelopeApproachPosF2C 1`、`envelopeApproachRotF1A 1`、`envelopeApproachRotF1B 0`、`envelopeApproachRotF1C 1`、`envelopeApproachRotF2A 1`、`envelopeApproachRotF2B 0`、`envelopeApproachRotF2C 1`、`recenterDelay 300`、`vmPosTailMode fastEnd`、`vmPosTailTimer 120`、`vmPosTailRatio 0.7`、`vmPosTailSpeed 0.5`、`vmRotTailMode fastEnd`、`vmRotTailTimer 120`、`vmRotTailRatio 0.7`、`vmRotTailSpeed 1`、`adsKickScale 0.1`、`swayAmount 0.0026`、`swayRotAmount 0.0032`、`bobAmp 0.012`、`bobLength 1`、`pivotPitchY 0`、`pivotPitchZ 0`、`pivotYawY 0`、`pivotYawZ 0`、`pivotRollY 0`、`pivotRollZ 0`、`sightHeight 0.145`、`sightOffsetZ 0`、`viewmodelFov 90`、`fovPunch 0.65` |
+| viewmodel | `accumulateRecoil false`、`viewmodelPosX 0`、`viewmodelPosY 0`、`viewmodelPosZ 0`、`viewmodelAdsPosZ 0`、`kickZ 0.06`、`viewmodelKickXMult 1`、`viewmodelKickYMult 1`、`viewmodelKickZMult 1`、`randomKickX 0`、`randomKickY 0`、`randomKickZ 0`、`kickPitch 0.055`、`kickYaw 0.03`、`kickRoll 0.045`、`viewmodelRecoilMult 1`、`randomPitch 0.004`、`randomYaw 0.004`、`randomRoll 0.003`、`kickTime 28`、`kickTimePos 28`、`returnTimePos 150`、`envelopeRetargetRatio 0.5`、`envelopeRetargetPos true`、`envelopeRetargetRot true`、`envelopeApproachPos false`、`envelopeApproachRot false`、`envelopeApproachFuncPos 倒数逼近`、`envelopeApproachFuncRot 倒数逼近`、`envelopeApproachPosF2A 1`、`envelopeApproachPosF2B 0`、`envelopeApproachPosF2C 1`、`envelopeApproachRotF1A 1`、`envelopeApproachRotF1B 0`、`envelopeApproachRotF1C 1`、`envelopeApproachRotF2A 1`、`envelopeApproachRotF2B 0`、`envelopeApproachRotF2C 1`、`recenterDelay 300`、`vmPosTailMode fastEnd`、`vmPosTailTimer 120`、`vmPosTailRatio 0.7`、`vmPosTailSpeed 0.5`、`vmRotTailMode fastEnd`、`vmRotTailTimer 120`、`vmRotTailRatio 0.7`、`vmRotTailSpeed 1`、`adsKickScale 0.1`、`swayAmount 0.0026`、`swayRotAmount 0.0032`、`bobAmp 0.012`、`bobLength 1`、`pivotPitchY 0`、`pivotPitchZ 0`、`pivotYawY 0`、`pivotYawZ 0`、`pivotRollY 0`、`pivotRollZ 0`、`sightHeight 0.145`、`sightOffsetZ 0`、`viewmodelFov 90`、`fovPunch 0.65` |
 
 **SG (DL)** — 低射速、重单发后坐、强枪模冲击的霰弹枪：
 
@@ -364,7 +365,7 @@ AR (JE) 的出厂默认（`DEFAULT_CONFIG`）：
 | move | `walkSpeed 6`、`crouchSpeed 2.4`、`accel 60`、`standHeight 2.2`、`strafeTiltMax 0.024` |
 | aim | `hipSensitivity 0.0012`、`hipFov 90`、`adsFov 75`、`adsLerpSpeed 30`、`adsMode hold`、`holoFollowsBullet false`、`centerOffsetPitchRatio 1`、`centerOffsetRollRatio 1`、`centerOffsetReturnTime 160`、`hipBulletFollow 1`、`spreadHorizontal 0`、`spreadVertical 0`、`spreadAdsMult 0.25`、`spreadApproachA 1`、`spreadApproachB 0`、`spreadApproachC 1`、`holoRingSize 1.3`、`holoRingThickness 16`、`holoDotSize 1.5`、`holoCrossLength 16`、`useModelReticle true`、`showImpactPoint true`、`showCenterCross true` |
 | recoil | `rpm 95.4`、`firstShotMult 1`、`verticalKick 0.06`、`verticalRandom 0.01`、`horizontalRange 0.04`、`horizontalFixed 0`、`kickSnappiness 52`、`recoveryDelay 320`、`recoverySpeed 4`、`recoveryFastRatio 0.7`、`recoveryFastSpeed 24`、`recoverySlowSpeed 3.5`、`slowStartMode fastEnd`、`slowStartTimer 120`、`slowDelay 100`、`crouchMult 1`、`adsMult 1`、`curveStep 100`、`curveDecay 1200`、`vertCurve [{0,2.2},{100,1.6},{300,1.2},{600,1},{1000,0.8}]`、`horizCurve [{0,0.4},{150,-0.3},{350,0.5},{600,0.2},{1000,0.1}]` |
-| viewmodel | `viewmodelPosX 0`、`viewmodelPosY 0`、`viewmodelPosZ 0`、`viewmodelAdsPosZ 0`、`kickZ 0.055`、`viewmodelKickXMult 1`、`viewmodelKickYMult 1`、`viewmodelKickZMult 1`、`randomKickX 0`、`randomKickY 0`、`randomKickZ 0`、`kickPitch 0.16`、`kickYaw 0.06`、`kickRoll 0.1`、`viewmodelRecoilMult 1`、`randomPitch 0.001`、`randomYaw 0.001`、`randomRoll 0.001`、`kickTime 30`、`returnTime 260`、`kickTimePos 30`、`returnTimePos 260`、`envelopeRetargetRatio 0.5`、`envelopeRetargetPos true`、`envelopeRetargetRot true`、`envelopeApproachPos false`、`envelopeApproachRot false`、`envelopeApproachFuncPos 倒数逼近`、`envelopeApproachFuncRot 倒数逼近`、`envelopeApproachPosF2A 1`、`envelopeApproachPosF2B 0`、`envelopeApproachPosF2C 1`、`envelopeApproachRotF1A 1`、`envelopeApproachRotF1B 0`、`envelopeApproachRotF1C 1`、`envelopeApproachRotF2A 1`、`envelopeApproachRotF2B 0`、`envelopeApproachRotF2C 1`、`recenterDelay 300`、`vmPosTailMode fastEnd`、`vmPosTailTimer 120`、`vmPosTailRatio 0.7`、`vmPosTailSpeed 0.5`、`vmRotTailMode fastEnd`、`vmRotTailTimer 120`、`vmRotTailRatio 0.7`、`vmRotTailSpeed 1`、`adsKickScale 0.05`、`swayAmount 0.003`、`swayRotAmount 0.0004`、`bobAmp 0.023`、`bobLength 1`、`pivotPitchY 0`、`pivotPitchZ 0`、`pivotYawY 0`、`pivotYawZ 0`、`pivotRollY 0`、`pivotRollZ 0`、`sightHeight 0.145`、`sightOffsetZ 0`、`viewmodelFov 90`、`fovPunch 1.7` |
+| viewmodel | `accumulateRecoil false`、`viewmodelPosX 0`、`viewmodelPosY 0`、`viewmodelPosZ 0`、`viewmodelAdsPosZ 0`、`kickZ 0.055`、`viewmodelKickXMult 1`、`viewmodelKickYMult 1`、`viewmodelKickZMult 1`、`randomKickX 0`、`randomKickY 0`、`randomKickZ 0`、`kickPitch 0.16`、`kickYaw 0.06`、`kickRoll 0.1`、`viewmodelRecoilMult 1`、`randomPitch 0.001`、`randomYaw 0.001`、`randomRoll 0.001`、`kickTime 30`、`returnTime 260`、`kickTimePos 30`、`returnTimePos 260`、`envelopeRetargetRatio 0.5`、`envelopeRetargetPos true`、`envelopeRetargetRot true`、`envelopeApproachPos false`、`envelopeApproachRot false`、`envelopeApproachFuncPos 倒数逼近`、`envelopeApproachFuncRot 倒数逼近`、`envelopeApproachPosF2A 1`、`envelopeApproachPosF2B 0`、`envelopeApproachPosF2C 1`、`envelopeApproachRotF1A 1`、`envelopeApproachRotF1B 0`、`envelopeApproachRotF1C 1`、`envelopeApproachRotF2A 1`、`envelopeApproachRotF2B 0`、`envelopeApproachRotF2C 1`、`recenterDelay 300`、`vmPosTailMode fastEnd`、`vmPosTailTimer 120`、`vmPosTailRatio 0.7`、`vmPosTailSpeed 0.5`、`vmRotTailMode fastEnd`、`vmRotTailTimer 120`、`vmRotTailRatio 0.7`、`vmRotTailSpeed 1`、`adsKickScale 0.05`、`swayAmount 0.003`、`swayRotAmount 0.0004`、`bobAmp 0.023`、`bobLength 1`、`pivotPitchY 0`、`pivotPitchZ 0`、`pivotYawY 0`、`pivotYawZ 0`、`pivotRollY 0`、`pivotRollZ 0`、`sightHeight 0.145`、`sightOffsetZ 0`、`viewmodelFov 90`、`fovPunch 1.7` |
 
 - 位移与旋转计时拆分后，各预设的 `kickTimePos` / `returnTimePos` 以 2.3 表列出的覆盖值为准；未列出的字段继承 AR (JE)。
 - 切换预设会保留每个预设各自的调参（内存 + 本地存储）；`Reset Preset` 只重置当前预设。
@@ -611,10 +612,15 @@ bobY = |sin(phase)| * bobScale
 - 包络逼近：位移 / 旋转分别由 `envelopeApproachPos` / `envelopeApproachRot` 开关，并各自选择函数 `envelopeApproachFuncPos` / `envelopeApproachFuncRot`：
   - 倒数逼近：`y = c + b - c·a/(x + a)`。
   - 指数逼近：`y = c + b - c·e^(-x/a)`。
-- `a` 为增长系数，`b` 为起始倍率（x=0），`c` 为增长幅度，`c+b` 为最大倍率。`a` / `b` / `c` 均可调 0–10、步长 0.001；`a=0` 时直接取最大值 `c+b`。位移 / 旋转 × 函数 1 / 函数 2 各自独立保存 a/b/c，切换函数不会覆盖另一套参数。
+- `a` 为增长系数，`b` 为起始倍率（x=0），`c` 为增长幅度，`c+b` 为最大倍率。`a` 可调 0–42，`b` / `c` 可调 0–10，步长均为 0.001；`a=0` 时直接取最大值 `c+b`。位移 / 旋转 × 函数 1 / 函数 2 各自独立保存 a/b/c，切换函数不会覆盖另一套参数。
 - `x` 为当前连发发数，每次开火 +1；停火后按 `envelopeApproachDecayTime`（ms）线性降到 0。`y` 乘本次 kick 值与回归时间，上升时间不变。开启任一逼近开关时，HUD 显示当前 `x` 与对应轴的 `y`。
 - 逼近 x 常态运行：无论 `envelopeApproachPos` / `envelopeApproachRot` 是否开启、`viewmodel.recoilEnabled` 是否关闭，`fireShot` 都会让 x +1，停火后照常衰减；因此散布等其它使用 x 的功能不受这些开关影响。
 - 逼近 x 二段回正（`approachTwoStage`，默认关闭）：开启后停火衰减改为快速段 + 慢速段。以本次衰减起始 x 与 `envelopeApproachDecayTime` 换算基准速度 `v0 = 起始 x / (decayTime/1000)`；x 先以 `v0 × approachFastSpeedMult` 下降，直到剩余 ≤ `approachFastRatio × 起始 x`，再以 `v0 × approachSlowSpeedMult` 降到 0。默认 0.3 / 3 / 0.5 时总耗时约 `0.83 × decayTime`。关闭时保持 `envelopeApproachDecayTime` 线性衰减。
+- 累计枪模后座（`accumulateRecoil`，默认关闭）：开启后每发 kick 包络的金额与回归时间保持基础值（不再乘 `approachPos` / `approachRot`），包络逼近改为整体基准偏移：
+  - 基准偏移 = 基础 kick × `(y(x) - b)`；`y` 使用对应轴的逼近函数与 a/b/c，`b` 为起始倍率，因此 x=0 时偏移为 0。
+  - 该偏移同时加到枪模位移与旋转；每发包络的起点 / 终点因此落在当前累计位置上，而包络本身的起伏形状不变。
+  - 偏航 / 滚转的累计方向取最近一发的随机方向；位移与旋转基准都乘 `adsKickScale`，并分别受 `envelopeApproachPos` / `envelopeApproachRot` 开关约束。
+  - 停火后基准随 `approachX` 一起衰减；关闭该开关时基准立即归零。
 - 包络合成使用带符号加法：负向 kick 直接与当前包络相减，不会先归零再跳变，因此负向偏航 / 滚转会反向平滑过渡。
 - 每次开火：
   1. **三轴位移**：`springX.kick(kickX * viewmodelKickXMult × approachPos + rand(-randomKickX, randomKickX))`、`springY` / `springZ` 同理；三个倍率互相独立，且**不受** `viewmodelRecoilMult` 影响。随机量在乘完轴倍率与 `approachPos` 后相加，单发范围严格为 `(-randomKick*, +randomKick*)`。
@@ -766,7 +772,7 @@ raycaster.setFromCamera(rayTarget, camera)
 
 `new GUI({ title: '手感调参面板 (ESC解锁调节)', width: 320 })`；`maxHeight: 100vh`、纵向滚动；对 `pointerdown / mousedown / click / contextmenu / wheel` 阻止冒泡（**不拦截 mouseup**，否则滑块会黏住）。
 
-六个文件夹，共 **125 个滑块 + 20 个复选框 + 9 个下拉 + 1 个曲线编辑器**：
+六个文件夹，共 **125 个滑块 + 21 个复选框 + 9 个下拉 + 1 个曲线编辑器**：
 
 - 悬浮任意控件时，在鼠标旁显示该控件对应的代码路径（如 `CONFIG.viewmodel.kickZ`）；位移 / 旋转逼近的 a/b/c 显示当前所选函数实际写入的键（如 `CONFIG.viewmodel.envelopeApproachPosF1A`）。
 
@@ -823,6 +829,7 @@ raycaster.setFromCamera(rayTarget, camera)
 | 参数 | 名称 | min | max | step |
 | :--- | :--- | :---: | :---: | :---: |
 | `recoilEnabled` | 启用枪模后坐 | — | — | 复选框 |
+| `accumulateRecoil` | 累计枪模后坐 | — | — | 复选框 |
 | `viewmodelPosX` | 腰射位置 X (m) | -0.5 | 0.5 | 0.001 |
 | `viewmodelPosY` | 腰射位置 Y (m) | -0.5 | 0.5 | 0.001 |
 | `viewmodelPosZ` | 腰射位置 Z (m) | -0.5 | 0.5 | 0.001 |
@@ -854,10 +861,14 @@ raycaster.setFromCamera(rayTarget, camera)
 | `envelopeRetargetRot` | 重绘旧包络终点 (旋转) | — | — | 复选框 |
 | `envelopeApproachPos` | 包络逼近 (位移) | — | — | 复选框 |
 | `envelopeApproachFuncPos` | 逼近函数 (位移) | — | — | 下拉 |
-| `envelopeApproachPos{A,B,C}` | 增长系数 a / 起始倍率 b / 增长幅度 c (位移) | 0 | 10 | 0.001 |
+| `envelopeApproachPosA` | 增长系数 a (位移) | 0 | 42 | 0.001 |
+| `envelopeApproachPosB` | 起始倍率 b (位移) | 0 | 10 | 0.001 |
+| `envelopeApproachPosC` | 增长幅度 c (位移) | 0 | 10 | 0.001 |
 | `envelopeApproachRot` | 包络逼近 (旋转) | — | — | 复选框 |
 | `envelopeApproachFuncRot` | 逼近函数 (旋转) | — | — | 下拉 |
-| `envelopeApproachRot{A,B,C}` | 增长系数 a / 起始倍率 b / 增长幅度 c (旋转) | 0 | 10 | 0.001 |
+| `envelopeApproachRotA` | 增长系数 a (旋转) | 0 | 42 | 0.001 |
+| `envelopeApproachRotB` | 起始倍率 b (旋转) | 0 | 10 | 0.001 |
+| `envelopeApproachRotC` | 增长幅度 c (旋转) | 0 | 10 | 0.001 |
 | `envelopeApproachDecayTime` | 逼近衰减时间 (ms) | 0 | 2000 | 10 |
 | `approachTwoStage` | 逼近 x 二段回正 | — | — | 复选框 |
 | `approachFastRatio` | 快速段结束剩余比例 | 0 | 1 | 0.001 |
@@ -975,6 +986,7 @@ raycaster.setFromCamera(rayTarget, camera)
 - GLB 自带分化是固定在镜片上的贴图，不参与 `holoFollowsBullet` 的弹着点跟随；需要跟随效果时关闭 `useModelReticle`，使用页面可调分化。
 - 开镜二段通过分段线性进度实现，位置连续但速率在分段点跳变；`adsSegmentPos` 同时用于开镜与关镜（关镜的切换点为 `1 - adsSegmentPos`）。散布倍率按 `adsT` 线性插值，因此同样继承该二段动画的进度。
 - `kickTime` / `returnTime` 控制旋转三轴，`kickTimePos` / `returnTimePos` 控制位移三轴，单位均为 ms；回归只作用于后座弹簧，随机扰动累积不回归。`twoStageRecovery = false` 或 `twoStageRecoveryRot = false` 时，drift 在 `recenterDelay` 后以 `returnTime` 的时标单段回正；开启旋转二段时 drift 并入旋转尾段总值。
+- 累计后座是“基准偏移”而不是逐发求和：偏移幅度由 `(y(x) - b)` 决定，最大约 `c × 基础 kick`；偏航 / 滚转方向取最近一发的随机方向。这样既能体现连发累计，也不会无限走偏。
 - 枪模二段回正是每轴总值：一段为默认包络，满足起点判据后二段按固定线性速度到 0；位移速度 m/s、旋转速度 rad/s。旋转总值包含 spring + drift，二段触发时两者合并。新开火打断尾段时，旧尾段值冻结为 `base`，新包络叠加在 `base` 上，下一次二段再一起线性回 0。`twoStageRecoveryPos` / `twoStageRecoveryRot` 分别控制位移 / 旋转是否进入二段。
 - 六轴后座包络为线性叠加，不设单发上限；旧包络重绘由位移 / 旋转开关分别控制，开火时旧包络会在 `envelopeRetargetRatio × 新包络时长` 处归零。包络逼近的 `x` 常态运行（不受逼近开关与枪模后坐开关影响），停火后默认按 `envelopeApproachDecayTime` 线性衰减，开启 `approachTwoStage` 时改为快速段 + 慢速段；因此连发节奏会影响下一发的幅度、回归时长与散布倍率。
 - 负向 kick 使用带符号减法合成，与当前包络直接相加，不会先归零再跳变。
@@ -990,7 +1002,7 @@ raycaster.setFromCamera(rayTarget, camera)
 推送前逐项确认，并更新本文件：
 
 1. 行为 / 参数 / 默认值是否与第 2.1 节一致；
-2. 面板滑块数量与范围是否与第 13 节一致（当前 125 滑块 + 20 复选框 + 9 下拉 + 曲线编辑器），六个预设是否与 2.3 节一致；
+2. 面板滑块数量与范围是否与第 13 节一致（当前 125 滑块 + 21 复选框 + 9 下拉 + 曲线编辑器），六个预设是否与 2.3 节一致；
 3. 新增或删除的交互、HUD、场景元素是否写入对应章节；
 4. 预设列表、localStorage key、迁移/合并规则与保存时机是否与第 2.2 / 2.3 节一致；
 5. `AGENTS.md` 的验证项是否仍成立（控制台无报错、canvas 正常、滑块齐全、预设可切换、交互符合本文件）。
