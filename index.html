@@ -453,8 +453,12 @@ const DEFAULT_CONFIG = {
     fovPunch: 0.5 // 开火瞬间 FOV 扩张度数
   },
   audio: {
+    weaponProfile: 'ar_je', // 枪声预设档案
     shotEnabled: true, // 枪声开关
     shotVolume: 1, // 枪声音量倍率 0-1
+    roomTail: 0.6, // 靶场与远场后效回音混合 0-1
+    impactEnabled: true, // 弹着面音效开关
+    impactVolume: 0.85, // 弹着面音效音量倍率 0-1
     hitEnabled: true, // 普通命中音开关
     hitVolume: 1, // 普通命中音音量倍率 0-1
     headshotEnabled: true, // 爆头音开关
@@ -463,6 +467,7 @@ const DEFAULT_CONFIG = {
 };
 /* ---------------- 手感预设 ---------------- */
 const PRESET_LABELS = ['AK (CS)', 'AR (COD)', 'AR (JE)', 'SMG (TTF2)', 'SMG (DL)', 'SG (DL)'];
+const AUDIO_PROFILE_IDS = ['ar_je', 'ak_cs', 'ar_cod', 'smg_ttf2', 'smg_dl', 'sg_dl'];
 // DEFAULT_CONFIG 以该预设为完整基准，其余预设只存相对差异
 const BASE_PRESET = 'AR (JE)';
 const DEFAULT_PRESET = BASE_PRESET;
@@ -1333,6 +1338,8 @@ function mergeSavedConfig(target, source) {
       } else if (key === 'slowStartMode' || key === 'recenterSlowStartMode' ||
                  key === 'vmPosTailMode' || key === 'vmRotTailMode') {
         if (saved === 'fastEnd' || saved === 'fastTimer' || saved === 'fastRatio') target[key] = saved;
+      } else if (key === 'weaponProfile') {
+        if (AUDIO_PROFILE_IDS.includes(saved)) target[key] = saved;
       } else {
         target[key] = saved;
       }
@@ -1549,6 +1556,7 @@ function addFloor(w, d, cx, cz, repX, repY) {
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, d), mat);
   mesh.rotation.x = -Math.PI / 2;
   mesh.position.set(cx, 0, cz);
+  mesh.userData = { surface: 'concrete' };
   scene.add(mesh);
   collidables.push(mesh);
   return mesh;
@@ -1564,6 +1572,7 @@ function addWall(w, h, d, x, y, z, color) {
     new THREE.MeshStandardMaterial({ color: color, roughness: 0.92, metalness: 0.04 })
   );
   mesh.position.set(x, y, z);
+  mesh.userData = { surface: 'wall' };
   scene.add(mesh);
   collidables.push(mesh);
   return mesh;
@@ -1645,11 +1654,11 @@ function createTarget(x, z) {
 
   const body = new THREE.Mesh(new THREE.BoxGeometry(0.62, 1.15, 0.22), bodyMat);
   body.position.y = 0.78;
-  body.userData = { isTarget: true, isHead: false };
+  body.userData = { isTarget: true, isHead: false, surface: 'target_body' };
 
   const head = new THREE.Mesh(new THREE.BoxGeometry(0.27, 0.27, 0.22), headMat);
   head.position.y = 1.62;
-  head.userData = { isTarget: true, isHead: true };
+  head.userData = { isTarget: true, isHead: true, surface: 'target_head' };
 
   const standMat = new THREE.MeshStandardMaterial({ color: 0x2a2f36, roughness: 0.85 });
   const pole = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.42, 0.08), standMat);
@@ -2469,11 +2478,143 @@ const centerOffsetSpringX = new TimedSpring();
 const centerOffsetSpringY = new TimedSpring();
 
 /* =====================================================================
-   6. Web Audio 程序化音效
+   6. Web Audio 采样混合 + 空间化音效引擎
    ===================================================================== */
+const AR_JE_SHOTS = [
+  'audio/ar_je_shot_01.wav',
+  'audio/ar_je_shot_02.wav',
+  'audio/ar_je_shot_03.wav'
+];
+
+const AR_JE_TAILS = [
+  'audio/ar_je_tail_01.wav',
+  'audio/ar_je_tail_02.wav'
+];
+
+// 预设枪声档案：当前聚焦 AR (JE) 战地风格 M4 双轨（近场+枪机 / 远场长回音），其余预设暂沿用
+const AUDIO_PROFILES = {
+  ar_je:    { shots: AR_JE_SHOTS, tails: AR_JE_TAILS, baseRate: 1.00, gain: 0.96, tailGain: 0.72 },
+  ak_cs:    { shots: AR_JE_SHOTS, tails: AR_JE_TAILS, baseRate: 1.00, gain: 0.96, tailGain: 0.72 },
+  ar_cod:   { shots: AR_JE_SHOTS, tails: AR_JE_TAILS, baseRate: 1.00, gain: 0.96, tailGain: 0.72 },
+  smg_ttf2: { shots: AR_JE_SHOTS, tails: AR_JE_TAILS, baseRate: 1.00, gain: 0.96, tailGain: 0.72 },
+  smg_dl:   { shots: AR_JE_SHOTS, tails: AR_JE_TAILS, baseRate: 1.00, gain: 0.96, tailGain: 0.72 },
+  sg_dl:    { shots: AR_JE_SHOTS, tails: AR_JE_TAILS, baseRate: 1.00, gain: 0.96, tailGain: 0.72 }
+};
+
+const AUDIO_BANKS = {
+  impact_concrete: [
+    'audio/impact_concrete_01.wav',
+    'audio/impact_concrete_02.wav',
+    'audio/impact_concrete_03.wav'
+  ],
+  impact_metal: [
+    'audio/impact_metal_01.wav',
+    'audio/impact_metal_02.wav',
+    'audio/impact_metal_03.wav'
+  ],
+  impact_head_plate: [
+    'audio/impact_head_plate_01.wav',
+    'audio/impact_head_plate_02.wav'
+  ],
+  hitmarker_body: [
+    'audio/hitmarker_body_01.wav',
+    'audio/hitmarker_body_02.wav'
+  ],
+  hitmarker_head: [
+    'audio/hitmarker_head_01.wav',
+    'audio/hitmarker_head_02.wav'
+  ]
+};
+
+const ALL_AUDIO_URLS = Array.from(new Set([
+  ...AR_JE_SHOTS,
+  ...AR_JE_TAILS,
+  ...Object.values(AUDIO_BANKS).flat()
+]));
+
 let audioCtx = null;
 let masterGain = null;
+let shotBus = null;
+let shotDryGain = null;
+let shotRoomGain = null;
+let shotTailBus = null;
+let impactBus = null;
+let hitmarkerBus = null;
 let noiseBuffer = null;
+
+const rawAudioCache = new Map();     // url -> ArrayBuffer
+const decodedAudioCache = new Map(); // url -> AudioBuffer
+const lastVariantIndex = Object.create(null);
+const activeShotTails = [];          // 活跃中的真实长尾回音节点（用于连发动态避让）
+const impactLocalVec = new THREE.Vector3();
+
+// 页面启动时非阻塞预取全部音频字节，首次锁鼠标后直接解码，零等待开火
+function prefetchAudioAssets() {
+  for (const url of ALL_AUDIO_URLS) {
+    fetch(url)
+      .then((res) => (res.ok ? res.arrayBuffer() : null))
+      .then((ab) => {
+        if (!ab) return;
+        rawAudioCache.set(url, ab);
+        if (audioCtx) decodeSingleAsset(url, ab);
+      })
+      .catch(() => { /* 静默回退到程序化合成 */ });
+  }
+}
+
+function decodeSingleAsset(url, arrayBuffer) {
+  if (!audioCtx || decodedAudioCache.has(url)) return;
+  // slice(0) 避免 detached ArrayBuffer 问题
+  audioCtx.decodeAudioData(arrayBuffer.slice(0))
+    .then((buf) => { decodedAudioCache.set(url, buf); })
+    .catch(() => { /* 静默回退 */ });
+}
+
+function createIndoorRangeIR(ctx, durSec = 0.48) {
+  const sr = ctx.sampleRate;
+  const len = Math.floor(sr * durSec);
+  const ir = ctx.createBuffer(2, len, sr);
+  // 早期反射（左右墙、地面、后墙）+ 阻尼扩散尾音
+  const earlyTaps = [
+    [0.011, 0.55, 0.35],
+    [0.019, 0.32, 0.52],
+    [0.031, 0.42, 0.40],
+    [0.047, 0.28, 0.34],
+    [0.068, 0.24, 0.22],
+    [0.092, 0.18, 0.20]
+  ];
+  for (let ch = 0; ch < 2; ch++) {
+    const data = ir.getChannelData(ch);
+    let lp = 0;
+    for (let i = 0; i < len; i++) {
+      const t = i / sr;
+      const white = Math.random() * 2 - 1;
+      // 随时间推移低通更深，模拟室内水泥墙高频吸收
+      const alpha = Math.max(0.06, 0.38 * Math.exp(-t * 4.2));
+      lp += alpha * (white - lp);
+      const env = Math.exp(-t * 7.8) * (1 - Math.exp(-t * 95));
+      data[i] = lp * env * 0.42;
+    }
+    for (const [delayS, gainL, gainR] of earlyTaps) {
+      const idx = Math.floor(delayS * sr);
+      if (idx >= 0 && idx < len) {
+        data[idx] += (ch === 0 ? gainL : gainR) * 0.55;
+      }
+    }
+  }
+  return ir;
+}
+
+function updateRoomTailGain() {
+  if (!audioCtx) return;
+  const wet = Math.max(0, Math.min(1, CONFIG.audio.roomTail ?? 0.6));
+  if (shotRoomGain) {
+    shotRoomGain.gain.setTargetAtTime(wet * 0.42, audioCtx.currentTime, 0.015);
+  }
+  if (shotTailBus) {
+    shotTailBus.gain.setTargetAtTime(wet, audioCtx.currentTime, 0.015);
+  }
+}
 
 function initAudio() {
   if (audioCtx) {
@@ -2485,61 +2626,300 @@ function initAudio() {
   try {
     audioCtx = new AC();
     masterGain = audioCtx.createGain();
-    masterGain.gain.value = 0.5;
+    masterGain.gain.value = 0.72;
+
     const comp = audioCtx.createDynamicsCompressor();
-    comp.threshold.value = -14;
-    comp.ratio.value = 6;
+    comp.threshold.value = -12;
+    comp.knee.value = 10;
+    comp.ratio.value = 5;
+    comp.attack.value = 0.002;
+    comp.release.value = 0.12;
+
     masterGain.connect(comp);
     comp.connect(audioCtx.destination);
 
+    // 枪声总线：干声 + 室内靶场 Convolver 尾音
+    shotBus = audioCtx.createGain();
+    shotDryGain = audioCtx.createGain();
+    shotDryGain.gain.value = 1.0;
+    shotRoomGain = audioCtx.createGain();
+    const roomConvolver = audioCtx.createConvolver();
+    roomConvolver.buffer = createIndoorRangeIR(audioCtx, 0.48);
+
+    shotBus.connect(shotDryGain);
+    shotDryGain.connect(masterGain);
+    shotBus.connect(roomConvolver);
+    roomConvolver.connect(shotRoomGain);
+    shotRoomGain.connect(masterGain);
+
+    // 真实长回音尾音总线（受 roomTail 滑块控制，连发时自动动态避让）
+    shotTailBus = audioCtx.createGain();
+    shotTailBus.connect(masterGain);
+    updateRoomTailGain();
+
+    // 弹着面总线 & 干声居中 Hitmarker 总线
+    impactBus = audioCtx.createGain();
+    impactBus.gain.value = 0.9;
+    impactBus.connect(masterGain);
+
+    hitmarkerBus = audioCtx.createGain();
+    hitmarkerBus.gain.value = 0.95;
+    hitmarkerBus.connect(masterGain);
+
+    // 回退白噪声缓存
     const len = Math.floor(audioCtx.sampleRate * 0.25);
     noiseBuffer = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
     const data = noiseBuffer.getChannelData(0);
     for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+
+    // 解码已预取的音频
+    for (const [url, ab] of rawAudioCache.entries()) {
+      decodeSingleAsset(url, ab);
+    }
   } catch (e) {
     audioCtx = null;
   }
 }
 
-function playShotSound() {
-  if (!audioCtx || !noiseBuffer) return;
-  if (!CONFIG.audio.shotEnabled) return;
-  const vol = Math.max(0, Math.min(1, CONFIG.audio.shotVolume ?? 1));
-  if (vol <= 0) return;
-  const t = audioCtx.currentTime;
+prefetchAudioAssets();
 
-  // 低频冲击
+function pickVariantBuffer(key, urls) {
+  if (!urls || !urls.length) return null;
+  const ready = urls.filter((u) => decodedAudioCache.has(u));
+  if (!ready.length) return null;
+  let idx = Math.floor(Math.random() * ready.length);
+  if (ready.length > 1 && idx === lastVariantIndex[key]) {
+    idx = (idx + 1 + Math.floor(Math.random() * (ready.length - 1))) % ready.length;
+  }
+  lastVariantIndex[key] = idx;
+  return decodedAudioCache.get(ready[idx]);
+}
+
+function playFallbackShot(vol) {
+  if (!noiseBuffer) return;
+  const t = audioCtx.currentTime;
   const osc = audioCtx.createOscillator();
   const g = audioCtx.createGain();
   osc.type = 'sine';
   osc.frequency.setValueAtTime(150, t);
   osc.frequency.exponentialRampToValueAtTime(40, t + 0.06);
-  g.gain.setValueAtTime(0.9 * vol, t);
+  g.gain.setValueAtTime(0.8 * vol, t);
   g.gain.exponentialRampToValueAtTime(0.0015, t + 0.13);
   osc.connect(g);
-  g.connect(masterGain);
+  g.connect(shotBus);
   osc.start(t);
   osc.stop(t + 0.15);
 
-  // 高频脆响
   const src = audioCtx.createBufferSource();
   src.buffer = noiseBuffer;
   const bp = audioCtx.createBiquadFilter();
   bp.type = 'bandpass';
-  bp.frequency.value = 1200;
-  bp.Q.value = 1.2;
+  bp.frequency.value = 1400;
+  bp.Q.value = 1.1;
   const ng = audioCtx.createGain();
   ng.gain.setValueAtTime(0.55 * vol, t);
   ng.gain.exponentialRampToValueAtTime(0.0015, t + 0.09);
   src.connect(bp);
   bp.connect(ng);
-  ng.connect(masterGain);
+  ng.connect(shotBus);
   src.start(t);
   src.stop(t + 0.1);
 }
 
+function playShotSound() {
+  if (!audioCtx || !shotBus) return;
+  if (!CONFIG.audio.shotEnabled) return;
+  const vol = Math.max(0, Math.min(1, CONFIG.audio.shotVolume ?? 1));
+  if (vol <= 0) return;
+
+  updateRoomTailGain();
+  const profileId = AUDIO_PROFILES[CONFIG.audio.weaponProfile] ? CONFIG.audio.weaponProfile : 'ar_je';
+  const profile = AUDIO_PROFILES[profileId];
+  const buf = pickVariantBuffer('shot_' + profileId, profile.shots);
+  if (!buf) {
+    playFallbackShot(vol);
+    return;
+  }
+
+  const t = audioCtx.currentTime;
+  const src = audioCtx.createBufferSource();
+  src.buffer = buf;
+  // 每发微小音高与响度扰动，避免连发机械感
+  const rateJitter = 1 + (Math.random() * 2 - 1) * 0.025;
+  src.playbackRate.setValueAtTime(profile.baseRate * rateJitter, t);
+
+  const tone = audioCtx.createBiquadFilter();
+  tone.type = 'highshelf';
+  tone.frequency.value = 3600;
+  tone.gain.value = (Math.random() * 2 - 1) * 1.4;
+
+  const g = audioCtx.createGain();
+  const gainJitter = 1 + (Math.random() * 2 - 1) * 0.05;
+  g.gain.setValueAtTime(vol * profile.gain * gainJitter, t);
+
+  src.connect(tone);
+  tone.connect(g);
+  g.connect(shotBus);
+  src.start(t);
+
+  // 战地式真实长回音尾音 + 连发动态避让（Tail Ducking）：
+  // 连射时压低前序旧尾音保持枪机与枪口颗粒清晰；单点或停火瞬间最后一发 1.35s 真实远场回音完整绽放
+  const tailWet = Math.max(0, Math.min(1, CONFIG.audio.roomTail ?? 0.6));
+  const tailBuf = (tailWet > 0.001 && profile.tails)
+    ? pickVariantBuffer('tail_' + profileId, profile.tails)
+    : null;
+  if (tailBuf && shotTailBus) {
+    // 避让仍在回荡的旧尾音
+    for (let i = activeShotTails.length - 1; i >= 0; i--) {
+      const prev = activeShotTails[i];
+      if (prev.endAt <= t) {
+        activeShotTails.splice(i, 1);
+        continue;
+      }
+      prev.duckCount++;
+      const factor = prev.duckCount === 1 ? 0.24 : 0.06;
+      try {
+        prev.gainNode.gain.cancelScheduledValues(t);
+        prev.gainNode.gain.setTargetAtTime(prev.baseGain * factor, t, 0.022);
+        if (prev.duckCount >= 2) {
+          prev.src.stop(t + 0.14);
+          activeShotTails.splice(i, 1);
+        }
+      } catch (_) { /* ignore already stopped */ }
+    }
+
+    const tailSrc = audioCtx.createBufferSource();
+    tailSrc.buffer = tailBuf;
+    const tailRate = profile.baseRate * (1 + (Math.random() * 2 - 1) * 0.022);
+    tailSrc.playbackRate.setValueAtTime(tailRate, t);
+
+    const tailGainNode = audioCtx.createGain();
+    const baseTailGain = vol * (profile.tailGain ?? 0.72) * (1 + (Math.random() * 2 - 1) * 0.04);
+    tailGainNode.gain.setValueAtTime(baseTailGain, t);
+
+    tailSrc.connect(tailGainNode);
+    if (audioCtx.createStereoPanner) {
+      const tailPan = audioCtx.createStereoPanner();
+      // 轻微随机立体声展宽，增强靶场/战地空间感
+      tailPan.pan.setValueAtTime((Math.random() * 2 - 1) * 0.12, t);
+      tailGainNode.connect(tailPan);
+      tailPan.connect(shotTailBus);
+    } else {
+      tailGainNode.connect(shotTailBus);
+    }
+
+    tailSrc.start(t);
+    const entry = {
+      src: tailSrc,
+      gainNode: tailGainNode,
+      baseGain: baseTailGain,
+      duckCount: 0,
+      endAt: t + tailBuf.duration / tailRate
+    };
+    activeShotTails.push(entry);
+    tailSrc.onended = () => {
+      const idx = activeShotTails.indexOf(entry);
+      if (idx !== -1) activeShotTails.splice(idx, 1);
+    };
+  }
+}
+
+function playFallbackImpact(surface, vol, pan, distGain, delayS) {
+  if (!noiseBuffer) return;
+  const t = audioCtx.currentTime + delayS;
+  const isMetal = surface === 'target_body' || surface === 'target_head';
+  const src = audioCtx.createBufferSource();
+  src.buffer = noiseBuffer;
+  const flt = audioCtx.createBiquadFilter();
+  flt.type = 'bandpass';
+  flt.frequency.value = isMetal ? 2100 : 1200;
+  flt.Q.value = isMetal ? 3.5 : 1.1;
+  const g = audioCtx.createGain();
+  g.gain.setValueAtTime(0.45 * vol * distGain, t);
+  g.gain.exponentialRampToValueAtTime(0.001, t + 0.08);
+  src.connect(flt);
+  flt.connect(g);
+  if (audioCtx.createStereoPanner) {
+    const panner = audioCtx.createStereoPanner();
+    panner.pan.setValueAtTime(pan, t);
+    g.connect(panner);
+    panner.connect(impactBus);
+  } else {
+    g.connect(impactBus);
+  }
+  src.start(t);
+  src.stop(t + 0.09);
+}
+
+function playImpactSound(surface, hitPoint, distance) {
+  if (!audioCtx || !impactBus) return;
+  if (!CONFIG.audio.impactEnabled) return;
+  const vol = Math.max(0, Math.min(1, CONFIG.audio.impactVolume ?? 0.85));
+  if (vol <= 0) return;
+
+  const dist = Math.max(0.5, Number.isFinite(distance) ? distance : 10);
+  // 计算落点相对相机的声像 (-0.85 ~ +0.85)
+  let pan = 0;
+  if (hitPoint) {
+    impactLocalVec.copy(hitPoint);
+    camera.worldToLocal(impactLocalVec);
+    pan = Math.max(-0.85, Math.min(0.85, impactLocalVec.x / Math.max(dist, 1.5)));
+  }
+  const distGain = 1 / (1 + dist * 0.032);
+  const delayS = Math.min(dist / 900, 0.03);
+
+  let bankKey = 'impact_concrete';
+  let baseRate = 1.0;
+  let surfaceGain = 0.78;
+  if (surface === 'wall') {
+    bankKey = 'impact_concrete';
+    baseRate = 1.05;
+    surfaceGain = 0.74;
+  } else if (surface === 'target_body') {
+    bankKey = 'impact_metal';
+    baseRate = 1.0;
+    surfaceGain = 0.85;
+  } else if (surface === 'target_head') {
+    bankKey = 'impact_head_plate';
+    baseRate = 1.0;
+    surfaceGain = 0.78;
+  }
+
+  const buf = pickVariantBuffer(bankKey, AUDIO_BANKS[bankKey]);
+  if (!buf) {
+    playFallbackImpact(surface, vol, pan, distGain, delayS);
+    return;
+  }
+
+  const t = audioCtx.currentTime + delayS;
+  const src = audioCtx.createBufferSource();
+  src.buffer = buf;
+  const rateJitter = 1 + (Math.random() * 2 - 1) * 0.045;
+  src.playbackRate.setValueAtTime(baseRate * rateJitter, t);
+
+  // 远距离轻微高频滚降
+  const lpf = audioCtx.createBiquadFilter();
+  lpf.type = 'lowpass';
+  lpf.frequency.setValueAtTime(Math.max(2800, Math.min(14000, 14000 - dist * 220)), t);
+
+  const g = audioCtx.createGain();
+  g.gain.setValueAtTime(vol * surfaceGain * distGain, t);
+
+  src.connect(lpf);
+  lpf.connect(g);
+  if (audioCtx.createStereoPanner) {
+    const panner = audioCtx.createStereoPanner();
+    panner.pan.setValueAtTime(pan, t);
+    g.connect(panner);
+    panner.connect(impactBus);
+  } else {
+    g.connect(impactBus);
+  }
+  src.start(t);
+}
+
 function playTone(freq, dur, level, type = 'sine') {
-  if (!audioCtx) return;
+  if (!audioCtx || !hitmarkerBus) return;
   const t = audioCtx.currentTime;
   const osc = audioCtx.createOscillator();
   const g = audioCtx.createGain();
@@ -2548,25 +2928,51 @@ function playTone(freq, dur, level, type = 'sine') {
   g.gain.setValueAtTime(level, t);
   g.gain.exponentialRampToValueAtTime(0.001, t + dur);
   osc.connect(g);
-  g.connect(masterGain);
+  g.connect(hitmarkerBus);
   osc.start(t);
   osc.stop(t + dur + 0.01);
 }
 
 function playHitSound(isHead) {
-  if (!audioCtx) return;
+  if (!audioCtx || !hitmarkerBus) return;
   const a = CONFIG.audio;
   if (isHead) {
     if (!a.headshotEnabled) return;
     const vol = Math.max(0, Math.min(1, a.headshotVolume ?? 1));
     if (vol <= 0) return;
-    playTone(2600, 0.07, 0.22 * vol);
-    playTone(3200, 0.07, 0.16 * vol);
+    const buf = pickVariantBuffer('hitmarker_head', AUDIO_BANKS.hitmarker_head);
+    if (!buf) {
+      playTone(2600, 0.07, 0.22 * vol);
+      playTone(3200, 0.07, 0.16 * vol);
+      return;
+    }
+    const t = audioCtx.currentTime;
+    const src = audioCtx.createBufferSource();
+    src.buffer = buf;
+    src.playbackRate.setValueAtTime(1 + (Math.random() * 2 - 1) * 0.015, t);
+    const g = audioCtx.createGain();
+    g.gain.setValueAtTime(0.82 * vol, t);
+    src.connect(g);
+    g.connect(hitmarkerBus);
+    src.start(t);
   } else {
     if (!a.hitEnabled) return;
     const vol = Math.max(0, Math.min(1, a.hitVolume ?? 1));
     if (vol <= 0) return;
-    playTone(1800, 0.04, 0.18 * vol);
+    const buf = pickVariantBuffer('hitmarker_body', AUDIO_BANKS.hitmarker_body);
+    if (!buf) {
+      playTone(1800, 0.04, 0.18 * vol);
+      return;
+    }
+    const t = audioCtx.currentTime;
+    const src = audioCtx.createBufferSource();
+    src.buffer = buf;
+    src.playbackRate.setValueAtTime(1 + (Math.random() * 2 - 1) * 0.018, t);
+    const g = audioCtx.createGain();
+    g.gain.setValueAtTime(0.75 * vol, t);
+    src.connect(g);
+    g.connect(hitmarkerBus);
+    src.start(t);
   }
 }
 
@@ -2981,8 +3387,12 @@ fAim.add(CONFIG.aim, 'showCenterCross').name('显示中心空心十字');
 fAim.close();
 
 const fAudio = gui.addFolder('Audio (音效)');
+fAudio.add(CONFIG.audio, 'weaponProfile', AUDIO_PROFILE_IDS).name('枪声档案');
 fAudio.add(CONFIG.audio, 'shotEnabled').name('枪声开关');
 fAudio.add(CONFIG.audio, 'shotVolume', 0, 1, 0.05).name('枪声音量');
+fAudio.add(CONFIG.audio, 'roomTail', 0, 1, 0.05).name('靶场尾音').onChange(updateRoomTailGain);
+fAudio.add(CONFIG.audio, 'impactEnabled').name('弹着面音效开关');
+fAudio.add(CONFIG.audio, 'impactVolume', 0, 1, 0.05).name('弹着面音量');
 fAudio.add(CONFIG.audio, 'hitEnabled').name('命中音开关');
 fAudio.add(CONFIG.audio, 'hitVolume', 0, 1, 0.05).name('命中音量');
 fAudio.add(CONFIG.audio, 'headshotEnabled').name('爆头音开关');
@@ -3730,6 +4140,9 @@ function hitscan() {
   spawnHole(hit.point, normal);
 
   const ud = hit.object.userData;
+  const surface = (ud && ud.surface) ? ud.surface : 'concrete';
+  playImpactSound(surface, hit.point, hit.distance);
+
   if (ud && ud.isTarget) {
     const isHead = !!ud.isHead;
     flashTarget(hit.object);
