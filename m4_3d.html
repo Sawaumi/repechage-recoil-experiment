@@ -1,0 +1,2478 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>M4 步枪 &amp; EOTech XPS2 全息瞄准镜 — 3D 建模预览器</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
+    * { box-sizing: border-box; user-select: none; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #141923;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      color: #e2e8f0;
+    }
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 0;
+    }
+    .font-mono-tech {
+      font-family: 'JetBrains Mono', monospace;
+    }
+    .custom-scroll::-webkit-scrollbar {
+      width: 5px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: rgba(15, 23, 42, 0.4);
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: rgba(100, 116, 139, 0.5);
+      border-radius: 9999px;
+    }
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 5px;
+      background: #334155;
+      border-radius: 999px;
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #38bdf8;
+      cursor: pointer;
+      border: 2px solid #0f172a;
+      box-shadow: 0 0 8px rgba(56, 189, 248, 0.5);
+    }
+    .glass-panel {
+      background: rgba(15, 23, 42, 0.84);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(148, 163, 184, 0.16);
+    }
+    .btn-preset.active {
+      background: rgba(14, 165, 233, 0.22);
+      border-color: rgba(56, 189, 248, 0.7);
+      color: #38bdf8;
+    }
+    .btn-mode.active {
+      background: rgba(56, 189, 248, 0.2);
+      border-color: rgba(56, 189, 248, 0.65);
+      color: #7dd3fc;
+    }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <!-- 3D 画布容器 -->
+  <div id="canvas-container"></div>
+
+  <!-- 左上角标题与快捷信息 -->
+  <div class="fixed top-4 left-4 z-20 pointer-events-none flex flex-col gap-2">
+    <div class="glass-panel rounded-xl px-4 py-2.5 shadow-xl pointer-events-auto inline-flex items-center gap-3">
+      <div class="w-2.5 h-2.5 rounded-full bg-sky-400 shadow-[0_0_10px_#38bdf8]"></div>
+      <div>
+        <h1 class="text-sm sm:text-base font-semibold tracking-wide text-slate-100">M4A1 / M4A4 卡宾枪 + EOTech XPS2 全息镜</h1>
+        <p class="text-[11px] text-slate-400 font-mono-tech">SOLID COLOR · XPS2 OPTIC · SCALE 1:1 (840mm)</p>
+      </div>
+    </div>
+    <!-- ADS 提示条 -->
+    <div id="ads-hint" class="hidden glass-panel rounded-xl px-3.5 py-2 text-xs text-rose-300 border-rose-500/30 shadow-lg max-w-xs">
+      <span class="font-semibold text-rose-400">● 全息开镜模式 (ADS)</span>：在画面中移动鼠标或拖动右侧偏移滑块，可模拟头部微移，观察全息分划板的零视差效果与镜框边缘裁切。
+    </div>
+  </div>
+
+  <!-- 右侧可折叠控制面板 -->
+  <aside id="sidebar" class="fixed top-4 right-4 z-20 w-72 sm:w-80 max-h-[calc(100vh-2rem)] flex flex-col glass-panel rounded-2xl shadow-2xl transition-all duration-300">
+    <!-- 面板头部 -->
+    <div class="flex items-center justify-between px-4 py-3 border-b border-slate-700/60">
+      <div class="flex items-center gap-2">
+        <svg class="w-4 h-4 text-sky-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" />
+        </svg>
+        <span class="text-xs font-semibold uppercase tracking-wider text-slate-200">检视与参数控制</span>
+      </div>
+      <button id="toggle-panel-btn" class="p-1.5 rounded-lg hover:bg-slate-700/60 text-slate-400 hover:text-slate-100 transition" title="折叠/展开面板">
+        <svg id="toggle-icon" class="w-4 h-4 transition-transform duration-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+        </svg>
+      </button>
+    </div>
+
+    <!-- 面板主体 -->
+    <div id="panel-body" class="p-4 space-y-5 overflow-y-auto custom-scroll">
+      <!-- 1. 视角预设 -->
+      <section class="space-y-2">
+        <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">视角预设</div>
+        <div class="grid grid-cols-2 gap-2">
+          <button data-cam="free" class="btn-preset active px-2.5 py-2 rounded-lg border border-slate-700/80 bg-slate-800/60 text-xs font-medium hover:bg-slate-700/70 transition text-left flex items-center gap-1.5">
+            <span>🔄</span> 3/4 透视
+          </button>
+          <button data-cam="ads" class="btn-preset px-2.5 py-2 rounded-lg border border-slate-700/80 bg-slate-800/60 text-xs font-medium hover:bg-slate-700/70 transition text-left flex items-center gap-1.5">
+            <span>🎯</span> 全息开镜 ADS
+          </button>
+          <button data-cam="holo" class="btn-preset col-span-2 px-2.5 py-2 rounded-lg border border-sky-500/40 bg-sky-950/40 text-xs font-medium text-sky-200 hover:bg-sky-900/50 transition text-left flex items-center gap-1.5">
+            <span>🔍</span> XPS2 全息特写（检查结构与纯色质感）
+          </button>
+          <button data-cam="left" class="btn-preset px-2.5 py-1.5 rounded-lg border border-slate-700/80 bg-slate-800/60 text-xs font-medium hover:bg-slate-700/70 transition text-left flex items-center gap-1.5">
+            <span>📐</span> 左侧视
+          </button>
+          <button data-cam="right" class="btn-preset px-2.5 py-1.5 rounded-lg border border-slate-700/80 bg-slate-800/60 text-xs font-medium hover:bg-slate-700/70 transition text-left flex items-center gap-1.5">
+            <span>📐</span> 右侧视
+          </button>
+          <button data-cam="top" class="btn-preset col-span-2 px-2.5 py-1.5 rounded-lg border border-slate-700/80 bg-slate-800/60 text-xs font-medium hover:bg-slate-700/70 transition text-left flex items-center gap-1.5">
+            <span>⬇️</span> 俯视图
+          </button>
+        </div>
+      </section>
+
+      <!-- 1.5 XPS2 全息镜结构微调 -->
+      <section class="space-y-2.5 p-3 rounded-xl bg-slate-900/65 border border-sky-500/25">
+        <div class="flex items-center justify-between">
+          <span class="text-[11px] font-semibold uppercase tracking-wider text-sky-300">XPS2 结构微调</span>
+          <button id="btn-reset-holo" class="text-[10px] px-2 py-0.5 rounded bg-sky-500/20 hover:bg-sky-500/35 text-sky-300 border border-sky-400/30 transition">一键重置推荐比例</button>
+        </div>
+
+        <div class="space-y-1">
+          <div class="flex justify-between text-[11px]">
+            <span class="text-slate-300">顶层厚度 (Top Wall)</span>
+            <span id="val-holo-top" class="font-mono-tech text-sky-400">2.4 mm</span>
+          </div>
+          <input type="range" id="slider-holo-top" min="1.2" max="6.0" step="0.1" value="2.4" />
+        </div>
+
+        <div class="space-y-1">
+          <div class="flex justify-between text-[11px]">
+            <span class="text-slate-300">两侧厚度 (Side Wall)</span>
+            <span id="val-holo-side" class="font-mono-tech text-sky-400">2.6 mm</span>
+          </div>
+          <input type="range" id="slider-holo-side" min="1.5" max="6.0" step="0.1" value="2.6" />
+        </div>
+
+        <div class="space-y-1">
+          <div class="flex justify-between text-[11px]">
+            <span class="text-slate-300">下半部高度 (Lower Base)</span>
+            <span id="val-holo-base" class="font-mono-tech text-sky-400">16.0 mm</span>
+          </div>
+          <input type="range" id="slider-holo-base" min="12.0" max="24.0" step="0.5" value="16.0" />
+        </div>
+
+        <div class="space-y-1">
+          <div class="flex justify-between text-[11px]">
+            <span class="text-slate-300">镜片高度 (Lens Height)</span>
+            <span id="val-holo-lens-h" class="font-mono-tech text-emerald-400">25.0 mm</span>
+          </div>
+          <input type="range" id="slider-holo-lens-h" min="16.0" max="36.0" step="0.5" value="25.0" />
+        </div>
+
+        <div class="space-y-1">
+          <div class="flex justify-between text-[11px]">
+            <span class="text-slate-300">镜片开窗比例 (Aperture)</span>
+            <span id="val-holo-aperture" class="font-mono-tech text-emerald-400">1.00×</span>
+          </div>
+          <input type="range" id="slider-holo-aperture" min="0.75" max="1.25" step="0.01" value="1.00" />
+        </div>
+      </section>
+
+      <!-- 2. 渲染模式 -->
+      <section class="space-y-2">
+        <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">着色与拓扑模式</div>
+        <div class="grid grid-cols-2 gap-1.5">
+          <button data-mode="solid" class="btn-mode active px-2 py-1.5 rounded-lg border border-slate-700/80 bg-slate-800/50 text-xs transition">实体材质</button>
+          <button data-mode="solidWire" class="btn-mode px-2 py-1.5 rounded-lg border border-slate-700/80 bg-slate-800/50 text-xs transition">材质 + 线框</button>
+          <button data-mode="wire" class="btn-mode px-2 py-1.5 rounded-lg border border-slate-700/80 bg-slate-800/50 text-xs transition">纯线框</button>
+          <button data-mode="clay" class="btn-mode px-2 py-1.5 rounded-lg border border-slate-700/80 bg-slate-800/50 text-xs transition">灰白泥模</button>
+        </div>
+      </section>
+
+      <!-- 3. 配件显隐 -->
+      <section class="space-y-2">
+        <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">模块显隐</div>
+        <div class="grid grid-cols-2 gap-y-2 gap-x-2 text-xs text-slate-300">
+          <label class="flex items-center gap-2 cursor-pointer">
+            <input type="checkbox" id="chk-holo" checked class="accent-sky-400 rounded" />
+            <span>XPS2 全息镜</span>
+          </label>
+          <label class="flex items-center gap-2 cursor-pointer">
+            <input type="checkbox" id="chk-grip" checked class="accent-sky-400 rounded" />
+            <span>垂直前握把</span>
+          </label>
+          <label class="flex items-center gap-2 cursor-pointer">
+            <input type="checkbox" id="chk-mag" checked class="accent-sky-400 rounded" />
+            <span>30发弹匣</span>
+          </label>
+          <label class="flex items-center gap-2 cursor-pointer">
+            <input type="checkbox" id="chk-stock" checked class="accent-sky-400 rounded" />
+            <span>伸缩枪托</span>
+          </label>
+          <label class="flex items-center gap-2 cursor-pointer col-span-2">
+            <input type="checkbox" id="chk-guides" checked class="accent-sky-400 rounded" />
+            <span>尺寸标尺与远方靶标</span>
+          </label>
+        </div>
+      </section>
+
+      <!-- 4. 参数滑块 -->
+      <section class="space-y-3">
+        <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">机械与光学调节</div>
+
+        <div class="space-y-1">
+          <div class="flex justify-between text-xs">
+            <span class="text-slate-300">枪托伸缩位置</span>
+            <span id="val-stock" class="font-mono-tech text-sky-400">100%</span>
+          </div>
+          <input type="range" id="slider-stock" min="0" max="100" value="100" />
+        </div>
+
+        <div class="space-y-1">
+          <div class="flex justify-between text-xs">
+            <span class="text-slate-300">全息分划亮度</span>
+            <span id="val-bright" class="font-mono-tech text-rose-400">85%</span>
+          </div>
+          <input type="range" id="slider-bright" min="15" max="100" value="85" />
+        </div>
+
+        <div class="pt-1 border-t border-slate-700/50 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-medium text-slate-400">ADS 头部偏移测试（验证视差）</span>
+            <button id="btn-reset-offset" class="text-[10px] text-sky-400 hover:underline">归零</button>
+          </div>
+          <div class="space-y-1">
+            <div class="flex justify-between text-[11px]">
+              <span class="text-slate-400">水平偏移 X</span>
+              <span id="val-ads-x" class="font-mono-tech text-slate-300">0.0 mm</span>
+            </div>
+            <input type="range" id="slider-ads-x" min="-14" max="14" step="0.5" value="0" />
+          </div>
+          <div class="space-y-1">
+            <div class="flex justify-between text-[11px]">
+              <span class="text-slate-400">垂直偏移 Y</span>
+              <span id="val-ads-y" class="font-mono-tech text-slate-300">0.0 mm</span>
+            </div>
+            <input type="range" id="slider-ads-y" min="-10" max="10" step="0.5" value="0" />
+          </div>
+        </div>
+      </section>
+
+      <!-- 5. 导出模型 -->
+      <section class="space-y-2 pt-1 border-t border-slate-700/60">
+        <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">导出 3D 模型</div>
+        <label class="flex items-center gap-2 text-[11px] text-emerald-300 cursor-pointer bg-emerald-950/35 border border-emerald-500/25 rounded-lg px-2.5 py-1.5">
+          <input type="checkbox" id="chk-export-compact" checked class="accent-emerald-400 rounded" />
+          <span>GLB 轻量化压缩（合并索引 + 精简贴图，&lt; 1MB）</span>
+        </label>
+        <div class="grid grid-cols-2 gap-2">
+          <button id="btn-export-obj" class="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600/80 text-xs font-medium text-slate-100 transition flex items-center justify-center gap-1.5">
+            <span>📦</span> 导出 .OBJ
+          </button>
+          <button id="btn-export-glb" class="px-3 py-2 rounded-lg bg-sky-600/90 hover:bg-sky-500 border border-sky-400/50 text-xs font-medium text-white transition flex items-center justify-center gap-1.5 shadow-lg shadow-sky-900/30">
+            <span>🚀</span> 导出 .GLB
+          </button>
+        </div>
+      </section>
+    </div>
+  </aside>
+
+  <!-- 底部角落几何统计与操作提示 -->
+  <div class="fixed bottom-4 left-4 z-20 pointer-events-none flex flex-wrap items-center gap-2">
+    <div class="glass-panel rounded-xl px-3.5 py-2 text-[11px] font-mono-tech text-slate-300 flex items-center gap-3 shadow-lg">
+      <span>顶点数: <strong id="stat-verts" class="text-sky-400">0</strong></span>
+      <span class="text-slate-600">|</span>
+      <span>三角面: <strong id="stat-tris" class="text-sky-400">0</strong></span>
+      <span class="text-slate-600">|</span>
+      <span>总长: <strong id="stat-len" class="text-emerald-400">840 mm</strong></span>
+    </div>
+    <div class="hidden md:flex glass-panel rounded-xl px-3 py-2 text-[11px] text-slate-400 shadow-lg">
+      左键旋转 · 右键平移 · 滚轮缩放
+    </div>
+  </div>
+
+  <!-- 轻量级提示 Toast -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 glass-panel border-sky-500/40 text-sky-200 px-4 py-2.5 rounded-xl text-xs shadow-2xl opacity-0 translate-y-3 pointer-events-none transition-all duration-300">
+    导出成功
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+    import { OBJExporter } from 'three/addons/exporters/OBJExporter.js';
+    import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
+    import * as BufferGeometryUtils from 'three/addons/utils/BufferGeometryUtils.js';
+
+    // =========================================================================
+    // 1. 场景、相机、渲染器与棚拍级布光系统（开启 Stencil Buffer 支持零视差全息）
+    // =========================================================================
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x161c27);
+    scene.fog = new THREE.Fog(0x161c27, 14, 95);
+
+    const camera = new THREE.PerspectiveCamera(36, window.innerWidth / window.innerHeight, 0.004, 150);
+    camera.position.set(-0.56, 0.22, 0.44);
+
+    const renderer = new THREE.WebGLRenderer({
+      antialias: true,
+      stencil: true,
+      powerPreference: 'high-performance'
+    });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.24;
+    container.appendChild(renderer.domElement);
+
+    // 棚拍级 PMREM 环境反射
+    const pmremGenerator = new THREE.PMREMGenerator(renderer);
+    scene.environment = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
+    scene.environmentIntensity = 1.05;
+
+    // 多角度棚拍光源（突出磨砂金属倒角层次并提亮下缘阴影）
+    const hemiLight = new THREE.HemisphereLight(0xf1f5f9, 0x3b475a, 1.05);
+    scene.add(hemiLight);
+
+    const keyLight = new THREE.DirectionalLight(0xffffff, 2.25);
+    keyLight.position.set(1.4, 2.1, 1.3);
+    keyLight.castShadow = true;
+    keyLight.shadow.mapSize.set(2048, 2048);
+    keyLight.shadow.camera.near = 0.2;
+    keyLight.shadow.camera.far = 6;
+    keyLight.shadow.camera.left = -0.8;
+    keyLight.shadow.camera.right = 0.8;
+    keyLight.shadow.camera.top = 0.6;
+    keyLight.shadow.camera.bottom = -0.6;
+    keyLight.shadow.bias = -0.0005;
+    scene.add(keyLight);
+
+    const fillLight = new THREE.DirectionalLight(0xcbe1ff, 1.15);
+    fillLight.position.set(-1.6, 0.8, -0.9);
+    scene.add(fillLight);
+
+    const rimLight = new THREE.DirectionalLight(0xe0f2fe, 0.95);
+    rimLight.position.set(0.2, 1.2, -1.8);
+    scene.add(rimLight);
+
+    const bounceLight = new THREE.DirectionalLight(0x94a3b8, 0.6);
+    bounceLight.position.set(0, -1.5, 0.5);
+    scene.add(bounceLight);
+
+    // OrbitControls 轨道控制器
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.07;
+    controls.minDistance = 0.06;
+    controls.maxDistance = 3.5;
+    controls.target.set(0, -0.015, -0.05);
+    controls.update();
+
+    // 关键基准常量（单位：米，-Z 为枪口方向，+Z 为枪托方向，+Y 为上方，+X 为射手右侧）
+    const RAIL_TOP_Y = 0.032; // 皮卡汀尼导轨齿顶面高度
+    let OPTIC_AXIS_Y = 0.0625; // 全息镜光学中心高度（由 rebuildHoloSight 实时维护）
+
+    // 整枪根节点
+    const m4Root = new THREE.Group();
+    m4Root.name = 'M4_Carbine_Root';
+    scene.add(m4Root);
+
+    // =========================================================================
+    // 2. 全枪分层纯色 PBR 材质库（无磨砂法线/粗糙度贴图）
+    // =========================================================================
+    const materials = {
+      // 上下机匣 & 四面导轨护木：纯色阳极氧化石墨灰铝合金
+      receiver: new THREE.MeshStandardMaterial({
+        name: 'Mat_SolidReceiver',
+        color: 0x4b5360,
+        metalness: 0.78,
+        roughness: 0.48
+      }),
+      // 枪管、A2 准星座、30发钢弹匣、缓冲管：纯色枪钢
+      steel: new THREE.MeshStandardMaterial({
+        name: 'Mat_SolidSteel',
+        color: 0x5c6573,
+        metalness: 0.84,
+        roughness: 0.44
+      }),
+      // EOTech XPS2 纯色阳极氧化铝防撞罩与主壳体
+      holoHood: new THREE.MeshStandardMaterial({
+        name: 'Mat_XPS2SolidHood',
+        color: 0x464e5a,
+        metalness: 0.72,
+        roughness: 0.50
+      }),
+      // 分解销钉、导气管、扳机、螺栓等纯色精钢小件
+      accentMetal: new THREE.MeshStandardMaterial({
+        name: 'Mat_SolidAccent',
+        color: 0x7e8897,
+        metalness: 0.88,
+        roughness: 0.40
+      }),
+      // 握把、华夫格伸缩枪托、垂直前握把、XPS2 电池仓盖：纯色哑光聚合物
+      polymer: new THREE.MeshStandardMaterial({
+        name: 'Mat_TacticalPolymer',
+        color: 0x3b424c,
+        metalness: 0.08,
+        roughness: 0.70
+      }),
+      // 枪托防滑底板、防丢挂绳、按键胶垫：纯色哑光橡胶
+      rubber: new THREE.MeshStandardMaterial({
+        name: 'Mat_TacticalRubber',
+        color: 0x2c323b,
+        metalness: 0.04,
+        roughness: 0.88
+      }),
+      // 灰白泥模预览材质
+      clay: new THREE.MeshStandardMaterial({
+        name: 'Mat_ClayPreview',
+        color: 0xcbd5e1,
+        metalness: 0.05,
+        roughness: 0.68
+      })
+    };
+
+    // 线框叠加材质
+    const wireOverlayMat = new THREE.MeshBasicMaterial({
+      color: 0x38bdf8,
+      wireframe: true,
+      transparent: true,
+      opacity: 0.22,
+      depthTest: true
+    });
+
+    // 通用网格构建辅助工具（自动记录原始材质并开启阴影）
+    function addPart(parent, geometry, material, pos = [0, 0, 0], rot = [0, 0, 0], name = '') {
+      const mesh = new THREE.Mesh(geometry, material);
+      mesh.position.set(pos[0], pos[1], pos[2]);
+      mesh.rotation.set(rot[0], rot[1], rot[2]);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      if (name) mesh.name = name;
+      mesh.userData.originalMaterial = material;
+      parent.add(mesh);
+      return mesh;
+    }
+
+    // 构造圆角矩形 2D Shape（中心在原点）
+    function createRoundedRectShape(w, h, r) {
+      const shape = new THREE.Shape();
+      const hw = w / 2;
+      const hh = h / 2;
+      const rad = Math.min(r, hw * 0.95, hh * 0.95);
+      shape.moveTo(-hw + rad, -hh);
+      shape.lineTo(hw - rad, -hh);
+      shape.quadraticCurveTo(hw, -hh, hw, -hh + rad);
+      shape.lineTo(hw, hh - rad);
+      shape.quadraticCurveTo(hw, hh, hw - rad, hh);
+      shape.lineTo(-hw + rad, hh);
+      shape.quadraticCurveTo(-hw, hh, -hw, hh - rad);
+      shape.lineTo(-hw, -hh + rad);
+      shape.quadraticCurveTo(-hw, -hh, -hw + rad, -hh);
+      shape.closePath();
+      return shape;
+    }
+
+    // 构造两端封口的水密管状几何体（避免 TubeGeometry 两端开口未闭合）
+    function createCappedTubeGeometry(curve, tubularSegments, radius, radialSegments) {
+      const tubeGeo = new THREE.TubeGeometry(curve, tubularSegments, radius, radialSegments, false);
+      const posAttr = tubeGeo.attributes.position;
+      const normAttr = tubeGeo.attributes.normal;
+      const uvAttr = tubeGeo.attributes.uv;
+      const ringStride = radialSegments + 1;
+
+      const positions = Array.from(posAttr.array);
+      const normals = Array.from(normAttr.array);
+      const uvs = Array.from(uvAttr.array);
+      const indices = Array.from(tubeGeo.index.array);
+
+      function addEndCap(ringStartIdx, centerPt, capNormal, flipWinding) {
+        const centerIdx = positions.length / 3;
+        positions.push(centerPt.x, centerPt.y, centerPt.z);
+        normals.push(capNormal.x, capNormal.y, capNormal.z);
+        uvs.push(0.5, 0.5);
+
+        const rimStart = positions.length / 3;
+        for (let j = 0; j < radialSegments; j++) {
+          const src = (ringStartIdx + j) * 3;
+          positions.push(posAttr.array[src], posAttr.array[src + 1], posAttr.array[src + 2]);
+          normals.push(capNormal.x, capNormal.y, capNormal.z);
+          uvs.push(0.5, 0.5);
+        }
+
+        for (let j = 0; j < radialSegments; j++) {
+          const a = rimStart + j;
+          const b = rimStart + ((j + 1) % radialSegments);
+          if (flipWinding) {
+            indices.push(centerIdx, b, a);
+          } else {
+            indices.push(centerIdx, a, b);
+          }
+        }
+      }
+
+      const startPt = curve.getPointAt(0);
+      const startTan = curve.getTangentAt(0).normalize().negate();
+      addEndCap(0, startPt, startTan, false);
+
+      const endPt = curve.getPointAt(1);
+      const endTan = curve.getTangentAt(1).normalize();
+      addEndCap(tubularSegments * ringStride, endPt, endTan, true);
+
+      const capped = new THREE.BufferGeometry();
+      capped.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      capped.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+      capped.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+      capped.setIndex(indices);
+      tubeGeo.dispose();
+      return capped;
+    }
+
+    // 构造皮卡汀尼导轨条（沿 Z 轴排列标准 10mm 节距齿槽）
+    function buildPicatinnyRail(parent, zStart, zEnd, width, baseH, toothH, mat) {
+      const len = Math.abs(zEnd - zStart);
+      const zCenter = (zStart + zEnd) * 0.5;
+      // 燕尾底座
+      addPart(parent, new THREE.BoxGeometry(width * 0.78, baseH, len), mat, [0, baseH * 0.5, zCenter]);
+      // 上缘宽檐
+      addPart(parent, new THREE.BoxGeometry(width, toothH * 0.45, len), mat, [0, baseH + toothH * 0.225, zCenter]);
+
+      // 标准 10mm 节距导轨齿
+      const pitch = 0.010;
+      const toothLen = 0.0048;
+      const count = Math.max(1, Math.floor((len - 0.004) / pitch));
+      const startPos = zCenter - ((count - 1) * pitch) * 0.5;
+      const toothGeo = new THREE.BoxGeometry(width, toothH * 0.55, toothLen);
+      for (let i = 0; i < count; i++) {
+        addPart(parent, toothGeo, mat, [0, baseH + toothH * 0.725, startPos + i * pitch]);
+      }
+    }
+
+    // =========================================================================
+    // 3. M4 卡宾枪高精度建模（全长 840 mm，精细度与全息瞄准镜统一）
+    // =========================================================================
+    const upperGroup = new THREE.Group(); upperGroup.name = 'Upper_Receiver'; m4Root.add(upperGroup);
+    const lowerGroup = new THREE.Group(); lowerGroup.name = 'Lower_Receiver'; m4Root.add(lowerGroup);
+    const gripGroup  = new THREE.Group(); gripGroup.name  = 'Pistol_Grip';    m4Root.add(gripGroup);
+    const magGroup   = new THREE.Group(); magGroup.name   = 'Magazine_30rd';  m4Root.add(magGroup);
+    const bufferGroup = new THREE.Group(); bufferGroup.name = 'Buffer_Tube';  m4Root.add(bufferGroup);
+    const stockGroup = new THREE.Group(); stockGroup.name = 'Collapsible_Stock'; m4Root.add(stockGroup);
+    const handguardGroup = new THREE.Group(); handguardGroup.name = 'QuadRail_Handguard'; m4Root.add(handguardGroup);
+    const foregripGroup = new THREE.Group(); foregripGroup.name = 'Vertical_Foregrip'; m4Root.add(foregripGroup);
+    const fsbGroup   = new THREE.Group(); fsbGroup.name   = 'A2_FrontSight_FSB'; m4Root.add(fsbGroup);
+    const barrelGroup = new THREE.Group(); barrelGroup.name = 'Barrel_FlashHider'; m4Root.add(barrelGroup);
+
+    // -------------------------------------------------------------------------
+    // 3.1 上机匣 (Upper Receiver): Z = -0.092 ~ +0.100
+    // -------------------------------------------------------------------------
+    {
+      // 上机匣主体截面（沿 Z 挤出，带顶部斜肩和圆弧枪机室轮廓）
+      const upShape = new THREE.Shape();
+      upShape.moveTo(-0.0175, -0.014);
+      upShape.lineTo(0.0175, -0.014);
+      upShape.lineTo(0.0175, 0.008);
+      upShape.lineTo(0.0125, 0.024);
+      upShape.lineTo(-0.0125, 0.024);
+      upShape.lineTo(-0.0175, 0.008);
+      upShape.closePath();
+
+      const upGeo = new THREE.ExtrudeGeometry(upShape, {
+        depth: 0.190,
+        bevelEnabled: true,
+        bevelThickness: 0.0012,
+        bevelSize: 0.001,
+        bevelSegments: 2
+      });
+      upGeo.translate(0, 0, -0.091);
+      addPart(upperGroup, upGeo, materials.receiver, [0, 0, 0], [0, 0, 0], 'UpperBody');
+
+      // 顶部标准皮卡汀尼导轨（顶面精准对齐 RAIL_TOP_Y = 0.032）
+      const upRailGroup = new THREE.Group();
+      upRailGroup.position.set(0, 0.024, 0);
+      buildPicatinnyRail(upRailGroup, -0.091, 0.095, 0.0212, 0.0032, 0.0048, materials.receiver);
+      upperGroup.add(upRailGroup);
+
+      // 右侧抛壳窗凹槽 & 防尘盖 (Dust Cover)
+      addPart(upperGroup, new THREE.BoxGeometry(0.004, 0.016, 0.068), materials.accentMetal, [0.0165, 0.001, -0.018]);
+      addPart(upperGroup, new THREE.BoxGeometry(0.0032, 0.015, 0.064), materials.steel, [0.0182, 0.001, -0.018]);
+      // 防尘盖转轴与卡扣
+      addPart(upperGroup, new THREE.CylinderGeometry(0.0016, 0.0016, 0.070, 8), materials.accentMetal, [0.0182, -0.007, -0.018], [Math.PI / 2, 0, 0]);
+      addPart(upperGroup, new THREE.BoxGeometry(0.004, 0.0035, 0.008), materials.accentMetal, [0.0188, 0.008, -0.018]);
+
+      // 抛壳偏向器 (Brass Deflector，三角楔形凸起)
+      const defShape = new THREE.Shape();
+      defShape.moveTo(0, 0);
+      defShape.lineTo(0.013, 0.004);
+      defShape.lineTo(0.015, 0.014);
+      defShape.lineTo(0, 0.019);
+      defShape.closePath();
+      const defGeo = new THREE.ExtrudeGeometry(defShape, {
+        depth: 0.015,
+        bevelEnabled: true,
+        bevelThickness: 0.0015,
+        bevelSize: 0.0012,
+        bevelSegments: 2
+      });
+      defGeo.rotateX(Math.PI / 2);
+      addPart(upperGroup, defGeo, materials.receiver, [0.016, 0.009, 0.024]);
+
+      // 复进助推器 (Forward Assist，右侧后斜向圆柱 + 拇指推帽)
+      const faGroup = new THREE.Group();
+      faGroup.position.set(0.022, -0.001, 0.056);
+      faGroup.rotation.y = 0.24;
+      addPart(faGroup, new THREE.CylinderGeometry(0.0072, 0.0082, 0.032, 14), materials.receiver, [0, 0, 0], [Math.PI / 2, 0, 0]);
+      addPart(faGroup, new THREE.CylinderGeometry(0.0052, 0.0052, 0.010, 12), materials.steel, [0, 0, 0.018], [Math.PI / 2, 0, 0]);
+      addPart(faGroup, new THREE.CylinderGeometry(0.0082, 0.0076, 0.005, 14), materials.steel, [0, 0, 0.024], [Math.PI / 2, 0, 0]);
+      upperGroup.add(faGroup);
+
+      // T 形拉机柄 (Charging Handle)
+      addPart(upperGroup, new THREE.BoxGeometry(0.016, 0.007, 0.016), materials.steel, [0, 0.021, 0.104]);
+      addPart(upperGroup, new THREE.BoxGeometry(0.054, 0.009, 0.0085), materials.steel, [0, 0.021, 0.112]);
+      // 左侧释放卡扣
+      addPart(upperGroup, new THREE.BoxGeometry(0.014, 0.008, 0.009), materials.accentMetal, [-0.022, 0.021, 0.107], [0, 0.18, 0]);
+    }
+
+    // -------------------------------------------------------------------------
+    // 3.2 下机匣 (Lower Receiver): 弹匣井、扳机护圈、扳机、快慢机与分解销钉
+    // -------------------------------------------------------------------------
+    {
+      // 下机匣后半段（扳机室）
+      const loBackShape = new THREE.Shape();
+      loBackShape.moveTo(-0.017, -0.052);
+      loBackShape.lineTo(0.017, -0.052);
+      loBackShape.lineTo(0.017, -0.014);
+      loBackShape.lineTo(-0.017, -0.014);
+      loBackShape.closePath();
+      const loBackGeo = new THREE.ExtrudeGeometry(loBackShape, {
+        depth: 0.108,
+        bevelEnabled: true,
+        bevelThickness: 0.0012,
+        bevelSize: 0.001,
+        bevelSegments: 2
+      });
+      loBackGeo.translate(0, 0, -0.010);
+      addPart(lowerGroup, loBackGeo, materials.receiver, [0, 0, 0]);
+
+      // 下机匣后端缓冲管安装塔 (Buffer Tower)
+      addPart(lowerGroup, new THREE.CylinderGeometry(0.0185, 0.0185, 0.018, 18), materials.receiver, [0, 0.001, 0.095], [Math.PI / 2, 0, 0]);
+
+      // 前部弹匣井 (Magazine Well，前端斜切 + 底部喇叭口翻边，与弹匣完美贴合)
+      // 在 XY 平面绘制，经 rotateY(Math.PI/2) 后：新 Z = -原 X，新 X = 原 Z
+      // 让原 X = -Z，即前端 Z=-0.091 -> X=+0.091，后端 Z=-0.008 -> X=+0.008
+      const mwShapeFix = new THREE.Shape();
+      mwShapeFix.moveTo(0.091, -0.014);
+      mwShapeFix.lineTo(0.008, -0.014);
+      mwShapeFix.lineTo(0.008, -0.072);
+      mwShapeFix.lineTo(0.080, -0.064);
+      mwShapeFix.lineTo(0.091, -0.034);
+      mwShapeFix.closePath();
+      const mwGeoFix = new THREE.ExtrudeGeometry(mwShapeFix, {
+        depth: 0.032,
+        bevelEnabled: true,
+        bevelThickness: 0.0014,
+        bevelSize: 0.0012,
+        bevelSegments: 2
+      });
+      mwGeoFix.translate(0, 0, -0.016);
+      mwGeoFix.rotateY(Math.PI / 2);
+      addPart(lowerGroup, mwGeoFix, materials.receiver, [0, 0, 0], [0, 0, 0], 'MagWell');
+
+      // 弹匣井口喇叭形加厚翻边 (Flared Magwell Lip)
+      addPart(lowerGroup, new THREE.BoxGeometry(0.0375, 0.0055, 0.076), materials.receiver, [0, -0.068, -0.044], [-0.11, 0, 0]);
+      // 弹匣井前端防滑横槽
+      for (let i = 0; i < 4; i++) {
+        addPart(lowerGroup, new THREE.BoxGeometry(0.028, 0.0022, 0.003), materials.receiver, [0, -0.038 - i * 0.0065, -0.088]);
+      }
+
+      // 扳机护圈 (Trigger Guard，微弧冬用加大护圈)
+      const tgPts = [
+        new THREE.Vector3(0, -0.068, -0.010),
+        new THREE.Vector3(0, -0.077, 0.002),
+        new THREE.Vector3(0, -0.078, 0.036),
+        new THREE.Vector3(0, -0.066, 0.052),
+        new THREE.Vector3(0, -0.052, 0.055)
+      ];
+      const tgCurve = new THREE.CatmullRomCurve3(tgPts);
+      const tgGeo = createCappedTubeGeometry(tgCurve, 16, 0.0034, 8);
+      tgGeo.scale(1.85, 0.75, 1.0);
+      addPart(lowerGroup, tgGeo, materials.receiver, [0, 0, 0]);
+
+      // 弯曲金属扳机 (Curved Trigger)
+      const trigCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0, -0.046, 0.024),
+        new THREE.Vector3(0, -0.058, 0.025),
+        new THREE.Vector3(0, -0.068, 0.020),
+        new THREE.Vector3(0, -0.072, 0.016)
+      ]);
+      const trigGeo = createCappedTubeGeometry(trigCurve, 12, 0.0024, 8);
+      trigGeo.scale(1.3, 1.0, 1.0);
+      addPart(lowerGroup, trigGeo, materials.accentMetal, [0, 0, 0]);
+
+      // 左侧空仓挂机释放拍 (Bolt Catch Paddle)
+      addPart(lowerGroup, new THREE.BoxGeometry(0.0045, 0.018, 0.011), materials.steel, [-0.0185, -0.026, -0.028]);
+      addPart(lowerGroup, new THREE.BoxGeometry(0.0055, 0.008, 0.012), materials.accentMetal, [-0.0195, -0.018, -0.028]);
+
+      // 左侧快慢机拨杆 (Fire Selector Switch)
+      addPart(lowerGroup, new THREE.CylinderGeometry(0.0055, 0.0055, 0.005, 12), materials.steel, [-0.0185, -0.036, 0.056], [0, 0, Math.PI / 2]);
+      addPart(lowerGroup, new THREE.BoxGeometry(0.0045, 0.0052, 0.016), materials.steel, [-0.0195, -0.036, 0.049]);
+
+      // 右侧弹匣释放钮 (Magazine Release Button + Guard Fence)
+      addPart(lowerGroup, new THREE.BoxGeometry(0.004, 0.012, 0.022), materials.receiver, [0.0175, -0.033, -0.015]);
+      addPart(lowerGroup, new THREE.CylinderGeometry(0.005, 0.005, 0.0045, 12), materials.accentMetal, [0.019, -0.033, -0.015], [0, 0, Math.PI / 2]);
+
+      // 前后分解销钉 (Pivot & Takedown Pins) + 扳机轴销钉
+      const pinGeo = new THREE.CylinderGeometry(0.0038, 0.0038, 0.038, 10);
+      addPart(lowerGroup, pinGeo, materials.accentMetal, [0, -0.020, -0.083], [0, 0, Math.PI / 2]);
+      addPart(lowerGroup, pinGeo, materials.accentMetal, [0, -0.020, 0.086], [0, 0, Math.PI / 2]);
+      const smallPinGeo = new THREE.CylinderGeometry(0.0021, 0.0021, 0.0365, 8);
+      addPart(lowerGroup, smallPinGeo, materials.accentMetal, [0, -0.036, 0.019], [0, 0, Math.PI / 2]);
+      addPart(lowerGroup, smallPinGeo, materials.accentMetal, [0, -0.029, -0.001], [0, 0, Math.PI / 2]);
+    }
+
+    // -------------------------------------------------------------------------
+    // 3.3 高精度人体工学 A2 战术握把 (Pistol Grip)
+    // -------------------------------------------------------------------------
+    {
+      // 利用旋转坐标 X = -Z 绘出逼真的 A2 握把侧影（含指凸、虎口凹槽与饱满掌心）
+      const gripShape = new THREE.Shape();
+      gripShape.moveTo(-0.046, -0.052);   // 前顶（接扳机护圈后根）
+      gripShape.lineTo(-0.086, -0.046);   // 后顶虎口护耳
+      gripShape.quadraticCurveTo(-0.092, -0.058, -0.094, -0.072); // 虎口内收
+      gripShape.bezierCurveTo(-0.106, -0.092, -0.114, -0.118, -0.120, -0.144); // 饱满掌心背弧
+      gripShape.lineTo(-0.082, -0.155);   // 握把底面斜角
+      // 前侧含经典 A2 中指凸起 (Finger Nub)
+      gripShape.lineTo(-0.070, -0.114);
+      gripShape.quadraticCurveTo(-0.060, -0.102, -0.068, -0.094); // 指凸峰
+      gripShape.quadraticCurveTo(-0.064, -0.080, -0.052, -0.066); // 食指/中指槽
+      gripShape.lineTo(-0.046, -0.052);
+      gripShape.closePath();
+
+      const gripGeo = new THREE.ExtrudeGeometry(gripShape, {
+        depth: 0.026,
+        bevelEnabled: true,
+        bevelThickness: 0.0042,
+        bevelSize: 0.0038,
+        bevelSegments: 3
+      });
+      gripGeo.translate(0, 0, -0.013);
+      gripGeo.rotateY(Math.PI / 2);
+      addPart(gripGroup, gripGeo, materials.polymer, [0, 0, 0], [0, 0, 0], 'GripBody');
+
+      // 左右两侧嵌入式防滑纹面板 (Textured Side Grip Panels)
+      const panelGeo = new THREE.BoxGeometry(0.0018, 0.074, 0.024);
+      addPart(gripGroup, panelGeo, materials.rubber, [-0.0168, -0.105, 0.086], [0.30, 0, 0]);
+      addPart(gripGroup, panelGeo, materials.rubber, [ 0.0168, -0.105, 0.086], [0.30, 0, 0]);
+
+      // 前后防滑横条锯齿
+      for (let i = 0; i < 8; i++) {
+        const t = i / 7;
+        const yPos = -0.078 - t * 0.058;
+        const zBack = 0.096 + t * 0.021;
+        addPart(gripGroup, new THREE.BoxGeometry(0.021, 0.0022, 0.0025), materials.rubber, [0, yPos, zBack], [0.32, 0, 0]);
+      }
+
+      // 握把底部储物盖与金属锁扣
+      addPart(gripGroup, new THREE.BoxGeometry(0.028, 0.005, 0.042), materials.rubber, [0, -0.151, 0.101], [0.28, 0, 0]);
+      addPart(gripGroup, new THREE.BoxGeometry(0.010, 0.004, 0.008), materials.accentMetal, [0, -0.154, 0.114], [0.28, 0, 0]);
+    }
+
+    // -------------------------------------------------------------------------
+    // 3.4 高精度 30 发弯曲 STANAG 钢弹匣 (Magazine_30rd)
+    // -------------------------------------------------------------------------
+    {
+      // 弹匣中心线：上半段直插弹匣井，下半段沿恒定半径平稳向前弯曲
+      const magDepth = 0.062; // 前后弦长
+      const magWidth = 0.0232; // 左右厚度
+      const magArcSteps = 16;
+
+      // 采样弹匣中心轨迹点与法向量
+      const magCenterPts = [];
+      const magNormalsZ = []; // 指向弹匣前方的单位向量 (y, z)
+      // 1) 直段：Y = -0.026 到 Y = -0.078（略微前倾 5° 以顺应弹匣井）
+      const straightAngle = 0.09;
+      for (let i = 0; i <= 4; i++) {
+        const t = i / 4;
+        const y = -0.024 - t * 0.052;
+        const z = -0.043 - t * 0.052 * Math.sin(straightAngle);
+        magCenterPts.push({ y, z, angle: straightAngle });
+      }
+      // 2) 弯曲段：绕前方圆心平稳弯曲至总弧角 ~27°
+      const curveRadius = 0.34;
+      const startPt = magCenterPts[magCenterPts.length - 1];
+      const arcCenterY = startPt.y - Math.sin(straightAngle) * curveRadius;
+      const arcCenterZ = startPt.z - Math.cos(straightAngle) * curveRadius;
+      const endAngle = 0.44;
+      for (let i = 1; i <= magArcSteps; i++) {
+        const a = straightAngle + (endAngle - straightAngle) * (i / magArcSteps);
+        const y = arcCenterY + Math.sin(a) * curveRadius;
+        const z = arcCenterZ + Math.cos(a) * curveRadius;
+        // Wait: 往下弯曲且向前(-Z)偏移：让我们用标准圆心在 (-Z, -Y) 前下方
+        magCenterPts.push({ y, z, angle: a });
+      }
+      // 重新精确计算：圆心在 (z_c = startZ - R*cos(a0), y_c = startY - R*sin(a0))，沿角度向下弯：
+      // 检查：当角度从 a0 增加到 endAngle，想让 y 减小、z 向 -Z 弯曲：
+      // 设切线方向 T(a) = (dy, dz) = (-cos(a), -sin(a))，则 a 增大时 dz 变得更负（向前弯）！
+      magCenterPts.length = 0;
+      let cy = -0.022;
+      let cz = -0.043;
+      const totalSteps = 20;
+      const ds = 0.0102; // 每段 ~10.2 mm，总长 ~204 mm
+      for (let i = 0; i <= totalSteps; i++) {
+        const a = i <= 5 ? 0.08 : 0.08 + ((i - 5) / (totalSteps - 5)) * 0.30;
+        magCenterPts.push({ y: cy, z: cz, angle: a });
+        cy -= Math.cos(a) * ds;
+        cz -= Math.sin(a) * ds;
+      }
+
+      // 构建无缝连续弹匣体 2D 侧影（X = -Z 坐标系，随后 rotateY(PI/2)）
+      const magShape = new THREE.Shape();
+      // 前缘（从上到下）
+      for (let i = 0; i < magCenterPts.length; i++) {
+        const p = magCenterPts[i];
+        const nz = -Math.cos(p.angle); // 指向前 (-Z)
+        const ny = Math.sin(p.angle);
+        const fz = p.z + nz * (magDepth * 0.5);
+        const fy = p.y + ny * (magDepth * 0.5);
+        if (i === 0) magShape.moveTo(-fz, fy);
+        else magShape.lineTo(-fz, fy);
+      }
+      // 后缘（从下到上）
+      for (let i = magCenterPts.length - 1; i >= 0; i--) {
+        const p = magCenterPts[i];
+        const nz = Math.cos(p.angle); // 指向后 (+Z)
+        const ny = -Math.sin(p.angle);
+        const bz = p.z + nz * (magDepth * 0.5);
+        const by = p.y + ny * (magDepth * 0.5);
+        magShape.lineTo(-bz, by);
+      }
+      magShape.closePath();
+
+      const magBodyGeo = new THREE.ExtrudeGeometry(magShape, {
+        depth: magWidth - 0.0024,
+        bevelEnabled: true,
+        bevelThickness: 0.0012,
+        bevelSize: 0.0012,
+        bevelSegments: 2
+      });
+      magBodyGeo.translate(0, 0, -(magWidth - 0.0024) * 0.5);
+      magBodyGeo.rotateY(Math.PI / 2);
+      addPart(magGroup, magBodyGeo, materials.steel, [0, 0, 0], [0, 0, 0], 'MagBody');
+
+      // 两侧各 3 条跟随曲率的冲压加强筋 (Stamped Reinforcing Ribs)
+      const ribOffsets = [-0.017, 0.001, 0.018];
+      for (const side of [-1, 1]) {
+        for (const rOff of ribOffsets) {
+          const pts3D = [];
+          for (let i = 4; i < magCenterPts.length - 1; i++) {
+            const p = magCenterPts[i];
+            const nz = -Math.cos(p.angle);
+            const ny = Math.sin(p.angle);
+            pts3D.push(new THREE.Vector3(
+              side * (magWidth * 0.5 + 0.0005),
+              p.y + ny * rOff,
+              p.z + nz * rOff
+            ));
+          }
+          const ribCurve = new THREE.CatmullRomCurve3(pts3D);
+          const ribGeo = createCappedTubeGeometry(ribCurve, 14, 0.0014, 6);
+          addPart(magGroup, ribGeo, materials.steel, [0, 0, 0]);
+        }
+      }
+
+      // 后脊焊缝导轨条 (Rear Spine Rib)
+      const spinePts = [];
+      for (let i = 2; i < magCenterPts.length; i++) {
+        const p = magCenterPts[i];
+        spinePts.push(new THREE.Vector3(
+          0,
+          p.y - Math.sin(p.angle) * (magDepth * 0.5 + 0.001),
+          p.z + Math.cos(p.angle) * (magDepth * 0.5 + 0.001)
+        ));
+      }
+      const spineGeo = createCappedTubeGeometry(new THREE.CatmullRomCurve3(spinePts), 14, 0.0022, 6);
+      spineGeo.scale(1.6, 1.0, 0.8);
+      addPart(magGroup, spineGeo, materials.steel, [0, 0, 0]);
+
+      // 顶部供弹唇与绿色/灰色防倾托弹板 (Feed Lips & Follower)
+      const topP = magCenterPts[0];
+      addPart(magGroup, new THREE.BoxGeometry(magWidth * 0.78, 0.004, magDepth * 0.85), materials.polymer, [0, topP.y + 0.002, topP.z], [topP.angle, 0, 0]);
+
+      // 底部滑入式金属底板 (Floorplate with curled lip & lock plate)
+      const botP = magCenterPts[magCenterPts.length - 1];
+      const fpGroup = new THREE.Group();
+      fpGroup.position.set(0, botP.y, botP.z);
+      fpGroup.rotation.x = botP.angle;
+      addPart(fpGroup, new THREE.BoxGeometry(magWidth + 0.0045, 0.0045, magDepth + 0.006), materials.steel, [0, -0.002, -0.001]);
+      addPart(fpGroup, new THREE.BoxGeometry(magWidth + 0.0055, 0.0028, 0.007), materials.accentMetal, [0, -0.0045, -magDepth * 0.35]);
+      magGroup.add(fpGroup);
+    }
+
+    // -------------------------------------------------------------------------
+    // 3.5 缓冲管 (Buffer Tube) & M4 Waffle 伸缩战术枪托 (Collapsible Stock)
+    // -------------------------------------------------------------------------
+    {
+      // 机匣端板 (Receiver Endplate) 与 4 槽堡垒螺母 (Castle Nut)
+      addPart(bufferGroup, new THREE.BoxGeometry(0.035, 0.036, 0.004), materials.steel, [0, -0.001, 0.104]);
+      addPart(bufferGroup, new THREE.CylinderGeometry(0.0195, 0.0195, 0.012, 16), materials.steel, [0, 0.001, 0.112], [Math.PI / 2, 0, 0]);
+      // 堡垒螺母 4 个扳手缺口环
+      for (let i = 0; i < 4; i++) {
+        const ang = (i * Math.PI) / 2 + Math.PI / 4;
+        addPart(bufferGroup, new THREE.BoxGeometry(0.0045, 0.0045, 0.005), materials.accentMetal,
+          [Math.cos(ang) * 0.0185, 0.001 + Math.sin(ang) * 0.0185, 0.116]);
+      }
+
+      // 军规 6 档位缓冲管主筒 (Z = 0.112 ~ 0.292)
+      addPart(bufferGroup, new THREE.CylinderGeometry(0.0148, 0.0148, 0.180, 20), materials.steel, [0, 0.001, 0.202], [Math.PI / 2, 0, 0]);
+      // 缓冲管底部 6 档位定位导轨与定位盲孔
+      addPart(bufferGroup, new THREE.BoxGeometry(0.011, 0.009, 0.168), materials.steel, [0, -0.014, 0.202]);
+      for (let i = 0; i < 6; i++) {
+        addPart(bufferGroup, new THREE.CylinderGeometry(0.0026, 0.0026, 0.003, 8), materials.rubber, [0, -0.0182, 0.138 + i * 0.016]);
+      }
+
+      // --- M4 Waffle 伸缩枪托（局部原点 Z=0 位于枪托套筒前端，整托长 182 mm） ---
+      // 1) 顶部圆柱贴腮套筒
+      addPart(stockGroup, new THREE.CylinderGeometry(0.0192, 0.0195, 0.172, 20), materials.polymer, [0, 0.002, 0.088], [Math.PI / 2, 0, 0]);
+      addPart(stockGroup, new THREE.BoxGeometry(0.036, 0.012, 0.172), materials.polymer, [0, 0.015, 0.088]);
+
+      // 2) 枪托主体框架（含真实镂空背带槽和调节拨杆护窗）
+      // 使用 X = -Z 坐标系绘制后 rotateY(PI/2)：前端 Z=0 -> X=0，后端 Z=0.174 -> X=-0.174
+      const stShape = new THREE.Shape();
+      stShape.moveTo(-0.002, 0.020);
+      stShape.lineTo(-0.174, 0.020);
+      stShape.lineTo(-0.174, -0.106);
+      stShape.lineTo(-0.158, -0.106);
+      stShape.lineTo(-0.128, -0.068);
+      stShape.lineTo(-0.026, -0.044);
+      stShape.lineTo(-0.014, -0.022);
+      stShape.lineTo(-0.002, -0.016);
+      stShape.closePath();
+
+      // 镂空 1：后部倾斜战术背带穿孔槽
+      const slingHole = new THREE.Path();
+      slingHole.moveTo(-0.156, -0.028);
+      slingHole.lineTo(-0.165, -0.028);
+      slingHole.lineTo(-0.165, -0.082);
+      slingHole.lineTo(-0.156, -0.072);
+      slingHole.closePath();
+      stShape.holes.push(slingHole);
+
+      // 镂空 2：下部伸缩拨杆操作护窗
+      const leverHole = new THREE.Path();
+      leverHole.moveTo(-0.042, -0.024);
+      leverHole.lineTo(-0.124, -0.024);
+      leverHole.lineTo(-0.124, -0.044);
+      leverHole.lineTo(-0.042, -0.034);
+      leverHole.closePath();
+      stShape.holes.push(leverHole);
+
+      const stGeo = new THREE.ExtrudeGeometry(stShape, {
+        depth: 0.026,
+        bevelEnabled: true,
+        bevelThickness: 0.0028,
+        bevelSize: 0.0024,
+        bevelSegments: 2
+      });
+      stGeo.translate(0, 0, -0.013);
+      stGeo.rotateY(Math.PI / 2);
+      addPart(stockGroup, stGeo, materials.polymer, [0, 0, 0], [0, 0, 0], 'StockFrame');
+
+      // 3) 两侧经典 M4 Waffle 华夫格水平加强肋条（每侧 3 道水平筋 + 竖向围框）
+      for (const side of [-1, 1]) {
+        for (let r = 0; r < 3; r++) {
+          addPart(stockGroup, new THREE.BoxGeometry(0.0032, 0.0034, 0.146), materials.polymer,
+            [side * 0.017, 0.011 - r * 0.0085, 0.088]);
+        }
+        // 斜向三角形加强筋
+        addPart(stockGroup, new THREE.BoxGeometry(0.0032, 0.0045, 0.056), materials.polymer,
+          [side * 0.015, -0.062, 0.136], [-0.62, 0, 0]);
+      }
+
+      // 4) 下方伸缩锁止调节拨杆 + 垂直金属锁销螺母
+      addPart(stockGroup, new THREE.BoxGeometry(0.013, 0.012, 0.072), materials.polymer, [0, -0.036, 0.084], [0.12, 0, 0]);
+      addPart(stockGroup, new THREE.CylinderGeometry(0.0068, 0.0068, 0.028, 12), materials.polymer, [0, -0.031, 0.056]);
+      addPart(stockGroup, new THREE.CylinderGeometry(0.0042, 0.0042, 0.006, 10), materials.accentMetal, [0, -0.047, 0.056]);
+
+      // 5) 后部 11 道防滑纹硫化橡胶底板 (Buttpad) + 2 颗沉头固定螺丝
+      addPart(stockGroup, new THREE.BoxGeometry(0.038, 0.129, 0.009), materials.rubber, [0, -0.043, 0.178]);
+      for (let i = 0; i < 11; i++) {
+        addPart(stockGroup, new THREE.BoxGeometry(0.035, 0.0042, 0.0032), materials.rubber, [0, 0.014 - i * 0.0114, 0.183]);
+      }
+      addPart(stockGroup, new THREE.CylinderGeometry(0.0032, 0.0032, 0.004, 10), materials.accentMetal, [0, 0.002, 0.182], [Math.PI / 2, 0, 0]);
+      addPart(stockGroup, new THREE.CylinderGeometry(0.0032, 0.0032, 0.004, 10), materials.accentMetal, [0, -0.088, 0.182], [Math.PI / 2, 0, 0]);
+
+      // 6) 后下金属背带环 (Rear Sling Swivel)
+      addPart(stockGroup, new THREE.CylinderGeometry(0.004, 0.004, 0.016, 10), materials.steel, [0, -0.095, 0.156]);
+      addPart(stockGroup, new THREE.TorusGeometry(0.011, 0.0022, 8, 16), materials.steel, [0, -0.106, 0.156], [0, Math.PI / 4, 0]);
+    }
+
+    // -------------------------------------------------------------------------
+    // 3.6 Delta Ring 与 KAC RAS 四面皮卡汀尼导轨护木 (Z = -0.092 ~ -0.296)
+    // -------------------------------------------------------------------------
+    {
+      // Delta Ring 锥形护木锁环
+      addPart(handguardGroup, new THREE.CylinderGeometry(0.0235, 0.0265, 0.022, 22), materials.steel, [0, 0, -0.103], [Math.PI / 2, 0, 0]);
+      // 护木主体八角形筒身（带 45° 对角散热通孔）
+      addPart(handguardGroup, new THREE.CylinderGeometry(0.0225, 0.0225, 0.176, 8), materials.receiver, [0, 0, -0.203], [Math.PI / 2, Math.PI / 8, 0]);
+
+      // 45° 对角散热通风槽（每条斜边 9 组）
+      const ventGeo = new THREE.BoxGeometry(0.0055, 0.0045, 0.010);
+      for (const sx of [-1, 1]) {
+        for (const sy of [-1, 1]) {
+          for (let i = 0; i < 9; i++) {
+            addPart(handguardGroup, ventGeo, materials.rubber,
+              [sx * 0.0165, sy * 0.0165, -0.128 - i * 0.0185], [0, 0, sx * sy * (Math.PI / 4)]);
+          }
+        }
+      }
+
+      // 四面标准皮卡汀尼导轨（上、下、左、右，顶面严格齐平 RAIL_TOP_Y = 0.032）
+      const railAngles = [0, Math.PI, Math.PI / 2, -Math.PI / 2];
+      for (const ang of railAngles) {
+        const rWrap = new THREE.Group();
+        rWrap.rotation.z = ang;
+        const rInner = new THREE.Group();
+        rInner.position.set(0, 0.024, 0);
+        buildPicatinnyRail(rInner, -0.116, -0.290, 0.0212, 0.0032, 0.0048, materials.receiver);
+        rWrap.add(rInner);
+        handguardGroup.add(rWrap);
+      }
+
+      // 前端圆盘形金属护木限位盖 (Front Handguard Cap)
+      addPart(handguardGroup, new THREE.CylinderGeometry(0.0255, 0.0255, 0.005, 22), materials.steel, [0, 0, -0.294], [Math.PI / 2, 0, 0]);
+    }
+
+    // -------------------------------------------------------------------------
+    // 3.7 战术垂直前握把 (Vertical Foregrip，安装在下导轨 Z = -0.205)
+    // -------------------------------------------------------------------------
+    {
+      const fgZ = -0.205;
+      // 导轨锁紧夹座
+      addPart(foregripGroup, new THREE.BoxGeometry(0.030, 0.014, 0.044), materials.polymer, [0, -0.035, fgZ]);
+      addPart(foregripGroup, new THREE.CylinderGeometry(0.017, 0.0155, 0.012, 18), materials.polymer, [0, -0.046, fgZ]);
+      // 握把圆柱主体
+      addPart(foregripGroup, new THREE.CylinderGeometry(0.0148, 0.0152, 0.088, 20), materials.polymer, [0, -0.095, fgZ]);
+      // 下半段 6 道防滑握持环
+      for (let i = 0; i < 6; i++) {
+        addPart(foregripGroup, new THREE.TorusGeometry(0.0151, 0.0014, 6, 18), materials.rubber, [0, -0.100 - i * 0.0062, fgZ], [Math.PI / 2, 0, 0]);
+      }
+      // 底部滚花旋盖
+      addPart(foregripGroup, new THREE.CylinderGeometry(0.0142, 0.0125, 0.012, 18), materials.polymer, [0, -0.144, fgZ]);
+      addPart(foregripGroup, new THREE.CylinderGeometry(0.004, 0.004, 0.033, 10), materials.accentMetal, [0, -0.035, fgZ], [0, 0, Math.PI / 2]);
+    }
+
+    // -------------------------------------------------------------------------
+    // 3.8 A2 三角形镂空准星座 / 导气箍 / 导气管 (Z = -0.296 ~ -0.344)
+    // -------------------------------------------------------------------------
+    {
+      // 下部枪管箍环（前后双箍）
+      addPart(fsbGroup, new THREE.CylinderGeometry(0.0138, 0.0138, 0.014, 18), materials.steel, [0, 0, -0.304], [Math.PI / 2, 0, 0]);
+      addPart(fsbGroup, new THREE.CylinderGeometry(0.0138, 0.0138, 0.014, 18), materials.steel, [0, 0, -0.337], [Math.PI / 2, 0, 0]);
+      addPart(fsbGroup, new THREE.BoxGeometry(0.016, 0.016, 0.045), materials.steel, [0, 0.010, -0.320]);
+
+      // 三角形准星座主体（真实镂空三角孔，总高精准设为 Lower 1/3 Co-witness）
+      // 使用 X = -Z 坐标系，随后 rotateY(PI/2)
+      const fsbShape = new THREE.Shape();
+      fsbShape.moveTo(0.297, 0.010);
+      fsbShape.lineTo(0.343, 0.010);
+      fsbShape.lineTo(0.341, 0.056);
+      fsbShape.lineTo(0.330, 0.056);
+      fsbShape.lineTo(0.297, 0.022);
+      fsbShape.closePath();
+
+      // 镂空三角窗
+      const triHole = new THREE.Path();
+      triHole.moveTo(0.309, 0.019);
+      triHole.lineTo(0.332, 0.019);
+      triHole.lineTo(0.332, 0.044);
+      triHole.closePath();
+      fsbShape.holes.push(triHole);
+
+      const fsbGeo = new THREE.ExtrudeGeometry(fsbShape, {
+        depth: 0.0105,
+        bevelEnabled: true,
+        bevelThickness: 0.001,
+        bevelSize: 0.0008,
+        bevelSegments: 2
+      });
+      fsbGeo.translate(0, 0, -0.00525);
+      fsbGeo.rotateY(Math.PI / 2);
+      addPart(fsbGroup, fsbGeo, materials.steel, [0, 0, 0], [0, 0, 0], 'FSB_Triangle');
+
+      // 准星双护翼 (Protective Ears) 与中央方柱准星 (Front Sight Post，尖端 Y = 0.059)
+      addPart(fsbGroup, new THREE.BoxGeometry(0.0026, 0.013, 0.011), materials.steel, [-0.0068, 0.060, -0.335]);
+      addPart(fsbGroup, new THREE.BoxGeometry(0.0026, 0.013, 0.011), materials.steel, [ 0.0068, 0.060, -0.335]);
+      addPart(fsbGroup, new THREE.BoxGeometry(0.0020, 0.0075, 0.0022), materials.accentMetal, [0, 0.056, -0.335]);
+
+      // 刺刀座 (Bayonet Lug) 与前背带环 (Front Sling Swivel)
+      addPart(fsbGroup, new THREE.BoxGeometry(0.012, 0.011, 0.016), materials.steel, [0, -0.016, -0.336]);
+      addPart(fsbGroup, new THREE.TorusGeometry(0.011, 0.0022, 8, 16), materials.steel, [0, -0.022, -0.305], [0, Math.PI / 2, 0]);
+
+      // 不锈钢导气管 (Gas Tube，贯穿护木内部连接至上机匣)
+      addPart(fsbGroup, new THREE.CylinderGeometry(0.0024, 0.0024, 0.228, 10), materials.accentMetal, [0, 0.0155, -0.205], [Math.PI / 2, 0, 0]);
+    }
+
+    // -------------------------------------------------------------------------
+    // 3.9 M203 缩径枪管 & A2 鸟笼消焰器 (枪口末端 Z = -0.502，总长严格对齐 840 mm)
+    // -------------------------------------------------------------------------
+    {
+      // 内隐藏段枪管
+      addPart(barrelGroup, new THREE.CylinderGeometry(0.0096, 0.0115, 0.210, 16), materials.steel, [0, 0, -0.197], [Math.PI / 2, 0, 0]);
+      // 外露前段枪管（含经典 M203 榴弹发射器缩径切槽）
+      addPart(barrelGroup, new THREE.CylinderGeometry(0.0092, 0.0092, 0.036, 18), materials.steel, [0, 0, -0.362], [Math.PI / 2, 0, 0]);
+      addPart(barrelGroup, new THREE.CylinderGeometry(0.0074, 0.0074, 0.022, 18), materials.steel, [0, 0, -0.391], [Math.PI / 2, 0, 0]); // M203 缩径槽
+      addPart(barrelGroup, new THREE.CylinderGeometry(0.0092, 0.0092, 0.050, 18), materials.steel, [0, 0, -0.427], [Math.PI / 2, 0, 0]);
+
+      // 压碎垫片 (Crush Washer)
+      addPart(barrelGroup, new THREE.CylinderGeometry(0.0102, 0.0108, 0.0045, 16), materials.accentMetal, [0, 0, -0.454], [Math.PI / 2, 0, 0]);
+
+      // A2 鸟笼消焰器 (Birdcage Flash Hider: Z = -0.456 ~ -0.502)
+      // 后部扳手平口基座
+      addPart(barrelGroup, new THREE.CylinderGeometry(0.0108, 0.0108, 0.013, 18), materials.steel, [0, 0, -0.463], [Math.PI / 2, 0, 0]);
+      // 前部端环
+      addPart(barrelGroup, new THREE.CylinderGeometry(0.0108, 0.0108, 0.008, 18), materials.steel, [0, 0, -0.498], [Math.PI / 2, 0, 0]);
+      // 内部枪口黑膛孔
+      addPart(barrelGroup, new THREE.CylinderGeometry(0.0056, 0.0056, 0.044, 14), materials.rubber, [0, 0, -0.481], [Math.PI / 2, 0, 0]);
+      // 鸟笼 5 槽分条柱体（底部实体防扬尘，上方 5 根立柱）
+      addPart(barrelGroup, new THREE.BoxGeometry(0.011, 0.0048, 0.026), materials.steel, [0, -0.0085, -0.482]);
+      for (let i = 0; i < 6; i++) {
+        const ang = -Math.PI * 0.12 + (i / 5) * Math.PI * 1.24;
+        addPart(barrelGroup, new THREE.BoxGeometry(0.0032, 0.0032, 0.026), materials.steel,
+          [Math.cos(ang) * 0.0092, Math.sin(ang) * 0.0092, -0.482], [0, 0, ang]);
+      }
+    }
+
+    // =========================================================================
+    // 4. EOTech XPS2 全息瞄准镜（参数化实时重建 + 零视差 Stencil 光学 + GLB 双份导出）
+    // =========================================================================
+    const holoGroup = new THREE.Group();
+    holoGroup.name = 'EOTech_HoloSight';
+    m4Root.add(holoGroup);
+
+    // 4.1 生成 EOTech 65 MOA 环点全息分划贴图
+    function createEOTechReticleTexture(size = 512) {
+      const c = document.createElement('canvas');
+      c.width = size;
+      c.height = size;
+      const ctx = c.getContext('2d');
+      const cx = size / 2;
+      const cy = size / 2;
+      ctx.clearRect(0, 0, size, size);
+
+      // 柔和红光外晕
+      ctx.save();
+      ctx.strokeStyle = 'rgba(255, 32, 56, 0.95)';
+      ctx.fillStyle = 'rgba(255, 42, 68, 1.0)';
+      ctx.shadowColor = 'rgba(255, 20, 50, 0.95)';
+      ctx.shadowBlur = size * 0.032;
+      ctx.lineWidth = size * 0.013;
+
+      // 外圈 65 MOA 环
+      const R = size * 0.25;
+      ctx.beginPath();
+      ctx.arc(cx, cy, R, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // 四个方向刻线（12/3/6/9 点钟）
+      const tickIn = R * 0.80;
+      const tickOut = R * 1.24;
+      const dirs = [[0, -1], [1, 0], [0, 1], [-1, 0]];
+      for (const [dx, dy] of dirs) {
+        ctx.beginPath();
+        ctx.moveTo(cx + dx * tickIn, cy + dy * tickIn);
+        ctx.lineTo(cx + dx * tickOut, cy + dy * tickOut);
+        ctx.stroke();
+      }
+
+      // 中心 1 MOA 高亮红点
+      ctx.beginPath();
+      ctx.arc(cx, cy, size * 0.018, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffd6dc';
+      ctx.beginPath();
+      ctx.arc(cx, cy, size * 0.0085, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.needsUpdate = true;
+      return tex;
+    }
+
+    // 4.2 生成 EOTech 侧面白色方形 Logo 贴图
+    function createEOTechLogoTexture() {
+      const c = document.createElement('canvas');
+      c.width = 256;
+      c.height = 256;
+      const ctx = c.getContext('2d');
+      ctx.clearRect(0, 0, 256, 256);
+
+      ctx.fillStyle = 'rgba(236, 242, 248, 0.92)';
+      // 外框方形 E 图形
+      ctx.beginPath();
+      ctx.roundRect(48, 22, 160, 146, 20);
+      ctx.fill();
+
+      // 内部挖空形成标准 EOTech 双杠 E 图标
+      ctx.globalCompositeOperation = 'destination-out';
+      ctx.fillRect(72, 42, 18, 106);      // 左侧竖槽
+      ctx.fillRect(106, 42, 104, 24);     // 右上横槽
+      ctx.fillRect(106, 84, 104, 24);     // 右中横槽
+      ctx.fillRect(106, 126, 104, 22);    // 右下横槽
+      ctx.globalCompositeOperation = 'source-over';
+
+      // 下方 EOTECH 字母
+      ctx.fillStyle = 'rgba(236, 242, 248, 0.92)';
+      ctx.font = '700 32px Inter, Arial, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('EOTECH', 128, 208);
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.needsUpdate = true;
+      return tex;
+    }
+
+    // 4.3 生成黄色 CLASS 1 LASER 警示贴纸贴图
+    function createLaserWarningTexture() {
+      const c = document.createElement('canvas');
+      c.width = 512;
+      c.height = 192;
+      const ctx = c.getContext('2d');
+
+      // 警示黄底 + 黑边
+      ctx.fillStyle = '#e5cf26';
+      ctx.fillRect(0, 0, 512, 192);
+      ctx.strokeStyle = '#14171c';
+      ctx.lineWidth = 10;
+      ctx.strokeRect(8, 8, 496, 176);
+
+      // 左侧激光三角警告标志
+      ctx.beginPath();
+      ctx.moveTo(86, 36);
+      ctx.lineTo(146, 146);
+      ctx.lineTo(26, 146);
+      ctx.closePath();
+      ctx.lineWidth = 8;
+      ctx.stroke();
+      ctx.fillStyle = '#14171c';
+      ctx.beginPath();
+      ctx.arc(86, 114, 11, 0, Math.PI * 2);
+      ctx.fill();
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2;
+        ctx.beginPath();
+        ctx.moveTo(86 + Math.cos(a) * 14, 114 + Math.sin(a) * 14);
+        ctx.lineTo(86 + Math.cos(a) * 26, 114 + Math.sin(a) * 26);
+        ctx.lineWidth = 4;
+        ctx.stroke();
+      }
+
+      // 英文规格说明文字
+      ctx.fillStyle = '#111418';
+      ctx.font = '700 24px Arial, sans-serif';
+      ctx.fillText('CLASS 1 LASER PRODUCT', 166, 56);
+      ctx.font = '600 18px Arial, sans-serif';
+      ctx.fillText('This product complies with', 166, 90);
+      ctx.fillText('21 CFR, Part 1040.10,', 166, 116);
+      ctx.fillText('1040.11 and IEC60825-1', 166, 142);
+
+      // 右侧黑色激光口箭头条
+      ctx.fillStyle = '#111418';
+      ctx.fillRect(442, 14, 56, 164);
+      ctx.fillStyle = '#e5cf26';
+      ctx.beginPath();
+      ctx.moveTo(470, 30);
+      ctx.lineTo(490, 62);
+      ctx.lineTo(450, 62);
+      ctx.closePath();
+      ctx.fill();
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.needsUpdate = true;
+      return tex;
+    }
+
+    const reticleTexture = createEOTechReticleTexture(512);
+    const eotechLogoTexture = createEOTechLogoTexture();
+    const laserWarningTexture = createLaserWarningTexture();
+
+    // 零视差 50m 远方全息分划材质（仅在模板值 = 1 的镜片开窗内渲染）
+    const reticleMat = new THREE.MeshBasicMaterial({
+      map: reticleTexture,
+      color: 0xff2640,
+      transparent: true,
+      opacity: 0.90,
+      blending: THREE.AdditiveBlending,
+      depthTest: false,
+      depthWrite: false,
+      stencilWrite: true,
+      stencilRef: 1,
+      stencilFunc: THREE.EqualStencilFunc
+    });
+
+    // 导出专用镜内分划材质（标准 glTF PBR 自发光，导出 GLB 时自动启用）
+    const exportReticleMat = new THREE.MeshStandardMaterial({
+      name: 'Mat_HoloReticle',
+      color: 0xff2238,
+      map: reticleTexture,
+      emissive: 0xff1e38,
+      emissiveMap: reticleTexture,
+      emissiveIntensity: 2.2,
+      transparent: true,
+      opacity: 0.92,
+      roughness: 0.2,
+      metalness: 0.0,
+      depthWrite: false,
+      side: THREE.DoubleSide
+    });
+
+    // 蓝紫增透镀膜光学玻璃材质（兼容 glTF 2.0 BLEND 透明）
+    const holoGlassMat = new THREE.MeshStandardMaterial({
+      name: 'Mat_HoloGlassLens',
+      color: 0x3b66a8,
+      emissive: 0x162447,
+      emissiveIntensity: 0.28,
+      roughness: 0.06,
+      metalness: 0.15,
+      transparent: true,
+      opacity: 0.24,
+      depthWrite: false,
+      side: THREE.DoubleSide
+    });
+
+    // 模板写入遮罩材质（不可见，仅向 Stencil Buffer 写入 1）
+    const stencilMaskMat = new THREE.MeshBasicMaterial({
+      colorWrite: false,
+      depthWrite: false,
+      stencilWrite: true,
+      stencilRef: 1,
+      stencilFunc: THREE.AlwaysStencilFunc,
+      stencilZPass: THREE.ReplaceStencilOp,
+      side: THREE.DoubleSide
+    });
+
+    const logoDecalMat = new THREE.MeshStandardMaterial({
+      name: 'Mat_EOTechLogo',
+      map: eotechLogoTexture,
+      transparent: true,
+      roughness: 0.65,
+      metalness: 0.1,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -1
+    });
+
+    const laserLabelMat = new THREE.MeshStandardMaterial({
+      name: 'Mat_LaserWarning',
+      map: laserWarningTexture,
+      roughness: 0.55,
+      metalness: 0.05,
+      polygonOffset: true,
+      polygonOffsetFactor: -1
+    });
+
+    const ledGlowMat = new THREE.MeshBasicMaterial({
+      color: 0xff2a44,
+      transparent: true,
+      opacity: 0.35,
+      depthWrite: false
+    });
+
+    // 50 米远方全息分划板（随光学中心 OPTIC_AXIS_Y 实时同步，排除导出）
+    const farReticleMesh = new THREE.Mesh(new THREE.PlaneGeometry(1.45, 1.45), reticleMat);
+    farReticleMesh.name = 'HoloParallaxReticle_50m';
+    farReticleMesh.position.set(0, OPTIC_AXIS_Y, -50.0);
+    farReticleMesh.renderOrder = 11;
+    farReticleMesh.userData.excludeFromExport = true;
+    scene.add(farReticleMesh);
+
+    // XPS2 结构参数状态（单位：mm）
+    const holoParams = {
+      topWall: 2.4,
+      sideWall: 2.6,
+      lowerBaseH: 16.0,
+      lensH: 25.0,
+      aperture: 1.00
+    };
+
+    // 构建单一水密 EOTech XPS2 前倾圆拱防撞罩网格（带底部夹具 U 型拱口）
+    function createXPS2HoodGeometry(opts) {
+      const {
+        innerHalfW, outerHalfW,
+        baseBottomY, innerTopY, outerTopY,
+        cornerRIn, cornerROut,
+        zFrontBot, zFrontTop, zRearBot, zRearTop,
+        archCutHeight
+      } = opts;
+
+      // 生成单条 U 形圆拱截面采样点（从左下脚 -> 左圆角 -> 顶边 -> 右圆角 -> 右下脚）
+      function sampleArchPoints(halfW, bottomY, topY, r) {
+        const pts = [];
+        const rad = Math.min(r, halfW * 0.85, (topY - bottomY) * 0.45);
+        const legSteps = 5;
+        const arcSteps = 7;
+
+        // 左立柱（下 -> 圆角起）
+        for (let i = 0; i < legSteps; i++) {
+          const t = i / legSteps;
+          pts.push([-halfW, bottomY + t * (topY - rad - bottomY)]);
+        }
+        // 左上圆角（180° -> 90°）
+        for (let i = 0; i <= arcSteps; i++) {
+          const a = Math.PI - (i / arcSteps) * (Math.PI * 0.5);
+          pts.push([(-halfW + rad) + Math.cos(a) * rad, (topY - rad) + Math.sin(a) * rad]);
+        }
+        // 右上圆角（90° -> 0°）
+        for (let i = 0; i <= arcSteps; i++) {
+          const a = Math.PI * 0.5 - (i / arcSteps) * (Math.PI * 0.5);
+          pts.push([(halfW - rad) + Math.cos(a) * rad, (topY - rad) + Math.sin(a) * rad]);
+        }
+        // 右立柱（圆角末 -> 下）
+        for (let i = 1; i <= legSteps; i++) {
+          const t = i / legSteps;
+          pts.push([halfW, (topY - rad) - t * (topY - rad - bottomY)]);
+        }
+        return pts;
+      }
+
+      const slicesZ = 12;
+      const ringsOut = [];
+      const ringsIn = [];
+
+      for (let k = 0; k <= slicesZ; k++) {
+        const u = k / slicesZ; // 0 = 前缘，1 = 后缘
+        // 中部底部平滑上拱形成导轨夹具 U 型开口，露出横穿螺栓
+        let cutLift = 0;
+        if (u > 0.25 && u < 0.75) {
+          const s = (u - 0.25) / 0.50;
+          cutLift = Math.sin(s * Math.PI) * archCutHeight;
+        }
+        const localBottomY = baseBottomY + cutLift;
+        const out2D = sampleArchPoints(outerHalfW, localBottomY, outerTopY, cornerROut);
+        const in2D  = sampleArchPoints(innerHalfW, localBottomY, innerTopY, cornerRIn);
+
+        const rOut = [];
+        const rIn = [];
+        for (let i = 0; i < out2D.length; i++) {
+          const [ox, oy] = out2D[i];
+          const tYo = THREE.MathUtils.clamp((oy - baseBottomY) / Math.max(0.001, outerTopY - baseBottomY), 0, 1);
+          const zF_o = THREE.MathUtils.lerp(zFrontBot, zFrontTop, tYo);
+          const zR_o = THREE.MathUtils.lerp(zRearBot, zRearTop, tYo);
+          rOut.push([ox, oy, THREE.MathUtils.lerp(zF_o, zR_o, u)]);
+
+          const [ix, iy] = in2D[i];
+          const tYi = THREE.MathUtils.clamp((iy - baseBottomY) / Math.max(0.001, innerTopY - baseBottomY), 0, 1);
+          const zF_i = THREE.MathUtils.lerp(zFrontBot, zFrontTop, tYi);
+          const zR_i = THREE.MathUtils.lerp(zRearBot, zRearTop, tYi);
+          rIn.push([ix, iy, THREE.MathUtils.lerp(zF_i, zR_i, u)]);
+        }
+        ringsOut.push(rOut);
+        ringsIn.push(rIn);
+      }
+
+      const positions = [];
+      const uvs = [];
+      const indices = [];
+
+      function pushQuad(p0, p1, p2, p3, uvScale = 12) {
+        const base = positions.length / 3;
+        positions.push(...p0, ...p1, ...p2, ...p3);
+        // 盒式近似 UV，让磨砂喷砂法线贴图均匀无拉伸
+        uvs.push(
+          p0[2] * uvScale, p0[1] * uvScale,
+          p1[2] * uvScale, p1[1] * uvScale,
+          p2[2] * uvScale, p2[1] * uvScale,
+          p3[2] * uvScale, p3[1] * uvScale
+        );
+        indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
+      }
+
+      const M = ringsOut[0].length;
+
+      // 1) 外表面 & 内表面纵向蒙皮（右手定则朝外，保证水密闭合且法线向外）
+      for (let k = 0; k < slicesZ; k++) {
+        for (let i = 0; i < M - 1; i++) {
+          // 外表面朝外
+          pushQuad(ringsOut[k][i], ringsOut[k + 1][i], ringsOut[k + 1][i + 1], ringsOut[k][i + 1]);
+          // 内表面朝内
+          pushQuad(ringsIn[k][i], ringsIn[k][i + 1], ringsIn[k + 1][i + 1], ringsIn[k + 1][i]);
+        }
+      }
+
+      // 2) 前端面环口 (k = 0，朝 -Z) & 后端面环口 (k = slicesZ，朝 +Z)
+      for (let i = 0; i < M - 1; i++) {
+        pushQuad(ringsOut[0][i], ringsOut[0][i + 1], ringsIn[0][i + 1], ringsIn[0][i]);
+        pushQuad(ringsIn[slicesZ][i], ringsIn[slicesZ][i + 1], ringsOut[slicesZ][i + 1], ringsOut[slicesZ][i]);
+      }
+
+      // 3) 左右下沿底面封口 (i = 0 与 i = M - 1，朝 -Y)
+      for (let k = 0; k < slicesZ; k++) {
+        pushQuad(ringsOut[k][0], ringsIn[k][0], ringsIn[k + 1][0], ringsOut[k + 1][0]);
+        pushQuad(ringsIn[k][M - 1], ringsOut[k][M - 1], ringsOut[k + 1][M - 1], ringsIn[k + 1][M - 1]);
+      }
+
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+      geo.setIndex(indices);
+      geo.computeVertexNormals();
+      return geo;
+    }
+
+    // 清理并按最新 holoParams 重建 EOTech XPS2 全部子组件
+    function rebuildHoloSight() {
+      // 释放旧几何体
+      while (holoGroup.children.length > 0) {
+        const child = holoGroup.children[0];
+        holoGroup.remove(child);
+        child.traverse((obj) => {
+          if (obj.isMesh && obj.geometry) obj.geometry.dispose();
+        });
+      }
+
+      // 参数换算为米
+      const topWall    = holoParams.topWall * 0.001;
+      const sideWall   = holoParams.sideWall * 0.001;
+      const lowerBaseH = holoParams.lowerBaseH * 0.001;
+      const aperture   = holoParams.aperture;
+
+      const windowW = 0.032 * aperture;
+      const windowH = holoParams.lensH * 0.001 * aperture;
+      const windowR = Math.min(0.0048, windowW * 0.16, windowH * 0.18);
+
+      const frameSideW = 0.0020; // 内层光学镜框侧壁厚
+      const frameTopW  = 0.0019; // 内层光学镜框顶壁厚
+      const airGap     = 0.0011; // 内框与外防撞罩之间的空气间隙
+
+      const baseBottomY   = RAIL_TOP_Y - 0.0022;          // 导轨夹具咬合底面
+      const windowBottomY = RAIL_TOP_Y + lowerBaseH;      // 光学观察窗下沿
+      const opticCenterY  = windowBottomY + windowH * 0.5;
+      OPTIC_AXIS_Y = opticCenterY;
+
+      const innerFrameOuterW = windowW + frameSideW * 2;
+      const innerFrameTopY   = windowBottomY + windowH + frameTopW;
+
+      const hoodInnerHalfW = innerFrameOuterW * 0.5 + airGap;
+      const hoodOuterHalfW = hoodInnerHalfW + sideWall;
+      const hoodInnerTopY  = innerFrameTopY + airGap;
+      const hoodOuterTopY  = hoodInnerTopY + topWall;
+
+      // XPS2 纵向坐标布局（整体紧凑约 94 mm，位于上机匣导轨中后段）
+      const zRearBot  = 0.068;
+      const zRearTop  = 0.064;
+      const zFrontBot = 0.004;
+      const zFrontTop = 0.022; // XPS2 标志性前倾斜边
+
+      // 1) 导轨夹具底座与下部主壳体（顶面严格低于 windowBottomY，绝不遮挡视野）
+      const lowerH = Math.max(0.008, (windowBottomY - 0.0008) - baseBottomY);
+      const lowerCenterY = baseBottomY + lowerH * 0.5;
+      addPart(holoGroup, new THREE.BoxGeometry(innerFrameOuterW * 0.96, lowerH, 0.060),
+        materials.holoHood, [0, lowerCenterY, 0.035], [0, 0, 0], 'XPS2_LowerHousing');
+
+      // 底部皮卡汀尼横穿锁紧螺栓（在防撞罩拱口中可见）
+      addPart(holoGroup, new THREE.CylinderGeometry(0.0042, 0.0042, hoodOuterHalfW * 2.02, 12),
+        materials.accentMetal, [0, RAIL_TOP_Y + 0.0022, 0.036], [0, 0, Math.PI / 2], 'XPS2_CrossBolt');
+      // 右侧手拧锁紧大头螺丝
+      addPart(holoGroup, new THREE.CylinderGeometry(0.0062, 0.0062, 0.0055, 14),
+        materials.steel, [hoodOuterHalfW + 0.0022, RAIL_TOP_Y + 0.0022, 0.036], [0, 0, Math.PI / 2]);
+
+      // 2) EOTech XPS2 紧凑横向 CR123A 电池仓（顶部严格锁定在 windowBottomY - 2.4mm 下方）
+      const batTopY = windowBottomY - 0.0024;
+      const batBotY = RAIL_TOP_Y + 0.001;
+      const batH = Math.max(0.010, batTopY - batBotY);
+      const batR = Math.min(batH * 0.50, 0.0112);
+      const batWidth = Math.max(0.034, innerFrameOuterW * 0.98);
+      const batCylZ = zFrontBot - 0.022;
+      const batCylY = batBotY + batR;
+
+      // 横向电池圆柱体（沿 X 轴）
+      addPart(holoGroup, new THREE.CylinderGeometry(batR, batR, batWidth, 20),
+        materials.polymer, [0, batCylY, batCylZ], [0, 0, Math.PI / 2], 'XPS2_BatteryCylinder');
+      // 电池仓后接桥壳体（斜坡过渡到防撞罩前下缘）
+      const deckLen = zFrontBot - batCylZ + 0.006;
+      addPart(holoGroup, new THREE.BoxGeometry(batWidth * 0.98, batH * 0.88, deckLen),
+        materials.polymer, [0, batBotY + batH * 0.44, batCylZ + deckLen * 0.5], [0, 0, 0]);
+      // 电池仓顶部浅凹特征饰板
+      addPart(holoGroup, new THREE.BoxGeometry(batWidth * 0.72, 0.0018, deckLen * 0.80),
+        materials.holoHood, [0, batBotY + batH * 0.88, batCylZ + deckLen * 0.52]);
+
+      // 右侧 20 齿滚花电池盖 (+X)
+      const capX = batWidth * 0.5 + 0.0026;
+      addPart(holoGroup, new THREE.CylinderGeometry(batR * 0.90, batR * 0.94, 0.0055, 20),
+        materials.polymer, [capX, batCylY, batCylZ], [0, 0, Math.PI / 2], 'XPS2_BatteryCap');
+      for (let i = 0; i < 20; i++) {
+        const a = (i / 20) * Math.PI * 2;
+        addPart(holoGroup, new THREE.BoxGeometry(0.005, 0.0014, 0.0016), materials.rubber,
+          [capX, batCylY + Math.sin(a) * batR * 0.92, batCylZ + Math.cos(a) * batR * 0.92], [a, 0, 0]);
+      }
+
+      // 电池盖防丢弧形钢丝挂绳 + 压接卡扣
+      const tetherPts = [
+        new THREE.Vector3(capX + 0.0018, batCylY, batCylZ),
+        new THREE.Vector3(capX + 0.0095, batCylY + 0.014, batCylZ + 0.002),
+        new THREE.Vector3(capX + 0.0045, batTopY + 0.007, batCylZ + 0.015),
+        new THREE.Vector3(hoodInnerHalfW - 0.001, batTopY + 0.002, zFrontBot + 0.006)
+      ];
+      const tetherCurve = new THREE.CatmullRomCurve3(tetherPts);
+      addPart(holoGroup, createCappedTubeGeometry(tetherCurve, 16, 0.00075, 6), materials.rubber, [0, 0, 0]);
+      const midTether = tetherCurve.getPoint(0.45);
+      addPart(holoGroup, new THREE.BoxGeometry(0.0032, 0.0042, 0.0032), materials.rubber, [midTether.x, midTether.y, midTether.z]);
+
+      // 3) 内层光学镜框（带圆角矩形通透开窗）
+      const frameOuterShape = createRoundedRectShape(innerFrameOuterW, windowH + frameTopW * 2, windowR + 0.0018);
+      const frameHolePath = createRoundedRectShape(windowW, windowH, windowR);
+      frameOuterShape.holes.push(frameHolePath);
+
+      const frameDepth = 0.036;
+      const frameZCenter = 0.044;
+      const innerFrameGeo = new THREE.ExtrudeGeometry(frameOuterShape, {
+        depth: frameDepth,
+        bevelEnabled: true,
+        bevelThickness: 0.0008,
+        bevelSize: 0.0006,
+        bevelSegments: 2
+      });
+      innerFrameGeo.translate(0, opticCenterY, frameZCenter - frameDepth * 0.5);
+      addPart(holoGroup, innerFrameGeo, materials.polymer, [0, 0, 0], [0, 0, 0], 'XPS2_InnerOpticFrame');
+
+      // 内框顶部微弱红色 LED 反光条（细节质感）
+      const ledMesh = new THREE.Mesh(new THREE.BoxGeometry(windowW * 0.34, 0.0009, 0.004), ledGlowMat);
+      ledMesh.position.set(0, windowBottomY + windowH - 0.0006, frameZCenter);
+      ledMesh.userData.excludeFromExport = true;
+      holoGroup.add(ledMesh);
+
+      // 4) 外层 EOTech XPS2 前倾磨砂铝防撞罩（单水密网格 + 底部拱口）
+      const hoodGeo = createXPS2HoodGeometry({
+        innerHalfW: hoodInnerHalfW,
+        outerHalfW: hoodOuterHalfW,
+        baseBottomY: baseBottomY,
+        innerTopY: hoodInnerTopY,
+        outerTopY: hoodOuterTopY,
+        cornerRIn: Math.min(0.0072, hoodInnerHalfW * 0.38),
+        cornerROut: Math.min(0.0085, hoodOuterHalfW * 0.40),
+        zFrontBot,
+        zFrontTop,
+        zRearBot,
+        zRearTop,
+        archCutHeight: Math.min(0.0075, lowerH * 0.48)
+      });
+      addPart(holoGroup, hoodGeo, materials.holoHood, [0, 0, 0], [0, 0, 0], 'XPS2_SolidHood');
+
+      // 4 颗沉头梅花固定螺丝（左右两侧各前后 2 颗）
+      const screwGeo = new THREE.CylinderGeometry(0.0030, 0.0030, 0.0022, 10);
+      for (const side of [-1, 1]) {
+        addPart(holoGroup, screwGeo, materials.accentMetal, [side * (hoodOuterHalfW + 0.0004), baseBottomY + 0.0052, zFrontBot + 0.009], [0, 0, Math.PI / 2]);
+        addPart(holoGroup, screwGeo, materials.accentMetal, [side * (hoodOuterHalfW + 0.0004), baseBottomY + 0.0052, zRearBot - 0.009], [0, 0, Math.PI / 2]);
+      }
+
+      // 5) 左侧 EOTech 标识 + 黄色 CLASS 1 LASER 警示贴，右侧 EOTech 标识 + 双归零旋钮
+      const logoSize = Math.min(0.0155, windowH * 0.56);
+      const logoY = opticCenterY + windowH * 0.06;
+      const logoZ = 0.044;
+
+      const logoL = new THREE.Mesh(new THREE.PlaneGeometry(logoSize, logoSize), logoDecalMat);
+      logoL.name = 'HoloLogo_L';
+      logoL.position.set(-(hoodOuterHalfW + 0.00045), logoY, logoZ);
+      logoL.rotation.y = -Math.PI / 2;
+      logoL.userData.originalMaterial = logoDecalMat;
+      holoGroup.add(logoL);
+
+      const logoR = new THREE.Mesh(new THREE.PlaneGeometry(logoSize, logoSize), logoDecalMat);
+      logoR.name = 'HoloLogo_R';
+      logoR.position.set(hoodOuterHalfW + 0.00045, logoY, logoZ);
+      logoR.rotation.y = Math.PI / 2;
+      logoR.userData.originalMaterial = logoDecalMat;
+      holoGroup.add(logoR);
+
+      // 左侧黄色激光警示贴纸
+      const warnW = 0.024;
+      const warnH = Math.min(0.0092, lowerH * 0.52);
+      const warnMesh = new THREE.Mesh(new THREE.PlaneGeometry(warnW, warnH), laserLabelMat);
+      warnMesh.name = 'HoloLaserWarningLabel';
+      warnMesh.position.set(-(hoodOuterHalfW + 0.00045), baseBottomY + lowerH * 0.62, 0.048);
+      warnMesh.rotation.y = -Math.PI / 2;
+      warnMesh.userData.originalMaterial = laserLabelMat;
+      holoGroup.add(warnMesh);
+
+      // 右侧风偏 / 高低双嵌入式一字调节旋钮
+      const dialY = baseBottomY + lowerH * 0.64;
+      for (const dz of [0.032, 0.050]) {
+        addPart(holoGroup, new THREE.CylinderGeometry(0.0046, 0.0046, 0.0020, 14),
+          materials.polymer, [hoodOuterHalfW + 0.0003, dialY, dz], [0, 0, Math.PI / 2]);
+        addPart(holoGroup, new THREE.CylinderGeometry(0.0033, 0.0033, 0.0024, 12),
+          materials.accentMetal, [hoodOuterHalfW + 0.0006, dialY, dz], [0, 0, Math.PI / 2]);
+        addPart(holoGroup, new THREE.BoxGeometry(0.0028, 0.0008, 0.0052),
+          materials.rubber, [hoodOuterHalfW + 0.0009, dialY, dz]);
+      }
+
+      // 6) 背面四螺丝按键操作面板 (+Z)
+      const panelW = innerFrameOuterW * 0.88;
+      const panelH = Math.max(0.009, lowerH * 0.72);
+      const panelY = baseBottomY + lowerH * 0.52;
+      const panelZ = zRearBot - 0.0022;
+      addPart(holoGroup, new THREE.BoxGeometry(panelW, panelH, 0.0032), materials.rubber, [0, panelY, panelZ]);
+      // 中央圆钮 + 左右亮度增减键
+      addPart(holoGroup, new THREE.CylinderGeometry(0.0032, 0.0035, 0.0028, 12), materials.polymer, [0, panelY + panelH * 0.14, panelZ + 0.002], [Math.PI / 2, 0, 0]);
+      addPart(holoGroup, new THREE.BoxGeometry(0.0068, 0.0048, 0.0024), materials.polymer, [-panelW * 0.25, panelY - panelH * 0.12, panelZ + 0.0018]);
+      addPart(holoGroup, new THREE.BoxGeometry(0.0068, 0.0048, 0.0024), materials.polymer, [ panelW * 0.25, panelY - panelH * 0.12, panelZ + 0.0018]);
+      // 面板四角小螺丝
+      const pScrewGeo = new THREE.CylinderGeometry(0.0015, 0.0015, 0.0025, 8);
+      for (const sx of [-1, 1]) {
+        for (const sy of [-1, 1]) {
+          addPart(holoGroup, pScrewGeo, materials.accentMetal,
+            [sx * (panelW * 0.40), panelY + sy * (panelH * 0.34), panelZ + 0.0014], [Math.PI / 2, 0, 0]);
+        }
+      }
+
+      // 7) 光学窗口三大层级：
+      //    (a) 模板写入遮罩（实时零视差裁切，排除导出）
+      const lensShape = createRoundedRectShape(windowW, windowH, windowR);
+      const lensGeo = new THREE.ShapeGeometry(lensShape, 12);
+
+      const stencilMesh = new THREE.Mesh(lensGeo, stencilMaskMat);
+      stencilMesh.name = 'HoloStencilMask';
+      stencilMesh.position.set(0, opticCenterY, frameZCenter);
+      stencilMesh.renderOrder = 10;
+      stencilMesh.userData.excludeFromExport = true;
+      holoGroup.add(stencilMesh);
+
+      //    (b) 蓝紫镀膜光学玻璃镜片（保留导出至 GLB，节点名 HoloGlassLens）
+      const glassMesh = new THREE.Mesh(lensGeo.clone(), holoGlassMat);
+      glassMesh.name = 'HoloGlassLens';
+      glassMesh.position.set(0, opticCenterY, frameZCenter + 0.002);
+      glassMesh.renderOrder = 12;
+      glassMesh.userData.originalMaterial = holoGlassMat;
+      holoGroup.add(glassMesh);
+
+      //    (c) 导出专用镜内全息分划板（实时预览隐藏，导出 GLB 时自动启用，节点名 HoloReticle）
+      const retSize = Math.min(windowW, windowH) * 0.68;
+      const exportReticleMesh = new THREE.Mesh(new THREE.PlaneGeometry(retSize, retSize), exportReticleMat);
+      exportReticleMesh.name = 'HoloReticle';
+      exportReticleMesh.position.set(0, opticCenterY, frameZCenter - 0.001);
+      exportReticleMesh.visible = false; // 实时预览由 50m 零视差版负责
+      exportReticleMesh.userData.showOnlyOnExport = true;
+      exportReticleMesh.userData.originalMaterial = exportReticleMat;
+      holoGroup.add(exportReticleMesh);
+
+      // 同步 50m 远方全息分划与远方靶标中心高度
+      farReticleMesh.position.y = opticCenterY;
+      if (typeof targetGroup !== 'undefined') {
+        targetGroup.position.y = opticCenterY;
+      }
+      updateGeometryStats();
+    }
+
+    // =========================================================================
+    // 5. 参考地面网格、840mm 尺寸标尺与 50m 远方校枪靶标
+    // =========================================================================
+    const guidesGroup = new THREE.Group();
+    guidesGroup.name = 'Reference_Guides';
+    scene.add(guidesGroup);
+
+    // 地面辅助网格
+    const gridHelper = new THREE.GridHelper(3.0, 30, 0x334155, 0x1e293b);
+    gridHelper.position.y = -0.255;
+    guidesGroup.add(gridHelper);
+
+    // 840mm 长度标尺线（位于枪身下方）
+    const rulerMat = new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.6 });
+    const rulerPts = [
+      new THREE.Vector3(0, -0.245, -0.502),
+      new THREE.Vector3(0, -0.245,  0.338),
+      new THREE.Vector3(0, -0.232, -0.502),
+      new THREE.Vector3(0, -0.252, -0.502),
+      new THREE.Vector3(0, -0.232,  0.338),
+      new THREE.Vector3(0, -0.252,  0.338)
+    ];
+    const rulerGeo = new THREE.BufferGeometry().setFromPoints(rulerPts);
+    const rulerLines = new THREE.LineSegments(rulerGeo, rulerMat);
+    guidesGroup.add(rulerLines);
+
+    // 50 米远方圆形校枪靶标（用于 ADS 视角直观验证全息零视差锁定效果）
+    const targetGroup = new THREE.Group();
+    targetGroup.position.set(0, OPTIC_AXIS_Y, -50.2);
+    guidesGroup.add(targetGroup);
+
+    function createTargetTexture() {
+      const c = document.createElement('canvas');
+      c.width = 512;
+      c.height = 512;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#e2e8f0';
+      ctx.fillRect(0, 0, 512, 512);
+      const rings = [220, 175, 130, 85, 42];
+      rings.forEach((r, idx) => {
+        ctx.beginPath();
+        ctx.arc(256, 256, r, 0, Math.PI * 2);
+        ctx.fillStyle = idx >= 3 ? '#1e293b' : '#f8fafc';
+        ctx.fill();
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = idx >= 3 ? '#94a3b8' : '#334155';
+        ctx.stroke();
+      });
+      ctx.beginPath();
+      ctx.arc(256, 256, 10, 0, Math.PI * 2);
+      ctx.fillStyle = '#f59e0b';
+      ctx.fill();
+      return new THREE.CanvasTexture(c);
+    }
+
+    const targetPlane = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.6, 1.6),
+      new THREE.MeshBasicMaterial({ map: createTargetTexture() })
+    );
+    targetGroup.add(targetPlane);
+
+    // =========================================================================
+    // 6. 状态控制：统计、枪托伸缩、着色模式、视角切换与 ADS 视差模拟
+    // =========================================================================
+    function updateGeometryStats() {
+      let verts = 0;
+      let tris = 0;
+      m4Root.traverse((obj) => {
+        if (!obj.isMesh || !obj.visible) return;
+        if (obj.userData.isWireOverlay || obj.userData.excludeFromExport) return;
+        const g = obj.geometry;
+        if (!g || !g.attributes || !g.attributes.position) return;
+        verts += g.attributes.position.count;
+        tris += g.index ? g.index.count / 3 : g.attributes.position.count / 3;
+      });
+      document.getElementById('stat-verts').textContent = verts.toLocaleString();
+      document.getElementById('stat-tris').textContent = Math.round(tris).toLocaleString();
+    }
+
+    // 枪托伸缩控制（0% = 760mm，100% = 840mm）
+    function updateStockPosition(percent) {
+      const t = percent / 100;
+      // stockGroup 后端面位于局部 Z = +0.1845，t=1 时希望后端在 +0.338 -> stockGroup.position.z = +0.1535
+      // t=0 时收短 80mm -> stockGroup.position.z = +0.0735
+      stockGroup.position.z = 0.0735 + t * 0.080;
+      const totalMm = Math.round(760 + t * 80);
+      document.getElementById('val-stock').textContent = `${percent}%`;
+      document.getElementById('stat-len').textContent = `${totalMm} mm`;
+    }
+
+    // 着色与线框模式切换
+    let currentRenderMode = 'solid';
+    function applyRenderMode(mode) {
+      currentRenderMode = mode;
+      // 清除旧的线框叠加网格
+      const toRemove = [];
+      m4Root.traverse((obj) => {
+        if (obj.userData && obj.userData.isWireOverlay) toRemove.push(obj);
+      });
+      toRemove.forEach((m) => m.parent && m.parent.remove(m));
+
+      m4Root.traverse((obj) => {
+        if (!obj.isMesh) return;
+        if (obj.userData.excludeFromExport || obj.userData.showOnlyOnExport) return;
+        if (obj.name === 'HoloGlassLens' || obj.name === 'HoloLogo_L' || obj.name === 'HoloLogo_R' || obj.name === 'HoloLaserWarningLabel') return;
+
+        const orig = obj.userData.originalMaterial || obj.material;
+        if (mode === 'clay') {
+          obj.material = materials.clay;
+          materials.clay.wireframe = false;
+        } else if (mode === 'wire') {
+          obj.material = orig;
+          orig.wireframe = true;
+        } else {
+          obj.material = orig;
+          orig.wireframe = false;
+          if (mode === 'solidWire') {
+            const wf = new THREE.Mesh(obj.geometry, wireOverlayMat);
+            wf.userData.isWireOverlay = true;
+            wf.scale.setScalar(1.001);
+            obj.add(wf);
+          }
+        }
+      });
+    }
+
+    // 视角预设与平滑相机过渡
+    let currentCamMode = 'free';
+    let camTransition = null;
+    const adsOffset = { x: 0, y: 0 };
+    const mouseAdsOffset = { x: 0, y: 0 };
+
+    function setCameraPreset(preset) {
+      currentCamMode = preset;
+      document.querySelectorAll('.btn-preset').forEach((b) => {
+        b.classList.toggle('active', b.dataset.cam === preset);
+      });
+
+      const adsHint = document.getElementById('ads-hint');
+      adsHint.classList.toggle('hidden', preset !== 'ads');
+
+      let destPos, destTarget, destFov = 36;
+      if (preset === 'free') {
+        destPos = new THREE.Vector3(-0.56, 0.22, 0.44);
+        destTarget = new THREE.Vector3(0, -0.015, -0.05);
+      } else if (preset === 'ads') {
+        destPos = new THREE.Vector3(adsOffset.x, OPTIC_AXIS_Y + adsOffset.y, 0.245);
+        destTarget = new THREE.Vector3(0, OPTIC_AXIS_Y, -50.0);
+        destFov = 30;
+      } else if (preset === 'holo') {
+        destPos = new THREE.Vector3(-0.135, OPTIC_AXIS_Y + 0.048, 0.145);
+        destTarget = new THREE.Vector3(0, OPTIC_AXIS_Y - 0.008, 0.028);
+        destFov = 32;
+      } else if (preset === 'left') {
+        destPos = new THREE.Vector3(-0.98, 0.01, -0.06);
+        destTarget = new THREE.Vector3(0, -0.02, -0.06);
+      } else if (preset === 'right') {
+        destPos = new THREE.Vector3(0.98, 0.01, -0.06);
+        destTarget = new THREE.Vector3(0, -0.02, -0.06);
+      } else if (preset === 'top') {
+        destPos = new THREE.Vector3(0, 1.05, -0.05);
+        destTarget = new THREE.Vector3(0, 0, -0.06);
+      }
+
+      controls.enabled = (preset !== 'ads');
+      camTransition = {
+        startPos: camera.position.clone(),
+        endPos: destPos,
+        startTarget: controls.target.clone(),
+        endTarget: destTarget,
+        startFov: camera.fov,
+        endFov: destFov,
+        progress: 0
+      };
+    }
+
+    // ADS 模式下鼠标移动实时模拟射手头部轻微偏移（验证零视差）
+    window.addEventListener('pointermove', (e) => {
+      if (currentCamMode !== 'ads') return;
+      const nx = (e.clientX / window.innerWidth) * 2 - 1;
+      const ny = -((e.clientY / window.innerHeight) * 2 - 1);
+      mouseAdsOffset.x = nx * 0.010;
+      mouseAdsOffset.y = ny * 0.007;
+    });
+
+    // =========================================================================
+    // 7. 界面交互事件绑定
+    // =========================================================================
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('opacity-0', 'translate-y-3');
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        el.classList.add('opacity-0', 'translate-y-3');
+      }, 3200);
+    }
+
+    // 折叠/展开右侧控制面板
+    let panelCollapsed = false;
+    document.getElementById('toggle-panel-btn').addEventListener('click', () => {
+      panelCollapsed = !panelCollapsed;
+      document.getElementById('panel-body').classList.toggle('hidden', panelCollapsed);
+      document.getElementById('toggle-icon').style.transform = panelCollapsed ? 'rotate(180deg)' : 'rotate(0deg)';
+    });
+
+    // 视角按钮
+    document.querySelectorAll('.btn-preset').forEach((btn) => {
+      btn.addEventListener('click', () => setCameraPreset(btn.dataset.cam));
+    });
+
+    // 渲染模式按钮
+    document.querySelectorAll('.btn-mode').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.btn-mode').forEach((b) => b.classList.toggle('active', b === btn));
+        applyRenderMode(btn.dataset.mode);
+      });
+    });
+
+    // 模块显隐复选框
+    document.getElementById('chk-holo').addEventListener('change', (e) => {
+      holoGroup.visible = e.target.checked;
+      farReticleMesh.visible = e.target.checked;
+      updateGeometryStats();
+    });
+    document.getElementById('chk-grip').addEventListener('change', (e) => {
+      foregripGroup.visible = e.target.checked;
+      updateGeometryStats();
+    });
+    document.getElementById('chk-mag').addEventListener('change', (e) => {
+      magGroup.visible = e.target.checked;
+      updateGeometryStats();
+    });
+    document.getElementById('chk-stock').addEventListener('change', (e) => {
+      stockGroup.visible = e.target.checked;
+      updateGeometryStats();
+    });
+    document.getElementById('chk-guides').addEventListener('change', (e) => {
+      guidesGroup.visible = e.target.checked;
+    });
+
+    // 枪托伸缩与全息亮度
+    document.getElementById('slider-stock').addEventListener('input', (e) => {
+      updateStockPosition(Number(e.target.value));
+    });
+    document.getElementById('slider-bright').addEventListener('input', (e) => {
+      const v = Number(e.target.value);
+      document.getElementById('val-bright').textContent = `${v}%`;
+      reticleMat.opacity = 0.25 + (v / 100) * 0.75;
+      exportReticleMat.emissiveIntensity = 0.8 + (v / 100) * 2.2;
+      exportReticleMat.opacity = 0.40 + (v / 100) * 0.58;
+    });
+
+    // ADS 头部偏移滑块
+    const sliderAdsX = document.getElementById('slider-ads-x');
+    const sliderAdsY = document.getElementById('slider-ads-y');
+    sliderAdsX.addEventListener('input', (e) => {
+      const mm = Number(e.target.value);
+      adsOffset.x = mm * 0.001;
+      document.getElementById('val-ads-x').textContent = `${mm.toFixed(1)} mm`;
+      if (currentCamMode !== 'ads') setCameraPreset('ads');
+    });
+    sliderAdsY.addEventListener('input', (e) => {
+      const mm = Number(e.target.value);
+      adsOffset.y = mm * 0.001;
+      document.getElementById('val-ads-y').textContent = `${mm.toFixed(1)} mm`;
+      if (currentCamMode !== 'ads') setCameraPreset('ads');
+    });
+    document.getElementById('btn-reset-offset').addEventListener('click', () => {
+      adsOffset.x = 0; adsOffset.y = 0;
+      mouseAdsOffset.x = 0; mouseAdsOffset.y = 0;
+      sliderAdsX.value = 0; sliderAdsY.value = 0;
+      document.getElementById('val-ads-x').textContent = '0.0 mm';
+      document.getElementById('val-ads-y').textContent = '0.0 mm';
+    });
+
+    // XPS2 结构微调 5 项滑块联动
+    function bindHoloSlider(id, valId, key, unit, decimals = 1) {
+      const el = document.getElementById(id);
+      const valEl = document.getElementById(valId);
+      el.addEventListener('input', () => {
+        const v = Number(el.value);
+        holoParams[key] = v;
+        valEl.textContent = `${v.toFixed(decimals)}${unit}`;
+        rebuildHoloSight();
+        if (currentRenderMode !== 'solid') applyRenderMode(currentRenderMode);
+      });
+    }
+    bindHoloSlider('slider-holo-top',      'val-holo-top',      'topWall',    ' mm', 1);
+    bindHoloSlider('slider-holo-side',     'val-holo-side',     'sideWall',   ' mm', 1);
+    bindHoloSlider('slider-holo-base',     'val-holo-base',     'lowerBaseH', ' mm', 1);
+    bindHoloSlider('slider-holo-lens-h',   'val-holo-lens-h',   'lensH',      ' mm', 1);
+    bindHoloSlider('slider-holo-aperture', 'val-holo-aperture', 'aperture',   '×',   2);
+
+    document.getElementById('btn-reset-holo').addEventListener('click', () => {
+      holoParams.topWall = 2.4;
+      holoParams.sideWall = 2.6;
+      holoParams.lowerBaseH = 16.0;
+      holoParams.lensH = 25.0;
+      holoParams.aperture = 1.00;
+
+      document.getElementById('slider-holo-top').value = 2.4;
+      document.getElementById('slider-holo-side').value = 2.6;
+      document.getElementById('slider-holo-base').value = 16.0;
+      document.getElementById('slider-holo-lens-h').value = 25.0;
+      document.getElementById('slider-holo-aperture').value = 1.00;
+
+      document.getElementById('val-holo-top').textContent = '2.4 mm';
+      document.getElementById('val-holo-side').textContent = '2.6 mm';
+      document.getElementById('val-holo-base').textContent = '16.0 mm';
+      document.getElementById('val-holo-lens-h').textContent = '25.0 mm';
+      document.getElementById('val-holo-aperture').textContent = '1.00×';
+
+      rebuildHoloSight();
+      if (currentRenderMode !== 'solid') applyRenderMode(currentRenderMode);
+      showToast('已重置 XPS2 推荐结构比例');
+    });
+
+    // =========================================================================
+    // 8. 模型导出管线（OBJ 与轻量化 < 1MB GLB，完整保留镜片与全息分划）
+    // =========================================================================
+    function triggerDownload(blob, filename) {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    function formatFileSize(bytes) {
+      if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+      return `${(bytes / 1024).toFixed(1)} KB`;
+    }
+
+    // 导出前预处理：临时隐藏线框与模板遮罩、临时启用镜内导出分划 HoloReticle、恢复 PBR 材质
+    function prepareForExport() {
+      const savedVisibility = [];
+      const savedMaterials = [];
+      const savedWireframes = new Map();
+
+      m4Root.traverse((obj) => {
+        if (obj.userData && (obj.userData.excludeFromExport || obj.userData.isWireOverlay)) {
+          savedVisibility.push({ obj, visible: obj.visible });
+          obj.visible = false;
+          return;
+        }
+
+        if (
+          obj.name === 'HoloReticle' ||
+          (obj.userData && obj.userData.showOnlyOnExport)
+        ) {
+          if (holoGroup.visible) {
+            savedVisibility.push({ obj, visible: obj.visible });
+            obj.visible = true;
+          }
+        }
+
+        if (obj.isMesh) {
+          if (obj.userData && obj.userData.originalMaterial && obj.material !== obj.userData.originalMaterial) {
+            savedMaterials.push({ obj, material: obj.material });
+            obj.material = obj.userData.originalMaterial;
+          }
+          if (obj.material) {
+            const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+            for (const mat of mats) {
+              if (mat && mat.wireframe && !savedWireframes.has(mat)) {
+                savedWireframes.set(mat, mat.wireframe);
+                mat.wireframe = false;
+              }
+            }
+          }
+        }
+      });
+
+      return function restoreAfterExport() {
+        for (const [mat, wf] of savedWireframes.entries()) {
+          mat.wireframe = wf;
+        }
+        for (let i = 0; i < savedMaterials.length; i++) {
+          savedMaterials[i].obj.material = savedMaterials[i].material;
+        }
+        for (let i = 0; i < savedVisibility.length; i++) {
+          savedVisibility[i].obj.visible = savedVisibility[i].visible;
+        }
+      };
+    }
+
+    function downscaleCanvasTexture(srcTex, targetW, targetH) {
+      const c = document.createElement('canvas');
+      c.width = targetW;
+      c.height = targetH;
+      const ctx = c.getContext('2d');
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      if (srcTex && srcTex.image) {
+        ctx.drawImage(srcTex.image, 0, 0, targetW, targetH);
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = srcTex.wrapS;
+      tex.wrapT = srcTex.wrapT;
+      tex.repeat.copy(srcTex.repeat);
+      tex.needsUpdate = true;
+      return tex;
+    }
+
+    // 轻量化压缩导出构建器：按部件与材质合并静态碎网格、焊接顶点转为紧凑索引缓冲并精简贴图
+    function buildCompactExportRoot() {
+      m4Root.updateMatrixWorld(true);
+
+      const exportRoot = new THREE.Group();
+      exportRoot.name = 'M4_Carbine_Root';
+
+      const tempGeos = [];
+      const tempMats = [];
+      const tempTexs = [];
+
+      // 仅精简光学分划与标识贴图；机身金属与聚合物使用纯色 PBR 材质（无需法线贴图）
+      const compactReticleTex = downscaleCanvasTexture(reticleTexture, 256, 256);
+      const compactLogoTex    = downscaleCanvasTexture(eotechLogoTexture, 128, 128);
+      const compactLaserTex   = downscaleCanvasTexture(laserWarningTexture, 256, 96);
+      tempTexs.push(compactReticleTex, compactLogoTex, compactLaserTex);
+
+      const matMap = new Map();
+      function getCompactMaterial(origMat) {
+        if (matMap.has(origMat)) return matMap.get(origMat);
+        let cm;
+        if (
+          origMat === materials.receiver ||
+          origMat === materials.steel ||
+          origMat === materials.holoHood ||
+          origMat === materials.accentMetal ||
+          origMat === materials.polymer ||
+          origMat === materials.rubber
+        ) {
+          cm = new THREE.MeshStandardMaterial({
+            name: origMat.name || 'Mat_Solid',
+            color: origMat.color.clone(),
+            roughness: origMat.roughness,
+            metalness: origMat.metalness
+          });
+        } else if (origMat === exportReticleMat) {
+          cm = new THREE.MeshStandardMaterial({
+            name: 'Mat_HoloReticle',
+            color: 0xff2238,
+            map: compactReticleTex,
+            emissive: 0xff1e38,
+            emissiveMap: compactReticleTex,
+            emissiveIntensity: exportReticleMat.emissiveIntensity,
+            transparent: true,
+            opacity: exportReticleMat.opacity,
+            roughness: 0.2,
+            metalness: 0.0,
+            depthWrite: false,
+            side: THREE.DoubleSide
+          });
+        } else if (origMat === logoDecalMat) {
+          cm = new THREE.MeshStandardMaterial({
+            name: 'Mat_EOTechLogo',
+            map: compactLogoTex,
+            transparent: true,
+            roughness: 0.65,
+            metalness: 0.1,
+            depthWrite: false
+          });
+        } else if (origMat === laserLabelMat) {
+          cm = new THREE.MeshStandardMaterial({
+            name: 'Mat_LaserWarning',
+            map: compactLaserTex,
+            roughness: 0.55,
+            metalness: 0.05
+          });
+        } else {
+          cm = origMat.clone();
+        }
+        matMap.set(origMat, cm);
+        tempMats.push(cm);
+        return cm;
+      }
+
+      const standaloneNames = new Set([
+        'HoloGlassLens',
+        'HoloReticle',
+        'HoloLogo_L',
+        'HoloLogo_R',
+        'HoloLaserWarningLabel'
+      ]);
+
+      function buildMergedBucket(bucketName, sourceGroups, referenceGroup, preservePosition = false) {
+        const bucket = new THREE.Group();
+        bucket.name = bucketName;
+        if (preservePosition) {
+          bucket.position.copy(referenceGroup.position);
+        }
+
+        const invRefWorld = new THREE.Matrix4().copy(referenceGroup.matrixWorld).invert();
+        const relMatrix = new THREE.Matrix4();
+        const geosByMat = new Map();
+
+        for (const src of sourceGroups) {
+          if (!src.visible) continue;
+          src.traverse((obj) => {
+            if (!obj.isMesh || !obj.visible) return;
+            if (obj.userData.excludeFromExport || obj.userData.isWireOverlay) return;
+
+            let p = obj.parent;
+            while (p && p !== src) {
+              if (!p.visible) return;
+              p = p.parent;
+            }
+
+            const origMat = obj.userData.originalMaterial || obj.material;
+            const cMat = getCompactMaterial(origMat);
+            relMatrix.multiplyMatrices(invRefWorld, obj.matrixWorld);
+
+            if (standaloneNames.has(obj.name)) {
+              const g = obj.geometry.clone();
+              g.applyMatrix4(relMatrix);
+              tempGeos.push(g);
+              const solo = new THREE.Mesh(g, cMat);
+              solo.name = obj.name;
+              bucket.add(solo);
+              return;
+            }
+
+            let g = obj.geometry.clone();
+            g.applyMatrix4(relMatrix);
+            if (g.index) {
+              const nonIdx = g.toNonIndexed();
+              g.dispose();
+              g = nonIdx;
+            }
+            if (!g.attributes.normal) g.computeVertexNormals();
+
+            const needsUV = Boolean(cMat.map || cMat.normalMap || cMat.roughnessMap || cMat.emissiveMap);
+            for (const attrName of Object.keys(g.attributes)) {
+              if (attrName !== 'position' && attrName !== 'normal' && !(needsUV && attrName === 'uv')) {
+                g.deleteAttribute(attrName);
+              }
+            }
+            if (needsUV && !g.attributes.uv) {
+              const count = g.attributes.position.count;
+              g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(count * 2), 2));
+            }
+            g.morphAttributes = {};
+
+            if (!geosByMat.has(cMat)) geosByMat.set(cMat, []);
+            geosByMat.get(cMat).push(g);
+          });
+        }
+
+        let partIdx = 0;
+        for (const [cMat, geoList] of geosByMat.entries()) {
+          if (geoList.length === 0) continue;
+          const merged = BufferGeometryUtils.mergeGeometries(geoList, false);
+          geoList.forEach((g) => g.dispose());
+          if (!merged) continue;
+
+          const indexed = BufferGeometryUtils.mergeVertices(merged, 1e-4);
+          merged.dispose();
+          tempGeos.push(indexed);
+
+          const mesh = new THREE.Mesh(indexed, cMat);
+          mesh.name = `${bucketName}_${cMat.name || partIdx++}`;
+          bucket.add(mesh);
+        }
+
+        if (bucket.children.length > 0) {
+          exportRoot.add(bucket);
+        }
+      }
+
+      buildMergedBucket(
+        'Rifle_Body',
+        [upperGroup, lowerGroup, gripGroup, bufferGroup, handguardGroup, foregripGroup, fsbGroup, barrelGroup],
+        m4Root,
+        false
+      );
+      if (magGroup.visible) buildMergedBucket('Magazine_30rd', [magGroup], m4Root, false);
+      if (stockGroup.visible) buildMergedBucket('Collapsible_Stock', [stockGroup], stockGroup, true);
+      if (holoGroup.visible) buildMergedBucket('EOTech_HoloSight', [holoGroup], m4Root, false);
+
+      return {
+        root: exportRoot,
+        cleanup: () => {
+          tempGeos.forEach((g) => g.dispose());
+          tempMats.forEach((m) => m.dispose());
+          tempTexs.forEach((t) => t.dispose());
+        }
+      };
+    }
+
+    // 导出 .OBJ
+    document.getElementById('btn-export-obj').addEventListener('click', () => {
+      const restore = prepareForExport();
+      try {
+        const exporter = new OBJExporter();
+        const result = exporter.parse(m4Root);
+        const blob = new Blob([result], { type: 'text/plain;charset=utf-8' });
+        triggerDownload(blob, 'm4_xps2_carbine.obj');
+        showToast(`已导出 m4_xps2_carbine.obj（${formatFileSize(blob.size)}）`);
+      } catch (err) {
+        console.error('OBJ Export Error:', err);
+        showToast('OBJ 导出失败，请查看控制台日志');
+      } finally {
+        restore();
+      }
+    });
+
+    // 导出 .GLB
+    document.getElementById('btn-export-glb').addEventListener('click', () => {
+      const restore = prepareForExport();
+      const useCompact = document.getElementById('chk-export-compact').checked;
+      let compactBundle = null;
+
+      try {
+        const exportTarget = useCompact ? (compactBundle = buildCompactExportRoot()).root : m4Root;
+        const exporter = new GLTFExporter();
+        exporter.parse(
+          exportTarget,
+          (result) => {
+            if (compactBundle) compactBundle.cleanup();
+            restore();
+            const blob = new Blob([result], { type: 'model/gltf-binary' });
+            triggerDownload(blob, 'm4_xps2_carbine.glb');
+            showToast(`已导出 m4_xps2_carbine.glb（${formatFileSize(blob.size)}，含镜片与分划）`);
+          },
+          (err) => {
+            if (compactBundle) compactBundle.cleanup();
+            restore();
+            console.error('GLB Export Error:', err);
+            showToast('GLB 导出失败，请查看控制台日志');
+          },
+          { binary: true, onlyVisible: true }
+        );
+      } catch (err) {
+        if (compactBundle) compactBundle.cleanup();
+        restore();
+        console.error('GLB Export Error:', err);
+        showToast('GLB 导出失败，请查看控制台日志');
+      }
+    });
+
+    // =========================================================================
+    // 9. 初始化装配、窗口自适应与主渲染循环
+    // =========================================================================
+    rebuildHoloSight();
+    updateStockPosition(100);
+    updateGeometryStats();
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    function animate() {
+      requestAnimationFrame(animate);
+
+      if (camTransition) {
+        camTransition.progress = Math.min(1, camTransition.progress + 0.065);
+        const ease = 1 - Math.pow(1 - camTransition.progress, 3);
+        camera.position.lerpVectors(camTransition.startPos, camTransition.endPos, ease);
+        controls.target.lerpVectors(camTransition.startTarget, camTransition.endTarget, ease);
+        camera.fov = THREE.MathUtils.lerp(camTransition.startFov, camTransition.endFov, ease);
+        camera.updateProjectionMatrix();
+        if (camTransition.progress >= 1) camTransition = null;
+      }
+
+      if (currentCamMode === 'ads' && !camTransition) {
+        const targetX = adsOffset.x + mouseAdsOffset.x;
+        const targetY = OPTIC_AXIS_Y + adsOffset.y + mouseAdsOffset.y;
+        camera.position.x = THREE.MathUtils.lerp(camera.position.x, targetX, 0.14);
+        camera.position.y = THREE.MathUtils.lerp(camera.position.y, targetY, 0.14);
+        camera.position.z = THREE.MathUtils.lerp(camera.position.z, 0.245, 0.14);
+        camera.lookAt(0, OPTIC_AXIS_Y, -50.0);
+      } else {
+        controls.update();
+      }
+
+      renderer.render(scene, camera);
+    }
+
+    if (document.readyState === 'complete') {
+      animate();
+    } else {
+      window.addEventListener('load', animate, { once: true });
+    }
+  </script>
+</body>
+</html>
