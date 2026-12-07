@@ -7,7 +7,7 @@
 
 ## 1. 运行与交付约束
 
-- 单文件应用：HTML / CSS / `<script type="module">` 全部在 `index.html`；无构建步骤、无包管理器、无测试套件。本地静态资源包括根目录 `gun.glb`（M4 + EOTech 枪模）与 `audio/` 目录下的 CC0 音效 `.wav` 文件（共 17 个，总计 ~426 KB，来源见 `audio/CREDITS.md`）。
+- 单文件应用：HTML / CSS / `<script type="module">` 全部在 `index.html`；无构建步骤、无包管理器、无测试套件。本地静态资源包括根目录 `gun.glb`（M4 + EOTech 枪模）与 `audio/m4_556_shot.wav`（成熟 5.56mm 步枪实录开火音效，约 341 KB，来源见 `audio/CREDITS.md`）。
 - 依赖通过 importmap 从 unpkg 加载，运行时需要联网：
   - `three@0.160.0`（含 `three/addons/` 的 `GLTFLoader`）
   - `lil-gui@0.19.2`
@@ -269,12 +269,8 @@ AR (JE) 的出厂默认（`DEFAULT_CONFIG`）：
     "fovPunch": 0.5
   },
   "audio": {
-    "weaponProfile": "ar_je",
     "shotEnabled": true,
     "shotVolume": 1,
-    "roomTail": 0.6,
-    "impactEnabled": true,
-    "impactVolume": 0.85,
     "hitEnabled": true,
     "hitVolume": 1,
     "headshotEnabled": true,
@@ -311,7 +307,6 @@ AR (JE) 的出厂默认（`DEFAULT_CONFIG`）：
   - number 必须是有限值；
   - `adsMode` 只接受 `hold` / `toggle`；
   - `slowStartMode` / `vmPosTailMode` / `vmRotTailMode` 只接受 `fastEnd` / `fastTimer` / `fastRatio`；
-  - `weaponProfile` 只接受 `ar_je` / `ak_cs` / `ar_cod` / `smg_ttf2` / `smg_dl` / `sg_dl`；
   - `vertCurve` / `horizCurve` 逐点校验并按新范围钳制；
   - 缺少的预设键回退出厂值；解析失败、存储不可用（隐私模式等）时静默回退。
 - 保存时机：本地开发下，所有值控件（滑块 / 复选框 / 下拉）、曲线拖拽/增删与预设切换都会立即：
@@ -712,9 +707,8 @@ raycaster.setFromCamera(rayTarget, camera)
 - `impactFollowScreen = 1` 且 `holoBulletFollow = 1` 且偏移为 0 时，准星与弹着点都在屏幕中心。
 - 命中第一个 `collidables` 物体：
   - 弹孔：沿法线偏移 `0.005m`，对象池 60 个，`CircleGeometry(0.024)`，亮红 `0xff2a2a`，随机 Z 旋转；
-  - 表面弹着点音效：按命中物体的 `userData.surface`（`concrete` / `wall` / `target_body` / `target_head`）播放空间化弹着面音效（含声像、距离衰减与高频滚降）；
   - 靶标命中：`emissive` 闪白（强度 1.6，80ms 恢复）；Hitmarker 显示 120ms（躯干白、爆头红并放大 1.3）；
-  - Hitmarker 命中音效：现代战术风格采样（躯干清脆短促 tick，爆头金属头盔 dink + crunch），干声居中播放。
+  - 命中音效：普通 1800Hz，爆头 2600Hz + 3200Hz。
 
 ### 9.1 实际预测命中点（HUD）
 
@@ -731,11 +725,11 @@ raycaster.setFromCamera(rayTarget, camera)
 - 天空：Canvas 垂直渐变 `#eef5fd → #cfdeef → #a7bacf`，作为 `scene.background`。
 - 雾：`Fog(0xc3d3e4, 30, 95)`。
 - 灯光：半球光 `0xcfe0ff / 0x2a1f18` 强度 2.0；方向光 `0xfff2e0` 强度 3.2（位置 `(6,14,-4)`）；补光 `0x8fb6ff` 强度 1.0（位置 `(-9,7,10)`）。
-- 地面：30×30 网格地板 + `z = -24` 延伸段 30×18；Canvas 生成深灰网格纹理（底色 `#272c33`），`userData = { surface: 'concrete' }`。
-- 墙面（白色调）：后墙 `0xe8e8e8`、两侧 `0xe3e3e3`、前墙 `0xdedede`；高度 6m，`userData = { surface: 'wall' }`。
+- 地面：30×30 网格地板 + `z = -24` 延伸段 30×18；Canvas 生成深灰网格纹理（底色 `#272c33`）。
+- 墙面（白色调）：后墙 `0xe8e8e8`、两侧 `0xe3e3e3`、前墙 `0xdedede`；高度 6m。
 - 侧墙灯带：`0x2f5f84` 细长发光条。
 - 距离标线：`z = -10 / -20 / -30`，地面蓝线 + 两侧 `10 m / 20 m / 30 m` 标牌。
-- 靶标 5 个静态：`(-8,-10)`、`(8,-10)`、`(-4,-20)`、`(4,-20)`、`(0,-30)`；整体 `group.scale = 1.5`（150% 大小）；躯干 `0.62 × 1.15 × 0.22`（`y = 0.78`），头部 `0.27³`（`y = 1.62`），`userData = { isTarget, isHead, surface: 'target_body' | 'target_head' }`。
+- 靶标 5 个静态：`(-8,-10)`、`(8,-10)`、`(-4,-20)`、`(4,-20)`、`(0,-30)`；整体 `group.scale = 1.5`（150% 大小）；躯干 `0.62 × 1.15 × 0.22`（`y = 0.78`），头部 `0.27³`（`y = 1.62`），`userData = { isTarget, isHead }`。
 - 移动靶 4 个（两排）：z = -15 与 z = -25，每排 baseX = ±5，左右正弦往复，振幅 3.5m；z=-15 排速度 1.1、反相，z=-25 排速度 1.0、反相。每帧 `x = baseX + sin(t * speed + phase) * amplitude` 并 `group.updateMatrixWorld(true)`，保证移动中命中判定使用当前世界矩阵。
 - 枪口火光：`0.13 × 0.13` 加色平面 + 点光源，持续 0.05s 衰减。
 - 地图中央静态展示：`(0, 1.16, -9.5)` 放置 GLB 枪模 clone（旋转 `Y = π/2`，浅灰材质），下方 `(0, 0.5, -9.5)` 为 `0.30 × 1.00 × 0.30` 展示台；隐藏镜片、全息分化、火光与旋转中心，不参与碰撞。
@@ -743,29 +737,20 @@ raycaster.setFromCamera(rayTarget, camera)
 
 ---
 
-## 11. 音效（CC0 实录双轨混合 + Web Audio 空间化）
+## 11. 音效（实录 5.56mm 步枪开火采样 + Web Audio 命中合成）
 
-页面启动时非阻塞预取 `audio/` 下的 CC0 `.wav` 音频资源（共 17 个单声道 16-bit PCM 文件，总计 ~426 KB，出处见 `audio/CREDITS.md`）；首次点击锁鼠标时初始化 `AudioContext` 并异步解码全部缓存；主增益 0.72，经 DynamicsCompressor（threshold -12，knee 10，ratio 5，attack 2ms，release 120ms）。若任一采样尚未解码完成或加载失败，自动静默回退到程序化 Web Audio 合成，不阻塞启动、不报错。
+页面启动时非阻塞预取 `audio/m4_556_shot.wav`（来自成熟开源枪械音效包 *Snake's Authentic Gun Sounds* 的原版 5.56mm 步枪单发实录采样，44.1kHz 16-bit 立体声 PCM，约 341 KB，含自然空间尾音，出处见 `audio/CREDITS.md`）；首次点击锁鼠标时初始化 `AudioContext` 并异步解码；主增益 0.5，经 `DynamicsCompressor`（threshold -14，ratio 6）。若采样尚未解码完成或加载失败，自动静默回退到程序化 Web Audio 枪声合成，不阻塞启动、不报错。
 
-- **枪声（`shotBus` + `shotTailBus` 双轨架构）**：
-  - 按 `CONFIG.audio.weaponProfile` 选择枪声档案（`ar_je` / `ak_cs` / `ar_cod` / `smg_ttf2` / `smg_dl` / `sg_dl`）；当前聚焦 **AR (JE)** 对标《战地》系列 M4A1（5.56×45mm），由专业 192kHz/96kHz AR-15 多麦实录加工而成：
-    - **近场主枪声 + 真实枪机机械轨**（`ar_je_shot_01..03.wav`，44.1kHz，0.36s）：融合射手后方第一人称位、抛壳窗右侧、近/中场枪口冲击与真实 AR-15 击锤/枪机框复进闭锁机械声，经战地 HDR 风格动态压限呈现凌厉枪口脆裂与金属机械质感；
-    - **远场长回音后效轨**（`ar_je_tail_01..02.wav`，32kHz，1.35s）：融合真实远场 5.56mm 步枪轰鸣回声与中场墙面强反射（slapback echo）。
-  - **尾音动态避让（Tail Ducking）**：连发期间，新开火会在 55ms 内平滑压低前序活跃长尾（首层降至 24%，二层降至 6% 并渐停），保持全自动连发颗粒清晰、枪机节奏分明；单点或停火瞬间最后一发 1.35s 真实远场回音完整绽放。
-  - **室内靶场尾音（`roomTail`，0–1，默认 0.6）**：同步控制真实远场长尾总线 `shotTailBus` 与程序化立体声室内早期反射（`ConvolverNode`，0.48s）的混合度。
-  - 每次开火采用不重复随机轮询 + 微小音高（±2.5%）、高频架式滤镜（±1.4dB）与响度（±5%）扰动，避免连发机械感。
-- **弹着面音效（`impactBus`）**：
-  - 按命中物体 `userData.surface` 播放对应材质变体：`concrete`（地面）与 `wall`（墙面，音高 +5%）使用 `impact_concrete_01..03.wav`；`target_body`（躯干钢靶）使用 `impact_metal_01..03.wav`；`target_head`（头部钢板）使用 `impact_head_plate_01..02.wav`。
-  - 根据命中点在相机局部空间的 X 坐标做 `StereoPannerNode` 左右声像（±0.85），并叠加距离衰减（`1 / (1 + dist * 0.032)`）、远距离低通滚降（14kHz → 2.8kHz）与微小传播延迟（上限 30ms）。
-- **Hitmarker 命中提示音（`hitmarkerBus`）**：
-  - 现代战术风格干声、居中声像（不进房间混响，确保连发反馈干脆清晰）：躯干命中播放 `hitmarker_body_01..02.wav`（短促滤噪 tick）；爆头命中播放 `hitmarker_head_01..02.wav`（金属头盔 dink + 护甲脆裂 crunch）。
+- **开火音效**：
+  - 播放原版 `audio/m4_556_shot.wav`（跳过前 6ms 环境底噪前置段 `start(t, 0.006)`，保留击针瞬态与完整枪口爆裂，实现零延迟击发）；
+  - 每发叠加轻微音高扰动（±2%），避免全自动连发时的机械梳状滤波感；
+  - 复音上限管理（最多同时保留 6 条活跃枪声尾音，超出时最旧的一条在 45ms 内平滑淡出停止），确保高射速连发颗粒清晰、不堆叠浑浊，同时停火瞬间最后一发的自然尾音完整释放。
+- **命中音（Web Audio 纯合成）**：普通 1800Hz / 0.04s；爆头 2600Hz + 3200Hz / 0.07s（无表面材质弹着音效）。
 - **独立开关与音量（`CONFIG.audio`）**：
-  - `weaponProfile`：枪声预设档案；
-  - `shotEnabled` / `shotVolume` / `roomTail`：枪声开关、音量与靶场尾音混合；
-  - `impactEnabled` / `impactVolume`：表面弹着点音效开关与音量；
-  - `hitEnabled` / `hitVolume`：普通命中 Hitmarker 开关与音量；
-  - `headshotEnabled` / `headshotVolume`：爆头 Hitmarker 开关与音量；
-  - 开关关闭或音量为 0 时直接不创建音频节点；音量范围 0–1。
+  - `shotEnabled` / `shotVolume`：枪声开关与音量；
+  - `hitEnabled` / `hitVolume`：普通命中音开关与音量；
+  - `headshotEnabled` / `headshotVolume`：爆头音开关与音量（两段音调同倍率）；
+  - 开关关闭或音量为 0 时直接不创建音频节点；音量范围 0–1，默认 1。
 
 ---
 
@@ -787,7 +772,7 @@ raycaster.setFromCamera(rayTarget, camera)
 
 `new GUI({ title: '手感调参面板 (ESC解锁调节)', width: 320 })`；`maxHeight: 100vh`、纵向滚动；对 `pointerdown / mousedown / click / contextmenu / wheel` 阻止冒泡（**不拦截 mouseup**，否则滑块会黏住）。
 
-六个文件夹，共 **127 个滑块 + 22 个复选框 + 10 个下拉 + 1 个曲线编辑器**：
+六个文件夹，共 **125 个滑块 + 21 个复选框 + 9 个下拉 + 1 个曲线编辑器**：
 
 - 悬浮任意控件时，在鼠标旁显示该控件对应的代码路径（如 `CONFIG.viewmodel.kickZ`）；位移 / 旋转逼近的 a/b/c 显示当前所选函数实际写入的键（如 `CONFIG.viewmodel.envelopeApproachPosF1A`）。
 
@@ -980,12 +965,8 @@ raycaster.setFromCamera(rayTarget, camera)
 
 | 参数 | 名称 | min | max | step |
 | :--- | :--- | :---: | :---: | :---: |
-| `weaponProfile` | 枪声档案 | — | — | 下拉 |
 | `shotEnabled` | 枪声开关 | — | — | 复选框 |
 | `shotVolume` | 枪声音量 | 0 | 1 | 0.05 |
-| `roomTail` | 靶场尾音 | 0 | 1 | 0.05 |
-| `impactEnabled` | 弹着面音效开关 | — | — | 复选框 |
-| `impactVolume` | 弹着面音量 | 0 | 1 | 0.05 |
 | `hitEnabled` | 命中音开关 | — | — | 复选框 |
 | `hitVolume` | 命中音量 | 0 | 1 | 0.05 |
 | `headshotEnabled` | 爆头音开关 | — | — | 复选框 |
@@ -1021,7 +1002,7 @@ raycaster.setFromCamera(rayTarget, camera)
 推送前逐项确认，并更新本文件：
 
 1. 行为 / 参数 / 默认值是否与第 2.1 节一致；
-2. 面板滑块数量与范围是否与第 13 节一致（当前 127 滑块 + 22 复选框 + 10 下拉 + 曲线编辑器），六个预设是否与 2.3 节一致；
+2. 面板滑块数量与范围是否与第 13 节一致（当前 125 滑块 + 21 复选框 + 9 下拉 + 曲线编辑器），六个预设是否与 2.3 节一致；
 3. 新增或删除的交互、HUD、场景元素是否写入对应章节；
 4. 预设列表、localStorage key、迁移/合并规则与保存时机是否与第 2.2 / 2.3 节一致；
 5. `AGENTS.md` 的验证项是否仍成立（控制台无报错、canvas 正常、滑块齐全、预设可切换、交互符合本文件）。

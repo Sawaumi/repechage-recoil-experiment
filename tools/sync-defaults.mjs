@@ -38,8 +38,7 @@ const ENUMS = {
   vmRotTailMode: ['fastEnd', 'fastTimer', 'fastRatio'],
   holoCrossMode: ['center', 'outward', 'inward'],
   envelopeApproachFuncPos: ['倒数逼近', '指数逼近'],
-  envelopeApproachFuncRot: ['倒数逼近', '指数逼近'],
-  weaponProfile: ['ar_je', 'ak_cs', 'ar_cod', 'smg_ttf2', 'smg_dl', 'sg_dl']
+  envelopeApproachFuncRot: ['倒数逼近', '指数逼近']
 };
 
 function parseArgs(argv) {
