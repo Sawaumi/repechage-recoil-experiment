@@ -453,8 +453,21 @@ const DEFAULT_CONFIG = {
     fovPunch: 0.5 // 开火瞬间 FOV 扩张度数
   },
   audio: {
-    shotEnabled: true, // 枪声开关
-    shotVolume: 1, // 枪声音量倍率 0-1
+    shotEnabled: true, // 枪声总开关
+    shotVolume: 1, // 枪声总音量倍率 0-1
+    mainShotEnabled: true, // 主枪声层开关
+    mainShotVolume: 1, // 主枪声层音量倍率 0-2
+    mainShotLowShelfDb: 5.5, // 主枪声低频架式增益 (dB)
+    mainShotDelayMs: 0, // 主枪声层延迟 (ms)
+    tailEnabled: true, // 自然空间尾音层开关
+    tailVolume: 1, // 自然尾音层音量倍率 0-2
+    tailDelayMs: 0, // 自然尾音层延迟 (ms)
+    subPunchEnabled: true, // 低频胸腔冲击层开关
+    subPunchVolume: 1, // 低频冲击层音量倍率 0-2
+    subPunchDelayMs: 0, // 低频冲击层延迟 (ms)
+    boltFoleyEnabled: true, // 枪机运转 Foley 层开关
+    boltFoleyVolume: 1, // 枪机 Foley 音量倍率 0-2
+    boltFoleyDelayMs: 14, // 枪机 Foley 延迟 (ms)
     hitEnabled: true, // 普通命中音开关
     hitVolume: 1, // 普通命中音音量倍率 0-1
     headshotEnabled: true, // 爆头音开关
@@ -2469,47 +2482,64 @@ const centerOffsetSpringX = new TimedSpring();
 const centerOffsetSpringY = new TimedSpring();
 
 /* =====================================================================
-   6. 音效（实录 5.56mm 步枪开火采样 + Web Audio 命中合成）
+   6. 音效（干湿分离 5.56mm 步枪开火 + 低频胸腔冲击 + 42ms 单复音枪机 Foley）
    ===================================================================== */
-const SHOT_AUDIO_URL = 'audio/m4_556_shot.wav';
+const SHOT_DRY_URL = 'audio/m4_556_dry.wav';
+const SHOT_TAIL_URL = 'audio/m4_556_tail.wav';
+const BOLT_FOLEY_URLS = [
+  'audio/m4_bolt_fast_01.wav',
+  'audio/m4_bolt_fast_02.wav'
+];
+const ALL_AUDIO_URLS = [SHOT_DRY_URL, SHOT_TAIL_URL, ...BOLT_FOLEY_URLS];
 const SHOT_START_OFFSET = 0.006; // 跳过 6ms 前置底噪，保留击针瞬态与完整枪口爆裂
-const MAX_SHOT_VOICES = 6;
+const BOLT_CYCLE_DELAY = 0.014;  // 击发后 14ms 触发 42ms 快枪机瞬态（56ms 内结束，跟上 800-1080 RPM）
 
 let audioCtx = null;
 let masterGain = null;
 let noiseBuffer = null;
-let rawShotData = null;
-let shotAudioBuffer = null;
-let shotDecodePending = false;
-const activeShotVoices = [];
+const rawAudioCache = new Map();
+const decodedAudioCache = new Map();
+const pendingDecodes = new Set();
+const activeDryVoices = [];
+const activeTailVoices = [];
+let activeBoltVoice = null;
+let boltVariantCursor = 0;
 
-function decodeShotAudio() {
-  if (!audioCtx || !rawShotData || shotAudioBuffer || shotDecodePending) return;
-  shotDecodePending = true;
-  audioCtx.decodeAudioData(rawShotData.slice(0))
+function decodeAudioAsset(url) {
+  if (!audioCtx || decodedAudioCache.has(url) || pendingDecodes.has(url)) return;
+  const raw = rawAudioCache.get(url);
+  if (!raw) return;
+  pendingDecodes.add(url);
+  audioCtx.decodeAudioData(raw.slice(0))
     .then((buf) => {
-      shotAudioBuffer = buf;
-      shotDecodePending = false;
+      decodedAudioCache.set(url, buf);
+      pendingDecodes.delete(url);
     })
     .catch(() => {
-      shotDecodePending = false;
+      pendingDecodes.delete(url);
     });
 }
 
-// 页面启动时非阻塞预取 5.56mm 步枪开火采样，首次锁鼠标后立即解码
-fetch(SHOT_AUDIO_URL)
-  .then((res) => (res.ok ? res.arrayBuffer() : null))
-  .then((ab) => {
-    if (!ab) return;
-    rawShotData = ab;
-    decodeShotAudio();
-  })
-  .catch(() => { /* 静默回退到程序化合成 */ });
+function decodeAllAudioAssets() {
+  for (const url of ALL_AUDIO_URLS) decodeAudioAsset(url);
+}
+
+// 页面启动时非阻塞预取 5.56mm 步枪开火与枪机 Foley 采样，首次锁鼠标后立即解码
+for (const url of ALL_AUDIO_URLS) {
+  fetch(url)
+    .then((res) => (res.ok ? res.arrayBuffer() : null))
+    .then((ab) => {
+      if (!ab) return;
+      rawAudioCache.set(url, ab);
+      decodeAudioAsset(url);
+    })
+    .catch(() => { /* 静默回退到程序化合成 */ });
+}
 
 function initAudio() {
   if (audioCtx) {
     if (audioCtx.state === 'suspended') audioCtx.resume();
-    decodeShotAudio();
+    decodeAllAudioAssets();
     return;
   }
   const AC = window.AudioContext || window.webkitAudioContext;
@@ -2529,7 +2559,7 @@ function initAudio() {
     const data = noiseBuffer.getChannelData(0);
     for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
 
-    decodeShotAudio();
+    decodeAllAudioAssets();
   } catch (e) {
     audioCtx = null;
   }
@@ -2569,54 +2599,220 @@ function playFallbackShot(vol) {
   src.stop(t + 0.1);
 }
 
-function playShotSound() {
-  if (!audioCtx || !masterGain) return;
-  if (!CONFIG.audio.shotEnabled) return;
-  const vol = Math.max(0, Math.min(1, CONFIG.audio.shotVolume ?? 1));
-  if (vol <= 0) return;
+function playShotSubPunch(t, vol) {
+  const a = CONFIG.audio;
+  if (!a.subPunchEnabled) return;
+  const layerVol = Math.max(0, Math.min(2, a.subPunchVolume ?? 1));
+  if (layerVol <= 0) return;
 
-  if (!shotAudioBuffer) {
-    playFallbackShot(vol);
-    return;
-  }
+  const startAt = t + Math.max(0, (a.subPunchDelayMs ?? 0) / 1000);
+  // 紧致低频胸腔冲击层：补足实录户外枪声 <120Hz 能量，90ms 内收干净保证 800+ RPM 不浑浊
+  const osc = audioCtx.createOscillator();
+  osc.type = 'sine';
+  osc.frequency.setValueAtTime(115, startAt);
+  osc.frequency.exponentialRampToValueAtTime(44, startAt + 0.042);
 
-  const t = audioCtx.currentTime;
-  for (let i = activeShotVoices.length - 1; i >= 0; i--) {
-    if (activeShotVoices[i].endAt <= t) activeShotVoices.splice(i, 1);
-  }
-  while (activeShotVoices.length >= MAX_SHOT_VOICES) {
-    const oldest = activeShotVoices.shift();
+  const lpf = audioCtx.createBiquadFilter();
+  lpf.type = 'lowpass';
+  lpf.frequency.setValueAtTime(180, startAt);
+
+  const g = audioCtx.createGain();
+  g.gain.setValueAtTime(0.001, startAt);
+  g.gain.linearRampToValueAtTime(0.56 * vol * layerVol, startAt + 0.002);
+  g.gain.exponentialRampToValueAtTime(0.001, startAt + 0.09);
+
+  osc.connect(lpf);
+  lpf.connect(g);
+  g.connect(masterGain);
+  osc.start(startAt);
+  osc.stop(startAt + 0.1);
+}
+
+function playBoltFoley(t, vol) {
+  const a = CONFIG.audio;
+  if (!a.boltFoleyEnabled) return;
+  const layerVol = Math.max(0, Math.min(2, a.boltFoleyVolume ?? 1));
+  if (layerVol <= 0) return;
+
+  const ready = BOLT_FOLEY_URLS
+    .map((u) => decodedAudioCache.get(u))
+    .filter(Boolean);
+  if (!ready.length) return;
+
+  const buf = ready[boltVariantCursor % ready.length];
+  boltVariantCursor = (boltVariantCursor + 1) % ready.length;
+
+  const delayS = Math.max(0, (a.boltFoleyDelayMs ?? (BOLT_CYCLE_DELAY * 1000)) / 1000);
+  const startAt = t + delayS;
+
+  // 严格单复音（Monophonic Voice Steal）：下一发到来时 6ms 内截断上一发残余机械声
+  if (activeBoltVoice && activeBoltVoice.endAt > startAt) {
     try {
-      oldest.gainNode.gain.cancelScheduledValues(t);
-      oldest.gainNode.gain.setTargetAtTime(0.0001, t, 0.015);
-      oldest.src.stop(t + 0.05);
+      activeBoltVoice.gainNode.gain.cancelScheduledValues(startAt);
+      activeBoltVoice.gainNode.gain.setTargetAtTime(0.0001, startAt, 0.002);
+      activeBoltVoice.src.stop(startAt + 0.008);
+    } catch (_) { /* ignore already stopped */ }
+    activeBoltVoice = null;
+  }
+
+  const src = audioCtx.createBufferSource();
+  src.buffer = buf;
+  const rate = 1 + (Math.random() * 2 - 1) * 0.04;
+  src.playbackRate.setValueAtTime(rate, startAt);
+
+  // 滤除低频避免与胸腔冲击层打架，保持枪机金属撞击清脆清晰
+  const hpf = audioCtx.createBiquadFilter();
+  hpf.type = 'highpass';
+  hpf.frequency.setValueAtTime(420, startAt);
+
+  const g = audioCtx.createGain();
+  const jitter = 1 + (Math.random() * 2 - 1) * 0.06;
+  g.gain.setValueAtTime(0.52 * vol * layerVol * jitter, startAt);
+
+  src.connect(hpf);
+  hpf.connect(g);
+  if (audioCtx.createStereoPanner) {
+    const panner = audioCtx.createStereoPanner();
+    panner.pan.setValueAtTime(0.14, startAt);
+    g.connect(panner);
+    panner.connect(masterGain);
+  } else {
+    g.connect(masterGain);
+  }
+  src.start(startAt);
+
+  const voice = { src, gainNode: g, endAt: startAt + buf.duration / rate };
+  activeBoltVoice = voice;
+  src.onended = () => {
+    if (activeBoltVoice === voice) activeBoltVoice = null;
+  };
+}
+
+function playShotTail(t, vol, rate) {
+  const a = CONFIG.audio;
+  if (!a.tailEnabled) return;
+  const layerVol = Math.max(0, Math.min(2, a.tailVolume ?? 1));
+  if (layerVol <= 0) return;
+
+  const tailBuf = decodedAudioCache.get(SHOT_TAIL_URL);
+  if (!tailBuf) return;
+
+  const startAt = t + Math.max(0, (a.tailDelayMs ?? 0) / 1000);
+  // 尾音动态避让（Tail Ducking）：连发压低并收掉前序尾音，单点/停火末发完整释放 1.91s 自然回音
+  for (let i = activeTailVoices.length - 1; i >= 0; i--) {
+    const prev = activeTailVoices[i];
+    if (prev.endAt <= startAt) {
+      activeTailVoices.splice(i, 1);
+      continue;
+    }
+    prev.duckCount++;
+    try {
+      prev.gainNode.gain.cancelScheduledValues(startAt);
+      if (prev.duckCount === 1) {
+        prev.gainNode.gain.setTargetAtTime(prev.baseGain * 0.12, startAt, 0.018);
+      } else {
+        prev.gainNode.gain.setTargetAtTime(0.0001, startAt, 0.018);
+        prev.src.stop(startAt + 0.08);
+        activeTailVoices.splice(i, 1);
+      }
     } catch (_) { /* ignore already stopped */ }
   }
 
   const src = audioCtx.createBufferSource();
-  src.buffer = shotAudioBuffer;
-  const rate = 1 + (Math.random() * 2 - 1) * 0.02;
-  src.playbackRate.setValueAtTime(rate, t);
+  src.buffer = tailBuf;
+  src.playbackRate.setValueAtTime(rate, startAt);
 
   const g = audioCtx.createGain();
-  const gainJitter = 1 + (Math.random() * 2 - 1) * 0.04;
-  g.gain.setValueAtTime(1.45 * vol * gainJitter, t);
+  const baseGain = 1.35 * vol * layerVol;
+  g.gain.setValueAtTime(baseGain, startAt);
 
   src.connect(g);
   g.connect(masterGain);
-  const offset = Math.min(SHOT_START_OFFSET, Math.max(0, shotAudioBuffer.duration - 0.05));
-  src.start(t, offset);
+  const offset = Math.min(SHOT_START_OFFSET, Math.max(0, tailBuf.duration - 0.05));
+  src.start(startAt, offset);
 
   const voice = {
     src,
     gainNode: g,
-    endAt: t + (shotAudioBuffer.duration - offset) / rate
+    baseGain,
+    duckCount: 0,
+    endAt: startAt + (tailBuf.duration - offset) / rate
   };
-  activeShotVoices.push(voice);
+  activeTailVoices.push(voice);
   src.onended = () => {
-    const idx = activeShotVoices.indexOf(voice);
-    if (idx !== -1) activeShotVoices.splice(idx, 1);
+    const idx = activeTailVoices.indexOf(voice);
+    if (idx !== -1) activeTailVoices.splice(idx, 1);
   };
+}
+
+function playShotSound() {
+  if (!audioCtx || !masterGain) return;
+  const a = CONFIG.audio;
+  if (!a.shotEnabled) return;
+  const vol = Math.max(0, Math.min(1, a.shotVolume ?? 1));
+  if (vol <= 0) return;
+
+  const t = audioCtx.currentTime;
+  const rate = 1 + (Math.random() * 2 - 1) * 0.02;
+  const mainLayerVol = Math.max(0, Math.min(2, a.mainShotVolume ?? 1));
+  if (a.mainShotEnabled && mainLayerVol > 0) {
+    const dryBuf = decodedAudioCache.get(SHOT_DRY_URL);
+    if (!dryBuf) {
+      playFallbackShot(vol * mainLayerVol);
+    } else {
+      const startAt = t + Math.max(0, (a.mainShotDelayMs ?? 0) / 1000);
+      // 连发时平滑收掉前序干声尾段（45ms），保证 800-1080 RPM 每发颗粒清晰不堆叠浑浊
+      for (let i = activeDryVoices.length - 1; i >= 0; i--) {
+        const prev = activeDryVoices[i];
+        if (prev.endAt <= startAt) {
+          activeDryVoices.splice(i, 1);
+          continue;
+        }
+        try {
+          prev.gainNode.gain.cancelScheduledValues(startAt);
+          prev.gainNode.gain.setTargetAtTime(0.0001, startAt, 0.015);
+          prev.src.stop(startAt + 0.055);
+        } catch (_) { /* ignore already stopped */ }
+        activeDryVoices.splice(i, 1);
+      }
+
+      const src = audioCtx.createBufferSource();
+      src.buffer = dryBuf;
+      src.playbackRate.setValueAtTime(rate, startAt);
+
+      // 低频架式均衡：增强 165Hz 以下枪膛厚重感，设为 0 可 A/B 对比无 EQ 原声
+      const lowShelf = audioCtx.createBiquadFilter();
+      lowShelf.type = 'lowshelf';
+      lowShelf.frequency.setValueAtTime(165, startAt);
+      lowShelf.gain.setValueAtTime(Math.max(0, Math.min(12, a.mainShotLowShelfDb ?? 5.5)), startAt);
+
+      const g = audioCtx.createGain();
+      const gainJitter = 1 + (Math.random() * 2 - 1) * 0.04;
+      g.gain.setValueAtTime(1.35 * vol * mainLayerVol * gainJitter, startAt);
+
+      src.connect(lowShelf);
+      lowShelf.connect(g);
+      g.connect(masterGain);
+      const offset = Math.min(SHOT_START_OFFSET, Math.max(0, dryBuf.duration - 0.05));
+      src.start(startAt, offset);
+
+      const voice = {
+        src,
+        gainNode: g,
+        endAt: startAt + (dryBuf.duration - offset) / rate
+      };
+      activeDryVoices.push(voice);
+      src.onended = () => {
+        const idx = activeDryVoices.indexOf(voice);
+        if (idx !== -1) activeDryVoices.splice(idx, 1);
+      };
+    }
+  }
+
+  // 独立自然尾音（连发动态避让）+ 低频胸腔冲击 + 42ms 单复音快枪机 Foley
+  playShotTail(t, vol, rate);
+  playShotSubPunch(t, vol);
+  playBoltFoley(t, vol);
 }
 
 function playTone(freq, dur, level, type = 'sine') {
@@ -3064,6 +3260,19 @@ fAim.close();
 const fAudio = gui.addFolder('Audio (音效)');
 fAudio.add(CONFIG.audio, 'shotEnabled').name('枪声开关');
 fAudio.add(CONFIG.audio, 'shotVolume', 0, 1, 0.05).name('枪声音量');
+fAudio.add(CONFIG.audio, 'mainShotEnabled').name('主枪声层开关');
+fAudio.add(CONFIG.audio, 'mainShotVolume', 0, 2, 0.05).name('主枪声层音量');
+fAudio.add(CONFIG.audio, 'mainShotLowShelfDb', 0, 12, 0.5).name('主枪声低频增益 (dB)');
+fAudio.add(CONFIG.audio, 'mainShotDelayMs', 0, 120, 1).name('主枪声延迟 (ms)');
+fAudio.add(CONFIG.audio, 'tailEnabled').name('自然尾音层开关');
+fAudio.add(CONFIG.audio, 'tailVolume', 0, 2, 0.05).name('自然尾音层音量');
+fAudio.add(CONFIG.audio, 'tailDelayMs', 0, 120, 1).name('自然尾音延迟 (ms)');
+fAudio.add(CONFIG.audio, 'subPunchEnabled').name('低频冲击层开关');
+fAudio.add(CONFIG.audio, 'subPunchVolume', 0, 2, 0.05).name('低频冲击层音量');
+fAudio.add(CONFIG.audio, 'subPunchDelayMs', 0, 120, 1).name('低频冲击延迟 (ms)');
+fAudio.add(CONFIG.audio, 'boltFoleyEnabled').name('枪机 Foley 开关');
+fAudio.add(CONFIG.audio, 'boltFoleyVolume', 0, 2, 0.05).name('枪机 Foley 音量');
+fAudio.add(CONFIG.audio, 'boltFoleyDelayMs', 0, 120, 1).name('枪机 Foley 延迟 (ms)');
 fAudio.add(CONFIG.audio, 'hitEnabled').name('命中音开关');
 fAudio.add(CONFIG.audio, 'hitVolume', 0, 1, 0.05).name('命中音量');
 fAudio.add(CONFIG.audio, 'headshotEnabled').name('爆头音开关');

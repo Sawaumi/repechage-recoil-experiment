@@ -7,7 +7,7 @@
 
 ## 1. 运行与交付约束
 
-- 单文件应用：HTML / CSS / `<script type="module">` 全部在 `index.html`；无构建步骤、无包管理器、无测试套件。本地静态资源包括根目录 `gun.glb`（M4 + EOTech 枪模）与 `audio/m4_556_shot.wav`（成熟 5.56mm 步枪实录开火音效，约 341 KB，来源见 `audio/CREDITS.md`）。
+- 单文件应用：HTML / CSS / `<script type="module">` 全部在 `index.html`；无构建步骤、无包管理器、无测试套件。本地静态资源包括根目录 `gun.glb`（M4 + EOTech 枪模）与 `audio/` 目录下的 5.56mm 步枪干湿分离实录及 42ms 枪机 Foley 音效（`m4_556_dry.wav`、`m4_556_tail.wav`、`m4_bolt_fast_01..02.wav`，共 4 个文件约 533 KB，来源见 `audio/CREDITS.md`）。
 - 依赖通过 importmap 从 unpkg 加载，运行时需要联网：
   - `three@0.160.0`（含 `three/addons/` 的 `GLTFLoader`）
   - `lil-gui@0.19.2`
@@ -271,6 +271,19 @@ AR (JE) 的出厂默认（`DEFAULT_CONFIG`）：
   "audio": {
     "shotEnabled": true,
     "shotVolume": 1,
+    "mainShotEnabled": true,
+    "mainShotVolume": 1,
+    "mainShotLowShelfDb": 5.5,
+    "mainShotDelayMs": 0,
+    "tailEnabled": true,
+    "tailVolume": 1,
+    "tailDelayMs": 0,
+    "subPunchEnabled": true,
+    "subPunchVolume": 1,
+    "subPunchDelayMs": 0,
+    "boltFoleyEnabled": true,
+    "boltFoleyVolume": 1,
+    "boltFoleyDelayMs": 14,
     "hitEnabled": true,
     "hitVolume": 1,
     "headshotEnabled": true,
@@ -737,20 +750,25 @@ raycaster.setFromCamera(rayTarget, camera)
 
 ---
 
-## 11. 音效（实录 5.56mm 步枪开火采样 + Web Audio 命中合成）
+## 11. 音效（干湿分离 5.56mm 步枪开火 + 低频胸腔冲击 + 42ms 单复音枪机 Foley）
 
-页面启动时非阻塞预取 `audio/m4_556_shot.wav`（来自成熟开源枪械音效包 *Snake's Authentic Gun Sounds* 的原版 5.56mm 步枪单发实录采样，44.1kHz 16-bit 立体声 PCM，约 341 KB，含自然空间尾音，出处见 `audio/CREDITS.md`）；首次点击锁鼠标时初始化 `AudioContext` 并异步解码；主增益 0.5，经 `DynamicsCompressor`（threshold -14，ratio 6）。若采样尚未解码完成或加载失败，自动静默回退到程序化 Web Audio 枪声合成，不阻塞启动、不报错。
+页面启动时非阻塞预取 `audio/m4_556_dry.wav`（来自 *Snake's Authentic Gun Sounds* 的原版 5.56mm 步枪纯干声实录，44.1kHz 16-bit 立体声，1.00s）、`audio/m4_556_tail.wav`（由原包干/湿双版本差值提取的纯净自然空间尾音，1.91s）与 `audio/m4_bolt_fast_01..02.wav`（来自 CC0 实录库 *The Free Firearm Sound Library* 的 42ms 零前摇 AR-15/M4 枪机金属瞬态，出处见 `audio/CREDITS.md`）；首次点击锁鼠标时初始化 `AudioContext` 并异步解码；主增益 0.5，经 `DynamicsCompressor`（threshold -14，ratio 6）。若主枪声采样尚未解码完成或加载失败，自动静默回退到程序化 Web Audio 枪声合成，不阻塞启动、不报错。
 
-- **开火音效**：
-  - 播放原版 `audio/m4_556_shot.wav`（跳过前 6ms 环境底噪前置段 `start(t, 0.006)`，保留击针瞬态与完整枪口爆裂，实现零延迟击发）；
-  - 每发叠加轻微音高扰动（±2%），避免全自动连发时的机械梳状滤波感；
-  - 复音上限管理（最多同时保留 6 条活跃枪声尾音，超出时最旧的一条在 45ms 内平滑淡出停止），确保高射速连发颗粒清晰、不堆叠浑浊，同时停火瞬间最后一发的自然尾音完整释放。
+- **开火音效（四层干湿分离，总控 `shotEnabled` / `shotVolume`，且支持逐层独立开关、音量与延迟 A/B 调试）**：
+  - **主枪声干声轨（`audio/m4_556_dry.wav`）**：受 `mainShotEnabled` / `mainShotVolume` / `mainShotLowShelfDb` / `mainShotDelayMs`（默认 `0ms`）控制；跳过前 6ms 环境底噪前置段（`start(t + delay, 0.006)`），经 `165Hz` `lowshelf` 低频架式均衡（默认 `+5.5dB`，设为 `0` 即无 EQ 原声）；连发时新枪声到来会在 `45ms` 内平滑收掉前序干声尾段，避免高射速堆叠浑浊；
+  - **自然空间尾音轨（`audio/m4_556_tail.wav`）**：受 `tailEnabled` / `tailVolume` / `tailDelayMs`（默认 `0ms`）控制；连发时自动执行**尾音动态避让（Tail Ducking）**——新开火立即将前序活跃尾音压低至 `12%` 并在下一发时平滑淡出停止，彻底消除连发尾音堆叠糊感，而单点或停火瞬间最后一发完整释放 `1.91s` 自然回音；
+  - **低频胸腔冲击层（Sub-Bass Punch）**：受 `subPunchEnabled` / `subPunchVolume` / `subPunchDelayMs`（默认 `0ms`）控制；紧致低频瞬态（正弦波 `115Hz → 44Hz` / 42ms，经 `180Hz` 低通，2ms 起音、90ms 指数衰减），补足 `<120Hz` 低频冲击且 800+ RPM 连发干净利落；
+  - **42ms 单复音枪机 Foley 层（`audio/m4_bolt_fast_01..02.wav`）**：受 `boltFoleyEnabled` / `boltFoleyVolume` / `boltFoleyDelayMs`（默认 `14ms`）控制；零前摇 42ms 极短金属撞击瞬态（`14ms + 42ms = 56ms`，轻松跟上 800–1080 RPM），严格**单复音截断（Monophonic Voice Steal）**——下一发触发时 6ms 内平滑截断上一发残余机械声，经 `420Hz` 高通并微偏右侧抛壳窗声像（`pan = +0.14`）。
 - **命中音（Web Audio 纯合成）**：普通 1800Hz / 0.04s；爆头 2600Hz + 3200Hz / 0.07s（无表面材质弹着音效）。
 - **独立开关与音量（`CONFIG.audio`）**：
-  - `shotEnabled` / `shotVolume`：枪声开关与音量；
+  - `shotEnabled` / `shotVolume`：枪声总开关与总音量；
+  - `mainShotEnabled` / `mainShotVolume` / `mainShotLowShelfDb` / `mainShotDelayMs`：主枪声干声层开关、音量倍率、低频架式增益（dB）与延迟（ms）；
+  - `tailEnabled` / `tailVolume` / `tailDelayMs`：自然尾音层开关、音量倍率与延迟（ms）；
+  - `subPunchEnabled` / `subPunchVolume` / `subPunchDelayMs`：低频胸腔冲击层开关、音量倍率与延迟（ms）；
+  - `boltFoleyEnabled` / `boltFoleyVolume` / `boltFoleyDelayMs`：枪机运转 Foley 层开关、音量倍率与延迟（ms）；
   - `hitEnabled` / `hitVolume`：普通命中音开关与音量；
   - `headshotEnabled` / `headshotVolume`：爆头音开关与音量（两段音调同倍率）；
-  - 开关关闭或音量为 0 时直接不创建音频节点；音量范围 0–1，默认 1。
+  - 开关关闭或音量为 0 时直接不创建对应层音频节点。
 
 ---
 
@@ -772,7 +790,7 @@ raycaster.setFromCamera(rayTarget, camera)
 
 `new GUI({ title: '手感调参面板 (ESC解锁调节)', width: 320 })`；`maxHeight: 100vh`、纵向滚动；对 `pointerdown / mousedown / click / contextmenu / wheel` 阻止冒泡（**不拦截 mouseup**，否则滑块会黏住）。
 
-六个文件夹，共 **125 个滑块 + 21 个复选框 + 9 个下拉 + 1 个曲线编辑器**：
+六个文件夹，共 **134 个滑块 + 25 个复选框 + 9 个下拉 + 1 个曲线编辑器**：
 
 - 悬浮任意控件时，在鼠标旁显示该控件对应的代码路径（如 `CONFIG.viewmodel.kickZ`）；位移 / 旋转逼近的 a/b/c 显示当前所选函数实际写入的键（如 `CONFIG.viewmodel.envelopeApproachPosF1A`）。
 
@@ -967,6 +985,19 @@ raycaster.setFromCamera(rayTarget, camera)
 | :--- | :--- | :---: | :---: | :---: |
 | `shotEnabled` | 枪声开关 | — | — | 复选框 |
 | `shotVolume` | 枪声音量 | 0 | 1 | 0.05 |
+| `mainShotEnabled` | 主枪声层开关 | — | — | 复选框 |
+| `mainShotVolume` | 主枪声层音量 | 0 | 2 | 0.05 |
+| `mainShotLowShelfDb` | 主枪声低频增益 (dB) | 0 | 12 | 0.5 |
+| `mainShotDelayMs` | 主枪声延迟 (ms) | 0 | 120 | 1 |
+| `tailEnabled` | 自然尾音层开关 | — | — | 复选框 |
+| `tailVolume` | 自然尾音层音量 | 0 | 2 | 0.05 |
+| `tailDelayMs` | 自然尾音延迟 (ms) | 0 | 120 | 1 |
+| `subPunchEnabled` | 低频冲击层开关 | — | — | 复选框 |
+| `subPunchVolume` | 低频冲击层音量 | 0 | 2 | 0.05 |
+| `subPunchDelayMs` | 低频冲击延迟 (ms) | 0 | 120 | 1 |
+| `boltFoleyEnabled` | 枪机 Foley 开关 | — | — | 复选框 |
+| `boltFoleyVolume` | 枪机 Foley 音量 | 0 | 2 | 0.05 |
+| `boltFoleyDelayMs` | 枪机 Foley 延迟 (ms) | 0 | 120 | 1 |
 | `hitEnabled` | 命中音开关 | — | — | 复选框 |
 | `hitVolume` | 命中音量 | 0 | 1 | 0.05 |
 | `headshotEnabled` | 爆头音开关 | — | — | 复选框 |
@@ -1002,7 +1033,7 @@ raycaster.setFromCamera(rayTarget, camera)
 推送前逐项确认，并更新本文件：
 
 1. 行为 / 参数 / 默认值是否与第 2.1 节一致；
-2. 面板滑块数量与范围是否与第 13 节一致（当前 125 滑块 + 21 复选框 + 9 下拉 + 曲线编辑器），六个预设是否与 2.3 节一致；
+2. 面板滑块数量与范围是否与第 13 节一致（当前 134 滑块 + 25 复选框 + 9 下拉 + 曲线编辑器），六个预设是否与 2.3 节一致；
 3. 新增或删除的交互、HUD、场景元素是否写入对应章节；
 4. 预设列表、localStorage key、迁移/合并规则与保存时机是否与第 2.2 / 2.3 节一致；
 5. `AGENTS.md` 的验证项是否仍成立（控制台无报错、canvas 正常、滑块齐全、预设可切换、交互符合本文件）。
