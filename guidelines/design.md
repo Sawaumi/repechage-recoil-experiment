@@ -510,7 +510,7 @@ fireTime      = min(1000, fireTime + curveStep)
 
 ## 7. 枪模与全息瞄具
 
-- 枪模根：`gun`（`viewmodelRoot` 子节点）。运行时用 `GLTFLoader` 加载根目录 `gun.glb`（`M4_Carbine_Root`，M4 + XPS2/EOTech，1:1 真实尺度，枪口朝 -Z）；GLB 自带瞄具外壳、蓝色镜片 `HoloGlassLens` 与固定分化贴图 `HoloReticle`，并带 PBR 贴图（压缩版把 338 个节点按材质合并为 4 个部件组 / 22 个网格，贴图缩为 4 张，节点名保持不变）。
+- 枪模根：`gun`（`viewmodelRoot` 子节点）。运行时用 `GLTFLoader` 加载根目录 `gun.glb`（`M4_Carbine_Root`，M4 + XPS2/EOTech，1:1 真实尺度，枪口朝 -Z）；GLB 自带瞄具外壳、蓝色镜片 `HoloGlassLens` 与固定分化贴图 `HoloReticle`，机身采用纯色 PBR 材质（压缩版约 565 KB，按材质合并为 4 个部件组，仅保留全息分划与外观标识 3 张贴图，节点名保持不变）。
 - GLB 加载不阻塞启动：模块不再顶层 `await`。场景、HUD、指针锁定、调参面板与主循环先启动；`gun.glb` 完成后回调 `setupGunModel()`，再挂到 `gun`、设置 viewmodel layer / 瞄具节点 / 材质 / 展示枪。加载中状态栏显示 `枪模加载 X%`，失败时显示 `枪模加载失败` 并继续运行（无枪模仍可查看靶场与调参）。
 - 腰射：`hipPos = (0.22, -0.145, -0.45)`，`hipRot = (0, 0, -0.012)`（位置可以不对齐屏幕中心，但枪身正对前方，只保留轻微侧倾）。
 - 开镜：`adsPos = (0, -sightHeight, -0.32)`，旋转线性插值到 0。
