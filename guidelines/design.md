@@ -505,13 +505,13 @@ fireTime      = min(1000, fireTime + curveStep)
 
 ## 7. 枪模与全息瞄具
 
-- 枪模根：`gun`（`viewmodelRoot` 子节点）。运行时用 `GLTFLoader` 加载根目录 `gun.glb`（`M4_Carbine_Root`，M4 + XPS2/EOTech，1:1 真实尺度，枪口朝 -Z）；GLB 自带瞄具外壳、蓝色镜片 `HoloGlassLens` 与固定分化贴图 `HoloReticle`，并带多张 PBR 贴图。
+- 枪模根：`gun`（`viewmodelRoot` 子节点）。运行时用 `GLTFLoader` 加载根目录 `gun.glb`（`M4_Carbine_Root`，M4 + XPS2/EOTech，1:1 真实尺度，枪口朝 -Z）；GLB 自带瞄具外壳、蓝色镜片 `HoloGlassLens` 与固定分化贴图 `HoloReticle`，并带 PBR 贴图（压缩版把 338 个节点按材质合并为 4 个部件组 / 22 个网格，贴图缩为 4 张，节点名保持不变）。
 - GLB 加载不阻塞启动：模块不再顶层 `await`。场景、HUD、指针锁定、调参面板与主循环先启动；`gun.glb` 完成后回调 `setupGunModel()`，再挂到 `gun`、设置 viewmodel layer / 瞄具节点 / 材质 / 展示枪。加载中状态栏显示 `枪模加载 X%`，失败时显示 `枪模加载失败` 并继续运行（无枪模仍可查看靶场与调参）。
 - 腰射：`hipPos = (0.22, -0.145, -0.45)`，`hipRot = (0, 0, -0.012)`（位置可以不对齐屏幕中心，但枪身正对前方，只保留轻微侧倾）。
 - 开镜：`adsPos = (0, -sightHeight, -0.32)`，旋转线性插值到 0。
-- 镜窗中心高度：`sightHeight` 默认 `0.07`（GLB 镜片中心原生 y），可调 `0.07–0.28`。`adsPos.y = -sightHeight` 使开镜时镜窗中心投影到屏幕中心。
-- GLB 枪口 `MUZZLE_LOCAL = (0, 0, -0.4699)`；抛壳窗 `EJECT_PORT_LOCAL = (0.0162, 0.003, -0.012)`。火光、枪口光与烟雾都使用这两个局部位置。
-- EOTech 瞄具组 `EOTech_HoloSight` 整体随 `sightHeight` / `sightOffsetY` / `sightOffsetZ` 移动：组位移为 `(0, 总高度 - 0.07, sightOffsetZ)`，`总高度 = sightHeight + sightOffsetY`；`adsPos.y = -总高度` 保持开镜对准。
+- 镜窗中心高度：`sightHeight` 基准默认 `0.07`；GLB 镜片中心原生 y 为 `0.0605`，可调范围 `0.0605–0.28`。`adsPos.y = -sightHeight` 使开镜时镜窗中心投影到屏幕中心。
+- GLB 枪口 `MUZZLE_LOCAL = (0, 0, -0.503)`；抛壳窗 `EJECT_PORT_LOCAL = (0.0162, 0.003, -0.012)`。火光、枪口光与烟雾都使用这两个局部位置。
+- EOTech 瞄具组 `EOTech_HoloSight` 整体随 `sightHeight` / `sightOffsetY` / `sightOffsetZ` 移动：组位移为 `(0, 总高度 - 0.0605, sightOffsetZ)`，`总高度 = sightHeight + sightOffsetY`；`adsPos.y = -总高度` 保持开镜对准。
 - 抬高瞄具时，导轨与瞄具之间的 `sightSupport` 自动伸长并随 Z 偏移移动；原生高度时隐藏。
 - `viewmodelPosX/Y/Z` 为腰射位置偏移（m），按 `(1 - adsT)` 加到 `base` 上；开镜时归零。
 - `viewmodelAdsPosX/Y/Z` 为开镜位置偏移（m），按 `adsT` 加到 `base` 上；默认 0。两者独立，互不影响。
@@ -538,7 +538,7 @@ adsT     += raising ? +rate·dt : -rate·dt      // clamp 到 [0, 1]
 
 | 部件 | 位置 / 尺寸 |
 | :--- | :--- |
-| 模板窗口 `holoGlass` | `(0, 总高度, 0.02 + sightOffsetZ)`，`0.034 × 0.026`，`colorWrite: false`、`depthWrite: false`、`stencilRef: 1` |
+| 模板窗口 `holoGlass` | `(0, 总高度, 0.046 + sightOffsetZ)`，`0.034 × 0.026`，`colorWrite: false`、`depthWrite: false`、`stencilRef: 1` |
 | 外圈 `holoRing` | `(0, 总高度, -holoRingDist)`，`0.42 × 0.42` |
 | 十字 `holoCross` | `holoRing` 子节点，4 段 `PlaneGeometry`，按 `holoCrossMode` 相对圆环半径 `112/256` 布置 |
 | 中心点 `holoDot` | 基准 `(0, 总高度, -60)`，`1.68 × 1.68` |
@@ -693,7 +693,7 @@ raycaster.setFromCamera(rayTarget, camera)
   centerOffset = (rollOffset, pitchOffset)   // NDC，仅准星跟随弹着点模式使用
   rollOffset  = centerOffsetRollRatio  * (springRotZ.target + driftRoll)
   pitchOffset = centerOffsetPitchRatio * (springRotX.target + driftPitch)
-  gunRay    = 枪口 MUZZLE_LOCAL (0, 0, -0.4699) + 枪管 -Z 方向
+  gunRay    = 枪口 MUZZLE_LOCAL (0, 0, -0.503) + 枪管 -Z 方向
   screenRay = 相机 + (屏幕中心 + centerOffset) 方向
   adsRay    = lerpRay(gunRay, screenRay, impactFollowScreen)
 最终射线 = lerpRay(腰射射线, adsRay, adsT)
@@ -733,7 +733,7 @@ raycaster.setFromCamera(rayTarget, camera)
 - 移动靶 4 个（两排）：z = -15 与 z = -25，每排 baseX = ±5，左右正弦往复，振幅 3.5m；z=-15 排速度 1.1、反相，z=-25 排速度 1.0、反相。每帧 `x = baseX + sin(t * speed + phase) * amplitude` 并 `group.updateMatrixWorld(true)`，保证移动中命中判定使用当前世界矩阵。
 - 枪口火光：`0.13 × 0.13` 加色平面 + 点光源，持续 0.05s 衰减。
 - 地图中央静态展示：`(0, 1.16, -9.5)` 放置 GLB 枪模 clone（旋转 `Y = π/2`，浅灰材质），下方 `(0, 0.5, -9.5)` 为 `0.30 × 1.00 × 0.30` 展示台；隐藏镜片、全息分化、火光与旋转中心，不参与碰撞。
-- 开火烟雾：枪口 `MUZZLE_LOCAL (0, 0, -0.4699)` 与抛壳窗 `EJECT_PORT_LOCAL (0.0162, 0.003, -0.012)` 各生成 1 个淡烟 Sprite；生命 `0.4–0.65s`，透明度 `0.11–0.15`，尺寸 `0.01 → 0.045m`；由 `updateSmoke` 更新，仅 viewmodel layer。
+- 开火烟雾：枪口 `MUZZLE_LOCAL (0, 0, -0.503)` 与抛壳窗 `EJECT_PORT_LOCAL (0.0162, 0.003, -0.012)` 各生成 1 个淡烟 Sprite；生命 `0.4–0.65s`，透明度 `0.11–0.15`，尺寸 `0.01 → 0.045m`；由 `updateSmoke` 更新，仅 viewmodel layer。
 
 ---
 
@@ -901,7 +901,7 @@ raycaster.setFromCamera(rayTarget, camera)
 | `pivotRollY` | 滚转 Pivot ΔY (m) | -1 | 1 | 0.005 |
 | `pivotRollZ` | 滚转 Pivot ΔZ (m) | -1 | 1 | 0.005 |
 | `showPivot` | 显示旋转中心（枪体半透明） | — | — | 复选框 |
-| `sightHeight` | 瞄准镜高度 (基准) | 0.07 | 0.28 | 0.001 |
+| `sightHeight` | 瞄准镜高度 (基准) | 0.0605 | 0.28 | 0.001 |
 | `sightOffsetY` | 瞄准镜 Y 偏移 (m) | -0.1 | 0.1 | 0.001 |
 | `sightOffsetZ` | 瞄准镜 Z 偏移 (m) | -0.1 | 0.1 | 0.001 |
 | `viewmodelFov` | Viewmodel FOV | 30 | 120 | 1 |
@@ -980,7 +980,7 @@ raycaster.setFromCamera(rayTarget, camera)
 ## 14. 已知取舍
 
 - 默认模式下腰射基准是枪管方向、开镜基准是屏幕中心，再按 `hipBulletFollow` / `holoBulletFollow` 追全息红点；不是完全物理弹道。腰射的枪管基准只取方向，射线起点仍是相机。
-- 腰射切到枪管方向后，全息点与枪管仍有瞄具高度差（`sightY = 0.07`）；`hipBulletFollow = 1` 时仍会略偏向全息点，设为 0 才完全按枪管方向。
+- 腰射切到枪管方向后，全息点与枪管仍有瞄具高度差（`sightY = 0.0605`）；`hipBulletFollow = 1` 时仍会略偏向全息点，设为 0 才完全按枪管方向。
 - 开启 `holoFollowsBullet` 后，开镜弹着点由 `impactFollowScreen` 在枪身枪管与屏幕中心之间混合；全息准星整体再按 `holoBulletFollow` 跟随该弹着点。默认两者都为 1，因此准星与弹着点都在屏幕中心；红点保持在外圈中心，腰射仍保持默认的加权混合。
 - 全息分化与枪模共用 `gun` 变换，枪体任何旋转/位移都会带动瞄点与预测命中点；开镜时以护木为旋转轴反解并补偿 kick，净扰动只保留 `adsKickScale`。
 - GLB 自带分化是固定在镜片上的贴图，不参与 `holoFollowsBullet` 的弹着点跟随；需要跟随效果时关闭 `useModelReticle`，使用页面可调分化。

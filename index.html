@@ -446,7 +446,7 @@ const DEFAULT_CONFIG = {
     pivotRollY: 0.055, // 滚转（Z 轴）旋转中心 ΔY（m）
     pivotRollZ: -0.015, // 滚转（Z 轴）旋转中心 ΔZ（m）
     showPivot: false, // 显示三个后坐力旋转中心（开启时枪体半透明）
-    sightHeight: 0.07, // 瞄准镜基准高度（枪模局部 y，GLB 镜片中心原生高度）
+    sightHeight: 0.07, // 瞄准镜基准高度（枪模局部 y；原生镜片中心 0.0605）
     sightOffsetY: 0, // 瞄准镜 Y 偏移 (m)
     sightOffsetZ: -0.018, // 瞄准镜 Z 偏移 (m)
     viewmodelFov: 87, // 独立枪模 FOV（不受世界相机 FOV 影响）
@@ -1728,11 +1728,11 @@ function spawnHole(point, normal) {
 const gun = new THREE.Group();
 viewmodelRoot.add(gun);
 
-const sightY = 0.07;                                    // GLB 镜片中心原生高度（枪模局部 y）
-const GLB_SIGHT_Z = 0.02;                               // GLB 镜片/分化原生 z
+const sightY = 0.0605;                                  // GLB 镜片中心原生高度（枪模局部 y）
+const GLB_SIGHT_Z = 0.046;                              // GLB 镜片/分化原生 z
 const RAIL_TOP_Y = 0.0321;                              // GLB 上机匣导轨顶面高度
 const HOLO_DOT_BASE = new THREE.Vector3(0, sightY, -60); // 全息中心红点的基准局部位置
-const MUZZLE_LOCAL = new THREE.Vector3(0, 0, -0.4699);  // GLB 枪口局部位置
+const MUZZLE_LOCAL = new THREE.Vector3(0, 0, -0.503);   // GLB 枪口局部位置
 const EJECT_PORT_LOCAL = new THREE.Vector3(0.0162, 0.003, -0.012); // GLB 抛壳窗局部位置
 const hipPos = new THREE.Vector3(0.22, -0.145, -0.45);
 const adsPos = new THREE.Vector3(0.0, -sightY, -0.32);  // adsPos.y = -sightY，开镜时镜窗对到画面中心
