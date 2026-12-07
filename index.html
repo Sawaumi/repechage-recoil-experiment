@@ -453,18 +453,19 @@ const DEFAULT_CONFIG = {
     fovPunch: 0.5 // 开火瞬间 FOV 扩张度数
   },
   audio: {
+    soundPack: "snake_556", // 音效包：snake_556 (Snake 5.56 方案A) / sonniss_hk416 (Pole Position HK416)
     shotEnabled: true, // 枪声总开关
     shotVolume: 1, // 枪声总音量倍率 0-1
     mainShotEnabled: true, // 主枪声层开关
-    mainShotVolume: 1, // 主枪声层音量倍率 0-2
+    mainShotVolume: 0.35, // 主枪声层音量倍率 0-2
     mainShotLowShelfDb: 5.5, // 主枪声低频架式增益 (dB)
     mainShotDelayMs: 0, // 主枪声层延迟 (ms)
     tailEnabled: true, // 自然空间尾音层开关
-    tailVolume: 1, // 自然尾音层音量倍率 0-2
-    tailDelayMs: 0, // 自然尾音层延迟 (ms)
+    tailVolume: 0.7, // 自然尾音层音量倍率 0-2
+    tailDelayMs: 14, // 自然尾音层延迟 (ms)
     subPunchEnabled: true, // 低频胸腔冲击层开关
-    subPunchVolume: 1, // 低频冲击层音量倍率 0-2
-    subPunchDelayMs: 0, // 低频冲击层延迟 (ms)
+    subPunchVolume: 0.3, // 低频冲击层音量倍率 0-2
+    subPunchDelayMs: 45, // 低频冲击层延迟 (ms)
     boltFoleyEnabled: true, // 枪机运转 Foley 层开关
     boltFoleyVolume: 1, // 枪机 Foley 音量倍率 0-2
     boltFoleyDelayMs: 14, // 枪机 Foley 延迟 (ms)
@@ -655,6 +656,15 @@ function buildFactoryPresets() {
           "sightOffsetZ": 0,
           "viewmodelFov": 90,
           "fovPunch": 0.8
+        },
+        "audio": {
+          "soundPack": "sonniss_hk416",
+          "mainShotVolume": 1,
+          "tailVolume": 1,
+          "tailDelayMs": 0,
+          "subPunchVolume": 1,
+          "subPunchDelayMs": 0,
+          "boltFoleyDelayMs": 24
         }
       }
     ),
@@ -820,6 +830,15 @@ function buildFactoryPresets() {
           "sightOffsetZ": 0,
           "viewmodelFov": 90,
           "fovPunch": 0.6
+        },
+        "audio": {
+          "soundPack": "sonniss_hk416",
+          "mainShotVolume": 1,
+          "tailVolume": 1,
+          "tailDelayMs": 0,
+          "subPunchVolume": 1,
+          "subPunchDelayMs": 0,
+          "boltFoleyDelayMs": 24
         }
       }
     ),
@@ -985,6 +1004,15 @@ function buildFactoryPresets() {
           "sightHeight": 0.145,
           "sightOffsetZ": 0,
           "viewmodelFov": 90
+        },
+        "audio": {
+          "soundPack": "sonniss_hk416",
+          "mainShotVolume": 1,
+          "tailVolume": 1,
+          "tailDelayMs": 0,
+          "subPunchVolume": 1,
+          "subPunchDelayMs": 0,
+          "boltFoleyDelayMs": 24
         }
       }
     ),
@@ -1121,6 +1149,15 @@ function buildFactoryPresets() {
           "sightOffsetZ": 0,
           "viewmodelFov": 90,
           "fovPunch": 0.65
+        },
+        "audio": {
+          "soundPack": "sonniss_hk416",
+          "mainShotVolume": 1,
+          "tailVolume": 1,
+          "tailDelayMs": 0,
+          "subPunchVolume": 1,
+          "subPunchDelayMs": 0,
+          "boltFoleyDelayMs": 24
         }
       }
     ),
@@ -1289,6 +1326,15 @@ function buildFactoryPresets() {
           "sightOffsetZ": 0,
           "viewmodelFov": 90,
           "fovPunch": 1.7
+        },
+        "audio": {
+          "soundPack": "sonniss_hk416",
+          "mainShotVolume": 1,
+          "tailVolume": 1,
+          "tailDelayMs": 0,
+          "subPunchVolume": 1,
+          "subPunchDelayMs": 0,
+          "boltFoleyDelayMs": 24
         }
       }
     ),
@@ -1346,6 +1392,8 @@ function mergeSavedConfig(target, source) {
       } else if (key === 'slowStartMode' || key === 'recenterSlowStartMode' ||
                  key === 'vmPosTailMode' || key === 'vmRotTailMode') {
         if (saved === 'fastEnd' || saved === 'fastTimer' || saved === 'fastRatio') target[key] = saved;
+      } else if (key === 'soundPack') {
+        if (saved === 'sonniss_hk416' || saved === 'snake_556') target[key] = saved;
       } else {
         target[key] = saved;
       }
@@ -2490,9 +2538,25 @@ const BOLT_FOLEY_URLS = [
   'audio/m4_bolt_fast_01.wav',
   'audio/m4_bolt_fast_02.wav'
 ];
-const ALL_AUDIO_URLS = [SHOT_DRY_URL, SHOT_TAIL_URL, ...BOLT_FOLEY_URLS];
-const SHOT_START_OFFSET = 0.006; // 跳过 6ms 前置底噪，保留击针瞬态与完整枪口爆裂
-const BOLT_CYCLE_DELAY = 0.014;  // 击发后 14ms 触发 42ms 快枪机瞬态（56ms 内结束，跟上 800-1080 RPM）
+const HK416_1M_URLS = [
+  'audio/hk416_1m_01.wav',
+  'audio/hk416_1m_02.wav',
+  'audio/hk416_1m_03.wav'
+];
+const HK416_ONGUN_URLS = [
+  'audio/hk416_ongun_01.wav',
+  'audio/hk416_ongun_02.wav',
+  'audio/hk416_ongun_03.wav'
+];
+const ALL_AUDIO_URLS = [
+  SHOT_DRY_URL,
+  SHOT_TAIL_URL,
+  ...BOLT_FOLEY_URLS,
+  ...HK416_1M_URLS,
+  ...HK416_ONGUN_URLS
+];
+const SHOT_START_OFFSET = 0.006; // 跳过 Snake 5.56 前 6ms 前置底噪
+const BOLT_CYCLE_DELAY = 0.014;  // 击发后 14ms 触发快枪机瞬态
 
 let audioCtx = null;
 let masterGain = null;
@@ -2503,6 +2567,7 @@ const pendingDecodes = new Set();
 const activeDryVoices = [];
 const activeTailVoices = [];
 let activeBoltVoice = null;
+let mainVariantCursor = 0;
 let boltVariantCursor = 0;
 
 function decodeAudioAsset(url) {
@@ -2634,7 +2699,9 @@ function playBoltFoley(t, vol) {
   const layerVol = Math.max(0, Math.min(2, a.boltFoleyVolume ?? 1));
   if (layerVol <= 0) return;
 
-  const ready = BOLT_FOLEY_URLS
+  const isSonniss = a.soundPack === 'sonniss_hk416';
+  const urls = isSonniss ? HK416_ONGUN_URLS : BOLT_FOLEY_URLS;
+  const ready = urls
     .map((u) => decodedAudioCache.get(u))
     .filter(Boolean);
   if (!ready.length) return;
@@ -2663,11 +2730,12 @@ function playBoltFoley(t, vol) {
   // 滤除低频避免与胸腔冲击层打架，保持枪机金属撞击清脆清晰
   const hpf = audioCtx.createBiquadFilter();
   hpf.type = 'highpass';
-  hpf.frequency.setValueAtTime(420, startAt);
+  hpf.frequency.setValueAtTime(isSonniss ? 300 : 420, startAt);
 
   const g = audioCtx.createGain();
   const jitter = 1 + (Math.random() * 2 - 1) * 0.06;
-  g.gain.setValueAtTime(0.52 * vol * layerVol * jitter, startAt);
+  const baseBoltGain = isSonniss ? 0.62 : 0.52;
+  g.gain.setValueAtTime(baseBoltGain * vol * layerVol * jitter, startAt);
 
   src.connect(hpf);
   hpf.connect(g);
@@ -2756,7 +2824,17 @@ function playShotSound() {
   const rate = 1 + (Math.random() * 2 - 1) * 0.02;
   const mainLayerVol = Math.max(0, Math.min(2, a.mainShotVolume ?? 1));
   if (a.mainShotEnabled && mainLayerVol > 0) {
-    const dryBuf = decodedAudioCache.get(SHOT_DRY_URL);
+    const isSonniss = a.soundPack === 'sonniss_hk416';
+    let dryBuf = null;
+    if (isSonniss) {
+      const ready = HK416_1M_URLS.map((u) => decodedAudioCache.get(u)).filter(Boolean);
+      if (ready.length) {
+        dryBuf = ready[mainVariantCursor % ready.length];
+        mainVariantCursor = (mainVariantCursor + 1) % ready.length;
+      }
+    } else {
+      dryBuf = decodedAudioCache.get(SHOT_DRY_URL);
+    }
     if (!dryBuf) {
       playFallbackShot(vol * mainLayerVol);
     } else {
@@ -2788,12 +2866,13 @@ function playShotSound() {
 
       const g = audioCtx.createGain();
       const gainJitter = 1 + (Math.random() * 2 - 1) * 0.04;
-      g.gain.setValueAtTime(1.35 * vol * mainLayerVol * gainJitter, startAt);
+      const baseDryGain = isSonniss ? 1.15 : 1.35;
+      g.gain.setValueAtTime(baseDryGain * vol * mainLayerVol * gainJitter, startAt);
 
       src.connect(lowShelf);
       lowShelf.connect(g);
       g.connect(masterGain);
-      const offset = Math.min(SHOT_START_OFFSET, Math.max(0, dryBuf.duration - 0.05));
+      const offset = isSonniss ? 0 : Math.min(SHOT_START_OFFSET, Math.max(0, dryBuf.duration - 0.05));
       src.start(startAt, offset);
 
       const voice = {
@@ -3258,6 +3337,10 @@ fAim.add(CONFIG.aim, 'showCenterCross').name('显示中心空心十字');
 fAim.close();
 
 const fAudio = gui.addFolder('Audio (音效)');
+fAudio.add(CONFIG.audio, 'soundPack', {
+  'Sonniss HK416 (Pole Position)': 'sonniss_hk416',
+  'Snake 5.56 (方案A)': 'snake_556'
+}).name('音效包');
 fAudio.add(CONFIG.audio, 'shotEnabled').name('枪声开关');
 fAudio.add(CONFIG.audio, 'shotVolume', 0, 1, 0.05).name('枪声音量');
 fAudio.add(CONFIG.audio, 'mainShotEnabled').name('主枪声层开关');

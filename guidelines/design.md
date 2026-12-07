@@ -269,18 +269,19 @@ AR (JE) 的出厂默认（`DEFAULT_CONFIG`）：
     "fovPunch": 0.5
   },
   "audio": {
+    "soundPack": "snake_556",
     "shotEnabled": true,
     "shotVolume": 1,
     "mainShotEnabled": true,
-    "mainShotVolume": 1,
+    "mainShotVolume": 0.35,
     "mainShotLowShelfDb": 5.5,
     "mainShotDelayMs": 0,
     "tailEnabled": true,
-    "tailVolume": 1,
-    "tailDelayMs": 0,
+    "tailVolume": 0.7,
+    "tailDelayMs": 14,
     "subPunchEnabled": true,
-    "subPunchVolume": 1,
-    "subPunchDelayMs": 0,
+    "subPunchVolume": 0.3,
+    "subPunchDelayMs": 45,
     "boltFoleyEnabled": true,
     "boltFoleyVolume": 1,
     "boltFoleyDelayMs": 14,
@@ -320,6 +321,7 @@ AR (JE) 的出厂默认（`DEFAULT_CONFIG`）：
   - number 必须是有限值；
   - `adsMode` 只接受 `hold` / `toggle`；
   - `slowStartMode` / `vmPosTailMode` / `vmRotTailMode` 只接受 `fastEnd` / `fastTimer` / `fastRatio`；
+  - `soundPack` 只接受 `sonniss_hk416` / `snake_556`；
   - `vertCurve` / `horizCurve` 逐点校验并按新范围钳制；
   - 缺少的预设键回退出厂值；解析失败、存储不可用（隐私模式等）时静默回退。
 - 保存时机：本地开发下，所有值控件（滑块 / 复选框 / 下拉）、曲线拖拽/增删与预设切换都会立即：
@@ -344,6 +346,7 @@ AR (JE) 的出厂默认（`DEFAULT_CONFIG`）：
 | aim | `hipSensitivity 0.001`、`hipFov 100`、`adsFov 50`、`adsLerpSpeed 9`、`adsMode hold`、`holoBulletFollow 0`、`centerOffsetPitchRatio 1`、`centerOffsetRollRatio 1`、`centerOffsetReturnTime 160`、`hipBulletFollow 1`、`spreadHorizontal 0`、`spreadVertical 0`、`spreadAdsMult 0.25`、`spreadApproachA 1`、`spreadApproachB 0`、`spreadApproachC 1`、`holoRingSize 1.3`、`holoRingThickness 16`、`holoDotSize 1.5`、`holoCrossMode center`、`holoCrossLength 16`、`useModelReticle true`、`showImpactPoint true`、`showCenterCross true` |
 | recoil | `firstShotMult 2.1`、`verticalKick 0.013`、`verticalRandom 0.003`、`horizontalRange 0.006`、`horizontalFixed 0.002`、`kickSnappiness 14`、`recoveryDelay 120`、`recoverySpeed 9.5`、`recoveryFastRatio 0.7`、`recoveryFastSpeed 24`、`recoverySlowSpeed 3.5`、`slowStartMode fastEnd`、`slowStartTimer 120`、`slowDelay 100`、`adsMult 0.9`、`curveStep 60`、`curveDecay 1800`、`vertCurve [{0,1.9},{180,1.25},{400,1.1},{650,0.9},{1000,0.75}]`、`horizCurve [{0,-0.2},{150,0.6},{320,1.1},{520,0.4},{800,0.15}]` |
 | viewmodel | `accumulateRecoil false`、`viewmodelPosX 0`、`viewmodelPosY 0`、`viewmodelPosZ 0`、`viewmodelAdsPosZ 0`、`kickZ 0.07`、`viewmodelKickXMult 1`、`viewmodelKickYMult 1`、`viewmodelKickZMult 1`、`randomKickX 0`、`randomKickY 0`、`randomKickZ 0`、`kickPitch 0.09`、`kickYaw 0.03`、`kickRoll 0.045`、`viewmodelRecoilMult 1`、`randomPitch 0.004`、`randomYaw 0.004`、`randomRoll 0.003`、`kickTime 35`、`returnTime 190`、`kickTimePos 35`、`returnTimePos 190`、`envelopeRetargetRatio 0.5`、`envelopeRetargetPos true`、`envelopeRetargetRot true`、`envelopeApproachPos false`、`envelopeApproachRot false`、`envelopeApproachFuncPos 倒数逼近`、`envelopeApproachFuncRot 倒数逼近`、`envelopeApproachPosF2A 1`、`envelopeApproachPosF2B 0`、`envelopeApproachPosF2C 1`、`envelopeApproachRotF1A 1`、`envelopeApproachRotF1B 0`、`envelopeApproachRotF1C 1`、`envelopeApproachRotF2A 1`、`envelopeApproachRotF2B 0`、`envelopeApproachRotF2C 1`、`recenterDelay 350`、`vmPosTailMode fastEnd`、`vmPosTailTimer 120`、`vmPosTailRatio 0.7`、`vmPosTailSpeed 0.5`、`vmRotTailMode fastEnd`、`vmRotTailTimer 120`、`vmRotTailRatio 0.7`、`vmRotTailSpeed 1`、`adsKickScale 0.12`、`swayAmount 0.002`、`swayRotAmount 0.0025`、`bobAmp 0.012`、`bobLength 1`、`pivotPitchY 0`、`pivotPitchZ 0`、`pivotYawY 0`、`pivotYawZ 0`、`pivotRollY 0`、`pivotRollZ 0`、`sightHeight 0.145`、`sightOffsetZ 0`、`viewmodelFov 90`、`fovPunch 0.8` |
+| audio | `soundPack sonniss_hk416`、`mainShotVolume 1`、`tailVolume 1`、`tailDelayMs 0`、`subPunchVolume 1`、`subPunchDelayMs 0`、`boltFoleyDelayMs 24` |
 
 **AR (COD)** — 以 AR (JE) 为基准的 COD 风格 AR 变体：
 
@@ -352,6 +355,7 @@ AR (JE) 的出厂默认（`DEFAULT_CONFIG`）：
 | aim | `hipFov 105`、`adsFov 45`、`holoFollowsBullet false`、`centerOffsetPitchRatio 1`、`centerOffsetRollRatio 1`、`centerOffsetReturnTime 160`、`hipBulletFollow 1`、`spreadHorizontal 0`、`spreadVertical 0`、`spreadAdsMult 0.25`、`spreadApproachA 1`、`spreadApproachB 0`、`spreadApproachC 1`、`holoRingSize 1.3`、`holoRingThickness 16`、`holoDotSize 1.5`、`holoCrossMode center`、`holoCrossLength 16`、`useModelReticle true`、`showImpactPoint true`、`showCenterCross true` |
 | recoil | `rpm 850`、`firstShotMult 1.85`、`verticalKick 0.008`、`verticalRandom 0.004`、`horizontalRange 0.002`、`horizontalFixed -0.004`、`kickSnappiness 9`、`recoveryDelay 140`、`recoveryFastRatio 0.7`、`recoveryFastSpeed 24`、`recoverySlowSpeed 3.5`、`slowStartMode fastEnd`、`slowStartTimer 120`、`slowDelay 100`、`crouchMult 1`、`adsMult 1`、`curveStep 30`、`vertCurve [{0,1.8586291297007416},{621.9660161420015,0.39291330111228806},{785.4975589411198,1.0539302502648304},{999.0897781073149,0.697998046875}]`、`horizCurve [{0,-0.2935273768538136},{87.98546822651358,-0.0901375463453391},{131.37138774464697,1.4861336400953389},{238.16749732774457,1.3335912672139831},{251.51701102563177,0.011557368908898358},{331.61409321295497,-0.0901375463453391},{358.3131206087293,-1.2596290717690675},{438.41020279605254,-1.3613239870233045},{455.09709491841147,-0.19183246159957656}]` |
 | viewmodel | `accumulateRecoil false`、`viewmodelPosX 0`、`viewmodelPosY 0`、`viewmodelPosZ 0`、`viewmodelAdsPosZ 0`、`kickZ 0.055`、`viewmodelKickXMult 1`、`viewmodelKickYMult 1`、`viewmodelKickZMult 1`、`randomKickX 0`、`randomKickY 0`、`randomKickZ 0`、`kickPitch 0.06`、`kickYaw 0.02`、`kickRoll 0.03`、`viewmodelRecoilMult 1`、`randomPitch 0.003`、`randomYaw 0.003`、`randomRoll 0.002`、`kickTime 30`、`returnTime 160`、`kickTimePos 30`、`returnTimePos 160`、`envelopeRetargetRatio 0.5`、`envelopeRetargetPos true`、`envelopeRetargetRot true`、`envelopeApproachPos false`、`envelopeApproachRot false`、`envelopeApproachFuncPos 倒数逼近`、`envelopeApproachFuncRot 倒数逼近`、`envelopeApproachPosF2A 1`、`envelopeApproachPosF2B 0`、`envelopeApproachPosF2C 1`、`envelopeApproachRotF1A 1`、`envelopeApproachRotF1B 0`、`envelopeApproachRotF1C 1`、`envelopeApproachRotF2A 1`、`envelopeApproachRotF2B 0`、`envelopeApproachRotF2C 1`、`recenterDelay 300`、`vmPosTailMode fastEnd`、`vmPosTailTimer 120`、`vmPosTailRatio 0.7`、`vmPosTailSpeed 0.5`、`vmRotTailMode fastEnd`、`vmRotTailTimer 120`、`vmRotTailRatio 0.7`、`vmRotTailSpeed 1`、`adsKickScale 0.08`、`bobLength 1`、`pivotPitchY 0`、`pivotPitchZ 0`、`pivotYawY 0`、`pivotYawZ 0`、`pivotRollY 0`、`pivotRollZ 0`、`sightHeight 0.145`、`sightOffsetZ 0`、`viewmodelFov 90`、`fovPunch 0.6` |
+| audio | `soundPack sonniss_hk416`、`mainShotVolume 1`、`tailVolume 1`、`tailDelayMs 0`、`subPunchVolume 1`、`subPunchDelayMs 0`、`boltFoleyDelayMs 24` |
 
 **SMG (TTF2)** — 高射速、低单发后坐、高机动，开启跟枪减抖：
 
@@ -361,6 +365,7 @@ AR (JE) 的出厂默认（`DEFAULT_CONFIG`）：
 | aim | `hipSensitivity 0.0014`、`hipFov 110`、`adsFov 56`、`adsLerpSpeed 13`、`adsMode hold`、`holoFollowsBullet false`、`centerOffsetPitchRatio 1`、`centerOffsetRollRatio 1`、`centerOffsetReturnTime 160`、`hipBulletFollow 1`、`spreadHorizontal 0`、`spreadVertical 0`、`spreadAdsMult 0.25`、`spreadApproachA 1`、`spreadApproachB 0`、`spreadApproachC 1`、`holoRingSize 1.3`、`holoRingThickness 16`、`holoDotSize 1.5`、`holoCrossMode center`、`holoCrossLength 16`、`useModelReticle true`、`showImpactPoint true`、`showCenterCross true` |
 | recoil | `rpm 1080`、`verticalKick 0.011`、`verticalRandom 0`、`horizontalRange 0.003`、`horizontalFixed 0.002`、`kickSnappiness 12`、`recoveryDelay 60`、`recoverySpeed 14`、`recoveryFastRatio 0.7`、`recoveryFastSpeed 24`、`recoverySlowSpeed 3.5`、`slowStartMode fastEnd`、`slowStartTimer 120`、`slowDelay 100`、`adsMult 0.9`、`smoothingEnabled true`、`smoothingThreshold 11`、`smoothingMult 0.7`、`curveStep 35`、`curveDecay 2600`、`vertCurve [{0,1.2},{121.35925247123157,1.4098624536546611},{400,1},{700,0.8},{1000,0.7}]`、`horizCurve [{0,-0.2},{84.64808980204177,0.3166421146716103},{300,0.8},{500,0.3}]` |
 | viewmodel | `accumulateRecoil false`、`viewmodelPosX 0`、`viewmodelPosY 0`、`viewmodelPosZ 0`、`viewmodelAdsPosZ 0`、`kickZ 0.04`、`viewmodelKickXMult 1`、`viewmodelKickYMult 1`、`viewmodelKickZMult 1`、`randomKickX 0`、`randomKickY 0`、`randomKickZ 0`、`kickPitch 0.04`、`kickYaw 0.025`、`kickRoll 0.035`、`viewmodelRecoilMult 1`、`randomPitch 0.003`、`randomYaw 0.004`、`randomRoll 0.003`、`kickTime 24`、`returnTime 130`、`kickTimePos 24`、`returnTimePos 130`、`envelopeRetargetRatio 0.5`、`envelopeRetargetPos true`、`envelopeRetargetRot true`、`envelopeApproachPos false`、`envelopeApproachRot false`、`envelopeApproachFuncPos 倒数逼近`、`envelopeApproachFuncRot 倒数逼近`、`envelopeApproachPosF2A 1`、`envelopeApproachPosF2B 0`、`envelopeApproachPosF2C 1`、`envelopeApproachRotF1A 1`、`envelopeApproachRotF1B 0`、`envelopeApproachRotF1C 1`、`envelopeApproachRotF2A 1`、`envelopeApproachRotF2B 0`、`envelopeApproachRotF2C 1`、`recenterDelay 260`、`vmPosTailMode fastEnd`、`vmPosTailTimer 120`、`vmPosTailRatio 0.7`、`vmPosTailSpeed 0.5`、`vmRotTailMode fastEnd`、`vmRotTailTimer 120`、`vmRotTailRatio 0.7`、`vmRotTailSpeed 1`、`adsKickScale 0.06`、`swayAmount 0.003`、`swayRotAmount 0.0035`、`bobAmp 0.014`、`bobLength 1`、`pivotPitchY 0`、`pivotPitchZ 0`、`pivotYawY 0`、`pivotYawZ 0`、`pivotRollY 0`、`pivotRollZ 0`、`sightHeight 0.145`、`sightOffsetZ 0`、`viewmodelFov 90` |
+| audio | `soundPack sonniss_hk416`、`mainShotVolume 1`、`tailVolume 1`、`tailDelayMs 0`、`subPunchVolume 1`、`subPunchDelayMs 0`、`boltFoleyDelayMs 24` |
 
 **SMG (DL)** — 中高射速、枪模晃动更强：
 
@@ -370,6 +375,7 @@ AR (JE) 的出厂默认（`DEFAULT_CONFIG`）：
 | aim | `hipSensitivity 0.0012`、`hipFov 90`、`adsFov 60`、`adsLerpSpeed 11`、`adsMode hold`、`holoFollowsBullet false`、`centerOffsetPitchRatio 1`、`centerOffsetRollRatio 1`、`centerOffsetReturnTime 160`、`hipBulletFollow 0.15`、`spreadHorizontal 0`、`spreadVertical 0`、`spreadAdsMult 0.25`、`spreadApproachA 1`、`spreadApproachB 0`、`spreadApproachC 1`、`holoRingSize 1.3`、`holoRingThickness 16`、`holoDotSize 1.5`、`holoCrossMode center`、`holoCrossLength 16`、`useModelReticle true`、`showImpactPoint true`、`showCenterCross true` |
 | recoil | `rpm 570`、`firstShotMult 1`、`verticalKick 0.007`、`verticalRandom 0.002`、`horizontalRange 0.003`、`horizontalFixed 0`、`kickSnappiness 8`、`recoveryDelay 140`、`recoverySpeed 15`、`recoveryFastRatio 0.7`、`recoveryFastSpeed 24`、`recoverySlowSpeed 3.5`、`slowStartMode fastEnd`、`slowStartTimer 120`、`slowDelay 100`、`crouchMult 0.9`、`adsMult 1`、`curveStep 45`、`curveDecay 2200`、`vertCurve [{785.497559,1.05393}]`、`horizCurve [{518.507285,0.1641}]` |
 | viewmodel | `accumulateRecoil false`、`viewmodelPosX 0`、`viewmodelPosY 0`、`viewmodelPosZ 0`、`viewmodelAdsPosZ 0`、`kickZ 0.06`、`viewmodelKickXMult 1`、`viewmodelKickYMult 1`、`viewmodelKickZMult 1`、`randomKickX 0`、`randomKickY 0`、`randomKickZ 0`、`kickPitch 0.055`、`kickYaw 0.03`、`kickRoll 0.045`、`viewmodelRecoilMult 1`、`randomPitch 0.004`、`randomYaw 0.004`、`randomRoll 0.003`、`kickTime 28`、`kickTimePos 28`、`returnTimePos 150`、`envelopeRetargetRatio 0.5`、`envelopeRetargetPos true`、`envelopeRetargetRot true`、`envelopeApproachPos false`、`envelopeApproachRot false`、`envelopeApproachFuncPos 倒数逼近`、`envelopeApproachFuncRot 倒数逼近`、`envelopeApproachPosF2A 1`、`envelopeApproachPosF2B 0`、`envelopeApproachPosF2C 1`、`envelopeApproachRotF1A 1`、`envelopeApproachRotF1B 0`、`envelopeApproachRotF1C 1`、`envelopeApproachRotF2A 1`、`envelopeApproachRotF2B 0`、`envelopeApproachRotF2C 1`、`recenterDelay 300`、`vmPosTailMode fastEnd`、`vmPosTailTimer 120`、`vmPosTailRatio 0.7`、`vmPosTailSpeed 0.5`、`vmRotTailMode fastEnd`、`vmRotTailTimer 120`、`vmRotTailRatio 0.7`、`vmRotTailSpeed 1`、`adsKickScale 0.1`、`swayAmount 0.0026`、`swayRotAmount 0.0032`、`bobAmp 0.012`、`bobLength 1`、`pivotPitchY 0`、`pivotPitchZ 0`、`pivotYawY 0`、`pivotYawZ 0`、`pivotRollY 0`、`pivotRollZ 0`、`sightHeight 0.145`、`sightOffsetZ 0`、`viewmodelFov 90`、`fovPunch 0.65` |
+| audio | `soundPack sonniss_hk416`、`mainShotVolume 1`、`tailVolume 1`、`tailDelayMs 0`、`subPunchVolume 1`、`subPunchDelayMs 0`、`boltFoleyDelayMs 24` |
 
 **SG (DL)** — 低射速、重单发后坐、强枪模冲击的霰弹枪：
 
@@ -379,6 +385,7 @@ AR (JE) 的出厂默认（`DEFAULT_CONFIG`）：
 | aim | `hipSensitivity 0.0012`、`hipFov 90`、`adsFov 75`、`adsLerpSpeed 30`、`adsMode hold`、`holoFollowsBullet false`、`centerOffsetPitchRatio 1`、`centerOffsetRollRatio 1`、`centerOffsetReturnTime 160`、`hipBulletFollow 1`、`spreadHorizontal 0`、`spreadVertical 0`、`spreadAdsMult 0.25`、`spreadApproachA 1`、`spreadApproachB 0`、`spreadApproachC 1`、`holoRingSize 1.3`、`holoRingThickness 16`、`holoDotSize 1.5`、`holoCrossMode center`、`holoCrossLength 16`、`useModelReticle true`、`showImpactPoint true`、`showCenterCross true` |
 | recoil | `rpm 95.4`、`firstShotMult 1`、`verticalKick 0.06`、`verticalRandom 0.01`、`horizontalRange 0.04`、`horizontalFixed 0`、`kickSnappiness 52`、`recoveryDelay 320`、`recoverySpeed 4`、`recoveryFastRatio 0.7`、`recoveryFastSpeed 24`、`recoverySlowSpeed 3.5`、`slowStartMode fastEnd`、`slowStartTimer 120`、`slowDelay 100`、`crouchMult 1`、`adsMult 1`、`curveStep 100`、`curveDecay 1200`、`vertCurve [{0,2.2},{100,1.6},{300,1.2},{600,1},{1000,0.8}]`、`horizCurve [{0,0.4},{150,-0.3},{350,0.5},{600,0.2},{1000,0.1}]` |
 | viewmodel | `accumulateRecoil false`、`viewmodelPosX 0`、`viewmodelPosY 0`、`viewmodelPosZ 0`、`viewmodelAdsPosZ 0`、`kickZ 0.055`、`viewmodelKickXMult 1`、`viewmodelKickYMult 1`、`viewmodelKickZMult 1`、`randomKickX 0`、`randomKickY 0`、`randomKickZ 0`、`kickPitch 0.16`、`kickYaw 0.06`、`kickRoll 0.1`、`viewmodelRecoilMult 1`、`randomPitch 0.001`、`randomYaw 0.001`、`randomRoll 0.001`、`kickTime 30`、`returnTime 260`、`kickTimePos 30`、`returnTimePos 260`、`envelopeRetargetRatio 0.5`、`envelopeRetargetPos true`、`envelopeRetargetRot true`、`envelopeApproachPos false`、`envelopeApproachRot false`、`envelopeApproachFuncPos 倒数逼近`、`envelopeApproachFuncRot 倒数逼近`、`envelopeApproachPosF2A 1`、`envelopeApproachPosF2B 0`、`envelopeApproachPosF2C 1`、`envelopeApproachRotF1A 1`、`envelopeApproachRotF1B 0`、`envelopeApproachRotF1C 1`、`envelopeApproachRotF2A 1`、`envelopeApproachRotF2B 0`、`envelopeApproachRotF2C 1`、`recenterDelay 300`、`vmPosTailMode fastEnd`、`vmPosTailTimer 120`、`vmPosTailRatio 0.7`、`vmPosTailSpeed 0.5`、`vmRotTailMode fastEnd`、`vmRotTailTimer 120`、`vmRotTailRatio 0.7`、`vmRotTailSpeed 1`、`adsKickScale 0.05`、`swayAmount 0.003`、`swayRotAmount 0.0004`、`bobAmp 0.023`、`bobLength 1`、`pivotPitchY 0`、`pivotPitchZ 0`、`pivotYawY 0`、`pivotYawZ 0`、`pivotRollY 0`、`pivotRollZ 0`、`sightHeight 0.145`、`sightOffsetZ 0`、`viewmodelFov 90`、`fovPunch 1.7` |
+| audio | `soundPack sonniss_hk416`、`mainShotVolume 1`、`tailVolume 1`、`tailDelayMs 0`、`subPunchVolume 1`、`subPunchDelayMs 0`、`boltFoleyDelayMs 24` |
 
 - 位移与旋转计时拆分后，各预设的 `kickTimePos` / `returnTimePos` 以 2.3 表列出的覆盖值为准；未列出的字段继承 AR (JE)。
 - 切换预设会保留每个预设各自的调参（内存 + 本地存储）；`Reset Preset` 只重置当前预设。
@@ -790,7 +797,7 @@ raycaster.setFromCamera(rayTarget, camera)
 
 `new GUI({ title: '手感调参面板 (ESC解锁调节)', width: 320 })`；`maxHeight: 100vh`、纵向滚动；对 `pointerdown / mousedown / click / contextmenu / wheel` 阻止冒泡（**不拦截 mouseup**，否则滑块会黏住）。
 
-六个文件夹，共 **134 个滑块 + 25 个复选框 + 9 个下拉 + 1 个曲线编辑器**：
+六个文件夹，共 **134 个滑块 + 25 个复选框 + 10 个下拉 + 1 个曲线编辑器**：
 
 - 悬浮任意控件时，在鼠标旁显示该控件对应的代码路径（如 `CONFIG.viewmodel.kickZ`）；位移 / 旋转逼近的 a/b/c 显示当前所选函数实际写入的键（如 `CONFIG.viewmodel.envelopeApproachPosF1A`）。
 
@@ -983,6 +990,7 @@ raycaster.setFromCamera(rayTarget, camera)
 
 | 参数 | 名称 | min | max | step |
 | :--- | :--- | :---: | :---: | :---: |
+| `soundPack` | 音效包 (Sonniss HK416 / Snake 5.56) | — | — | 下拉 |
 | `shotEnabled` | 枪声开关 | — | — | 复选框 |
 | `shotVolume` | 枪声音量 | 0 | 1 | 0.05 |
 | `mainShotEnabled` | 主枪声层开关 | — | — | 复选框 |
@@ -1033,7 +1041,7 @@ raycaster.setFromCamera(rayTarget, camera)
 推送前逐项确认，并更新本文件：
 
 1. 行为 / 参数 / 默认值是否与第 2.1 节一致；
-2. 面板滑块数量与范围是否与第 13 节一致（当前 134 滑块 + 25 复选框 + 9 下拉 + 曲线编辑器），六个预设是否与 2.3 节一致；
+2. 面板滑块数量与范围是否与第 13 节一致（当前 134 滑块 + 25 复选框 + 10 下拉 + 曲线编辑器），六个预设是否与 2.3 节一致；
 3. 新增或删除的交互、HUD、场景元素是否写入对应章节；
 4. 预设列表、localStorage key、迁移/合并规则与保存时机是否与第 2.2 / 2.3 节一致；
 5. `AGENTS.md` 的验证项是否仍成立（控制台无报错、canvas 正常、滑块齐全、预设可切换、交互符合本文件）。

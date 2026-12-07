@@ -38,7 +38,8 @@ const ENUMS = {
   vmRotTailMode: ['fastEnd', 'fastTimer', 'fastRatio'],
   holoCrossMode: ['center', 'outward', 'inward'],
   envelopeApproachFuncPos: ['倒数逼近', '指数逼近'],
-  envelopeApproachFuncRot: ['倒数逼近', '指数逼近']
+  envelopeApproachFuncRot: ['倒数逼近', '指数逼近'],
+  soundPack: ['sonniss_hk416', 'snake_556']
 };
 
 function parseArgs(argv) {

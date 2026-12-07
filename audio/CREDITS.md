@@ -1,5 +1,10 @@
 # Audio Credits & License
 
+- **`hk416_1m_01..03.wav`** (44.1 kHz, 16-bit mono PCM, 165ms, 3 shooter-position MKH416 takes) & **`hk416_ongun_01..03.wav`** (44.1 kHz, 16-bit mono PCM, 110ms, 3 on-gun DPA4062 receiver/bolt takes)
+  - **Pack:** *Sonniss GDC 2016 Free Game Audio Bundle* — *Pole Position Production: Heckler & Koch HK416 5.56mm*
+  - **Source:** https://sonniss.com/gameaudiogdc (Internet Archive mirror: `sonniss-gdc-2016-game-audio-bundle-normalized`)
+  - **License:** Sonniss GDC Royalty-Free License (free for commercial and non-commercial projects, no attribution required; AI/ML training prohibited).
+
 - **`m4_556_dry.wav`** (44.1 kHz, 16-bit stereo PCM, 1.00s, byte-identical original 5.56mm rifle isolated dry shot) & **`m4_556_tail.wav`** (44.1 kHz, 16-bit stereo PCM, 1.91s, natural reverb tail separated via `reverb - isolated`)
   - **Pack:** *Snake's Authentic Gun Sounds And More*
   - **Author:** SnakeF8 (F8 Studios)
