@@ -1810,8 +1810,28 @@ const kickRotZ = new THREE.Matrix4();
 const pivotOffset = new THREE.Vector3();
 
 let muzzleLight;
-let flashMat;
+let muzzleFlashGroup;
+const muzzleStarMats = [];
+const muzzleSideMats = [];
+let muzzleStarTextures = [];
 let muzzleTimer = 0;
+const MUZZLE_FLASH_DURATION = 0.036;
+let muzzleLightPeak = 28;
+const MUZZLE_COLOR_HOT = new THREE.Color(0xffe4ad);
+const MUZZLE_COLOR_COOL = new THREE.Color(0xff6a1a);
+let barrelHeat = 0;
+let heatGlowMat = null;
+let heatGlowMesh = null;
+const HEAT_COLOR_DARK = new THREE.Color(0x8a0800);
+const HEAT_COLOR_MID = new THREE.Color(0xff3b08);
+const HEAT_COLOR_HOT = new THREE.Color(0xff7b1c);
+let boltCarrierPivot = null;
+let boltCarrierNode = null;
+let boltCarrierBaseZ = 0;
+let dustCoverPivot = null;
+let dustCoverTarget = 0;
+let boltCycling = false;
+let boltCycleTime = 0;
 let holoGlass;         // 模板窗口：只写 stencil，用来裁切页面全息分化
 let holoRing;          // 近平面外圈（圆环）
 let holoCross;         // 四向十字线段（独立几何，中点吸附在圆环上）
@@ -1994,6 +2014,7 @@ function setupGunModel(gltf) {
   });
 
   collectGunMaterials();
+  setupBoltAssembly();
   applyReticleMode();
   applySightHeight();
   applyPivotIndicator();
@@ -2089,20 +2110,259 @@ holoDot.scale.set(CONFIG.aim.holoDotSize, CONFIG.aim.holoDotSize, 1);
 holoDot.renderOrder = 2;
 holoOverlayGroup.add(holoDot);
 
-// 枪口火光
-flashMat = new THREE.MeshBasicMaterial({
-  color: 0xffb765, transparent: true, opacity: 0,
-  blending: THREE.AdditiveBlending, depthWrite: false
-});
-const flash = new THREE.Mesh(new THREE.PlaneGeometry(0.13, 0.13), flashMat);
-flash.position.copy(MUZZLE_LOCAL);
-flash.position.z -= 0.004;
-flash.rotation.z = Math.random() * Math.PI;
-gun.add(flash);
+// 枪口火光：M4 A2 鸟笼消焰器多瓣星芒 + 3 片轴向火舌
+function makeMuzzleStarTextures() {
+  const variants = [];
+  const lobeCounts = [5, 5, 4];
+  const angleOffsets = [0, 0.34, 0.18];
+  for (let v = 0; v < 3; v++) {
+    const c = document.createElement('canvas');
+    c.width = c.height = 128;
+    const ctx = c.getContext('2d');
+    const cx = 64, cy = 64;
 
-muzzleLight = new THREE.PointLight(0xffb066, 0, 9, 2);
-muzzleLight.position.copy(MUZZLE_LOCAL);
+    const bg = ctx.createRadialGradient(cx, cy, 0, cx, cy, 62);
+    bg.addColorStop(0, 'rgba(255, 251, 230, 0.98)');
+    bg.addColorStop(0.22, 'rgba(255, 196, 88, 0.78)');
+    bg.addColorStop(0.55, 'rgba(255, 92, 14, 0.28)');
+    bg.addColorStop(1, 'rgba(255, 40, 0, 0)');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, 128, 128);
+
+    const lobes = lobeCounts[v];
+    const baseAngle = angleOffsets[v];
+    for (let i = 0; i < lobes; i++) {
+      const ang = baseAngle + (i / lobes) * Math.PI * 2 + (v === 1 ? (i % 2) * 0.12 : 0);
+      const len = 46 + ((i + v) % 3) * 7;
+      const spread = 0.22 + ((i * 2 + v) % 3) * 0.04;
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(ang);
+      const grad = ctx.createLinearGradient(0, 0, len, 0);
+      grad.addColorStop(0, 'rgba(255, 252, 232, 0.95)');
+      grad.addColorStop(0.38, 'rgba(255, 157, 46, 0.78)');
+      grad.addColorStop(0.78, 'rgba(255, 59, 0, 0.35)');
+      grad.addColorStop(1, 'rgba(255, 30, 0, 0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.moveTo(0, -3.5);
+      ctx.quadraticCurveTo(len * 0.45, -len * spread, len, 0);
+      ctx.quadraticCurveTo(len * 0.45, len * spread, 0, 3.5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    variants.push(tex);
+  }
+  return variants;
+}
+
+function makeMuzzleSideTexture() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const ctx = c.getContext('2d');
+  // 轴向火舌：底部 (y=128) 为枪口，向上 (y=0) 喷射渐细
+  const grad = ctx.createLinearGradient(64, 122, 64, 6);
+  grad.addColorStop(0, 'rgba(255, 251, 230, 0.98)');
+  grad.addColorStop(0.28, 'rgba(255, 168, 52, 0.82)');
+  grad.addColorStop(0.68, 'rgba(255, 68, 8, 0.36)');
+  grad.addColorStop(1, 'rgba(255, 30, 0, 0)');
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.moveTo(50, 122);
+  ctx.quadraticCurveTo(22, 74, 58, 10);
+  ctx.lineTo(64, 4);
+  ctx.lineTo(70, 10);
+  ctx.quadraticCurveTo(106, 74, 78, 122);
+  ctx.closePath();
+  ctx.fill();
+
+  const core = ctx.createRadialGradient(64, 114, 0, 64, 108, 36);
+  core.addColorStop(0, 'rgba(255, 255, 245, 0.95)');
+  core.addColorStop(0.5, 'rgba(255, 200, 95, 0.5)');
+  core.addColorStop(1, 'rgba(255, 120, 20, 0)');
+  ctx.fillStyle = core;
+  ctx.fillRect(0, 60, 128, 68);
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+muzzleStarTextures = makeMuzzleStarTextures();
+const muzzleSideTexture = makeMuzzleSideTexture();
+
+muzzleFlashGroup = new THREE.Group();
+muzzleFlashGroup.position.copy(MUZZLE_LOCAL);
+muzzleFlashGroup.visible = false;
+gun.add(muzzleFlashGroup);
+
+const makeFlashMat = (map) => new THREE.MeshBasicMaterial({
+  map,
+  color: 0xffffff,
+  transparent: true,
+  opacity: 0,
+  blending: THREE.AdditiveBlending,
+  depthWrite: false,
+  side: THREE.DoubleSide,
+  toneMapped: false
+});
+
+const starMatA = makeFlashMat(muzzleStarTextures[0]);
+const starMatB = makeFlashMat(muzzleStarTextures[1]);
+muzzleStarMats.push(starMatA, starMatB);
+
+const starPlaneA = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 0.16), starMatA);
+starPlaneA.position.z = -0.006;
+starPlaneA.renderOrder = 4;
+starPlaneA.userData.isVfx = true;
+
+const starPlaneB = new THREE.Mesh(new THREE.PlaneGeometry(0.13, 0.13), starMatB);
+starPlaneB.position.z = -0.012;
+starPlaneB.rotation.z = 0.6;
+starPlaneB.renderOrder = 4;
+starPlaneB.userData.isVfx = true;
+muzzleFlashGroup.add(starPlaneA, starPlaneB);
+
+const axialGeo = new THREE.PlaneGeometry(0.095, 0.19);
+for (let i = 0; i < 3; i++) {
+  const sMat = makeFlashMat(muzzleSideTexture);
+  muzzleSideMats.push(sMat);
+  const jet = new THREE.Mesh(axialGeo, sMat);
+  // 让平面本地 +Y 指向枪口前方 (-Z)，并绕 Z 轴分布 0 / 60 / 120 度
+  jet.rotation.order = 'ZYX';
+  jet.rotation.x = -Math.PI / 2;
+  jet.rotation.z = (i * Math.PI) / 3;
+  jet.position.z = -0.095;
+  jet.renderOrder = 4;
+  jet.userData.isVfx = true;
+  muzzleFlashGroup.add(jet);
+}
+
+muzzleLight = new THREE.PointLight(0xffe4ad, 0, 9, 2);
+muzzleLight.position.set(0, 0.018, -0.535);
 gun.add(muzzleLight);
+
+// 枪管 / A2 消焰器连发积热微弱热辉
+function makeHeatGlowTexture() {
+  const c = document.createElement('canvas');
+  c.width = 64;
+  c.height = 128;
+  const ctx = c.getContext('2d');
+  // 旋转后 y=0 对齐枪口尖端 (-0.504)，y=128 对齐准星后缘 (-0.356)
+  const g = ctx.createLinearGradient(0, 0, 0, 128);
+  g.addColorStop(0.0, 'rgba(255, 255, 255, 0.92)');
+  g.addColorStop(0.32, 'rgba(255, 255, 255, 0.85)');
+  g.addColorStop(0.62, 'rgba(255, 255, 255, 0.48)');
+  g.addColorStop(0.88, 'rgba(255, 255, 255, 0.14)');
+  g.addColorStop(1.0, 'rgba(255, 255, 255, 0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 64, 128);
+
+  // A2 鸟笼开槽的横向暗纹遮罩，增加消焰器散热纹理细节
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.25)';
+  for (let i = 0; i < 6; i++) {
+    ctx.fillRect(i * 10 + 3, 6, 4, 24);
+  }
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+heatGlowMat = new THREE.MeshBasicMaterial({
+  map: makeHeatGlowTexture(),
+  color: 0x8a0800,
+  transparent: true,
+  opacity: 0,
+  blending: THREE.AdditiveBlending,
+  depthWrite: false,
+  side: THREE.DoubleSide,
+  toneMapped: false
+});
+heatGlowMesh = new THREE.Mesh(
+  new THREE.CylinderGeometry(0.0114, 0.0114, 0.148, 18, 1, true),
+  heatGlowMat
+);
+heatGlowMesh.rotation.x = -Math.PI / 2;
+heatGlowMesh.position.set(0, 0, -0.430);
+heatGlowMesh.renderOrder = 2;
+heatGlowMesh.visible = false;
+heatGlowMesh.userData.isVfx = true;
+gun.add(heatGlowMesh);
+
+// 枪机往复与防尘盖装配（优先使用 GLB 节点，否则在抛壳窗外侧生成活动组件）
+function setupBoltAssembly() {
+  if (boltCarrierPivot || boltCarrierNode) return;
+  const glbBolt = gunModel ? gunModel.getObjectByName('BoltCarrier') : null;
+  const glbCover = gunModel ? gunModel.getObjectByName('DustCover') : null;
+  if (glbBolt) {
+    boltCarrierNode = glbBolt;
+    boltCarrierBaseZ = glbBolt.position.z;
+    if (glbCover) {
+      dustCoverPivot = glbCover;
+    }
+    return;
+  }
+
+  const boltGroup = new THREE.Group();
+  boltGroup.userData.isVfx = true;
+
+  const recessMat = new THREE.MeshStandardMaterial({
+    color: 0x0c0e11,
+    roughness: 0.95,
+    metalness: 0.1
+  });
+  const recess = new THREE.Mesh(new THREE.BoxGeometry(0.0005, 0.0135, 0.062), recessMat);
+  recess.position.set(0.0201, 0.001, -0.018);
+  recess.userData.isVfx = true;
+  boltGroup.add(recess);
+
+  boltCarrierPivot = new THREE.Group();
+  boltCarrierPivot.position.set(0.0206, 0.001, 0.013);
+  boltCarrierPivot.userData.isVfx = true;
+
+  const carrierMat = new THREE.MeshStandardMaterial({
+    color: 0x555c66,
+    roughness: 0.34,
+    metalness: 0.78
+  });
+  const carrierMesh = new THREE.Mesh(new THREE.BoxGeometry(0.0010, 0.0115, 0.060), carrierMat);
+  carrierMesh.position.set(0, 0, -0.030);
+  carrierMesh.userData.isVfx = true;
+  boltCarrierPivot.add(carrierMesh);
+
+  const ventMat = new THREE.MeshStandardMaterial({ color: 0x111317, roughness: 0.9, metalness: 0.2 });
+  const ventGeo = new THREE.BoxGeometry(0.0004, 0.0022, 0.0022);
+  for (let i = 0; i < 2; i++) {
+    const vent = new THREE.Mesh(ventGeo, ventMat);
+    vent.position.set(0.0005, 0.001, -0.026 - i * 0.005);
+    vent.userData.isVfx = true;
+    boltCarrierPivot.add(vent);
+  }
+  boltGroup.add(boltCarrierPivot);
+
+  dustCoverPivot = new THREE.Group();
+  dustCoverPivot.position.set(0.0209, -0.0065, -0.018);
+  dustCoverPivot.userData.isVfx = true;
+
+  const coverMat = new THREE.MeshStandardMaterial({
+    color: 0x2a2f36,
+    roughness: 0.45,
+    metalness: 0.65
+  });
+  const coverMesh = new THREE.Mesh(new THREE.BoxGeometry(0.0012, 0.014, 0.064), coverMat);
+  coverMesh.position.set(0, 0.007, 0);
+  coverMesh.userData.isVfx = true;
+  dustCoverPivot.add(coverMesh);
+  boltGroup.add(dustCoverPivot);
+
+  boltGroup.traverse((obj) => obj.layers.set(VIEWMODEL_LAYER));
+  gun.add(boltGroup);
+}
 
 applyReticleMode();
 applySightHeight();
@@ -2113,8 +2373,8 @@ function collectGunMaterials() {
   const seen = new Set(gunMaterialState.map((s) => s.mat.uuid));
   gun.traverse((obj) => {
     if (!obj.isMesh || !obj.material || !obj.material.isMeshStandardMaterial) return;
-    // 镜片与 GLB 分化不参与“旋转中心半透明”处理
-    if (obj.name === 'HoloReticle' || obj.name === 'HoloGlassLens') return;
+    // 镜片、GLB 分化与特效网格不参与“旋转中心半透明”处理
+    if (obj.name === 'HoloReticle' || obj.name === 'HoloGlassLens' || (obj.userData && obj.userData.isVfx)) return;
     if (seen.has(obj.material.uuid)) return;
     seen.add(obj.material.uuid);
     gunMaterialState.push({
@@ -2181,8 +2441,9 @@ function addDisplayGun() {
       return;
     }
     if (!obj.isMesh || !obj.material) return;
-    // 静态展示不显示镜片、分化、火光与旋转中心指示器
+    // 静态展示不显示镜片、分化、火光、特效网格、Sprite 与旋转中心指示器
     if (obj.name === 'HoloReticle' || obj.name === 'HoloGlassLens' ||
+        obj.isSprite || (obj.userData && obj.userData.isVfx) ||
         obj.material.isMeshBasicMaterial) {
       obj.visible = false;
       return;
@@ -2203,31 +2464,52 @@ function addDisplayGun() {
   scene.add(displayGun);
 }
 
-/* ---------------- 枪口 / 抛壳窗烟雾 ---------------- */
-function makeSmokeTexture() {
-  const c = document.createElement('canvas');
-  c.width = c.height = 64;
-  const ctx = c.getContext('2d');
-  const g = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
-  g.addColorStop(0, 'rgba(255,255,255,0.75)');
-  g.addColorStop(0.45, 'rgba(255,255,255,0.35)');
-  g.addColorStop(1, 'rgba(255,255,255,0)');
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, 64, 64);
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
+/* ---------------- 枪口 / 抛壳窗解耦烟雾、火星、抛壳与积热热浪 ---------------- */
+function gunToViewmodelPos(localVec, out) {
+  gun.updateMatrix();
+  return out.copy(localVec).applyMatrix4(gun.matrix);
 }
 
-const smokeTexture = makeSmokeTexture();
+function makeSmokeTextures() {
+  const textures = [];
+  for (let t = 0; t < 3; t++) {
+    const c = document.createElement('canvas');
+    c.width = c.height = 128;
+    const ctx = c.getContext('2d');
+    const blobs = 8;
+    for (let i = 0; i < blobs; i++) {
+      const ang = (i / blobs) * Math.PI * 2 + t * 0.7;
+      const dist = (i === 0 ? 0 : 12 + ((i * 7 + t * 5) % 16));
+      const bx = 64 + Math.cos(ang) * dist;
+      const by = 64 + Math.sin(ang) * dist;
+      const br = 28 + ((i * 11 + t * 9) % 20);
+      const alpha = 0.20 + ((i + t) % 3) * 0.08;
+      const g = ctx.createRadialGradient(bx, by, 0, bx, by, br);
+      g.addColorStop(0, `rgba(255,255,255,${alpha.toFixed(2)})`);
+      g.addColorStop(0.5, `rgba(255,255,255,${(alpha * 0.42).toFixed(2)})`);
+      g.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 128, 128);
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    textures.push(tex);
+  }
+  return textures;
+}
+
+const smokeTextures = makeSmokeTextures();
 const smokeParticles = [];
 const smokePos = new THREE.Vector3();
 const smokeVel = new THREE.Vector3();
+let afterSmokeTimer = 0;
+let afterSmokeEjectToggle = false;
+
 (function initSmoke() {
-  for (let i = 0; i < 32; i++) {
+  for (let i = 0; i < 64; i++) {
     const mat = new THREE.SpriteMaterial({
-      map: smokeTexture,
-      color: 0xc4c8cc,
+      map: smokeTextures[i % smokeTextures.length],
+      color: 0xc6cbd1,
       transparent: true,
       opacity: 0,
       depthWrite: false,
@@ -2238,15 +2520,16 @@ const smokeVel = new THREE.Vector3();
     sprite.visible = false;
     sprite.renderOrder = 3;
     sprite.layers.set(VIEWMODEL_LAYER);
-    gun.add(sprite);
+    viewmodelRoot.add(sprite);
     smokeParticles.push({
       sprite, age: 0, life: 1, active: false,
-      vel: new THREE.Vector3(), size0: 0.01, size1: 0.05, opacity0: 0.15
+      vel: new THREE.Vector3(), size0: 0.01, size1: 0.05, opacity0: 0.15,
+      spin: 0, drag: 2.0, curlPhase: 0, curlAmp: 0
     });
   }
 })();
 
-function spawnSmoke(pos, vel, size0, size1, life, opacity) {
+function spawnSmoke(pos, vel, size0, size1, life, opacity, drag = 2.0, curlAmp = 0) {
   let p = smokeParticles.find((q) => !q.active);
   if (!p) {
     p = smokeParticles.reduce((a, b) => (a.age > b.age ? a : b), smokeParticles[0]);
@@ -2257,33 +2540,123 @@ function spawnSmoke(pos, vel, size0, size1, life, opacity) {
   p.size0 = size0;
   p.size1 = size1;
   p.opacity0 = opacity;
+  p.drag = drag;
+  p.curlPhase = Math.random() * Math.PI * 2;
+  p.curlAmp = curlAmp;
+  p.spin = (Math.random() - 0.5) * 1.4;
   p.vel.copy(vel);
+  p.sprite.material.map = smokeTextures[Math.floor(Math.random() * smokeTextures.length)];
+  p.sprite.material.rotation = Math.random() * Math.PI * 2;
   p.sprite.position.copy(pos);
   p.sprite.scale.set(size0, size0, 1);
   p.sprite.material.opacity = opacity;
   p.sprite.visible = true;
 }
 
+const _vfxLocalTmp = new THREE.Vector3();
 function spawnFireSmoke() {
-  // 枪口：少量淡烟
-  smokePos.set(
-    MUZZLE_LOCAL.x + (Math.random() - 0.5) * 0.02,
-    MUZZLE_LOCAL.y + (Math.random() - 0.5) * 0.01,
-    MUZZLE_LOCAL.z + 0.015
+  // 1. 枪口冲击烟（2 团，高初速 + 强空气阻力，脱离 gun 空间）
+  for (let i = 0; i < 2; i++) {
+    _vfxLocalTmp.set(
+      MUZZLE_LOCAL.x + (Math.random() - 0.5) * 0.016,
+      MUZZLE_LOCAL.y + (Math.random() - 0.5) * 0.012,
+      MUZZLE_LOCAL.z - 0.012
+    );
+    gunToViewmodelPos(_vfxLocalTmp, smokePos);
+    smokeVel.set(
+      (Math.random() - 0.5) * 0.16,
+      0.04 + Math.random() * 0.09,
+      -0.45 - Math.random() * 0.30
+    );
+    spawnSmoke(
+      smokePos,
+      smokeVel,
+      0.014,
+      0.055 + Math.random() * 0.018,
+      0.35 + Math.random() * 0.20,
+      0.14 + Math.random() * 0.04,
+      5.5,
+      0.008
+    );
+  }
+  // 2. 抛壳窗热烟
+  _vfxLocalTmp.set(
+    EJECT_PORT_LOCAL.x + 0.005 + Math.random() * 0.008,
+    EJECT_PORT_LOCAL.y + (Math.random() - 0.5) * 0.008,
+    EJECT_PORT_LOCAL.z + (Math.random() - 0.5) * 0.012
   );
-  smokeVel.set((Math.random() - 0.5) * 0.05, 0.06 + Math.random() * 0.04, -0.18 - Math.random() * 0.08);
-  spawnSmoke(smokePos, smokeVel, 0.014, 0.045 + Math.random() * 0.015, 0.45 + Math.random() * 0.2, 0.15);
-  // 抛壳窗：少量淡烟
-  smokePos.set(
-    EJECT_PORT_LOCAL.x + Math.random() * 0.01,
-    EJECT_PORT_LOCAL.y + (Math.random() - 0.5) * 0.01,
-    EJECT_PORT_LOCAL.z + Math.random() * 0.01
+  gunToViewmodelPos(_vfxLocalTmp, smokePos);
+  smokeVel.set(
+    0.10 + Math.random() * 0.08,
+    0.07 + Math.random() * 0.05,
+    0.01 + Math.random() * 0.03
   );
-  smokeVel.set(0.08 + Math.random() * 0.04, 0.05 + Math.random() * 0.03, 0.02 + Math.random() * 0.03);
-  spawnSmoke(smokePos, smokeVel, 0.010, 0.035 + Math.random() * 0.015, 0.4 + Math.random() * 0.2, 0.11);
+  spawnSmoke(
+    smokePos,
+    smokeVel,
+    0.010,
+    0.034 + Math.random() * 0.012,
+    0.38 + Math.random() * 0.20,
+    0.11 + Math.random() * 0.03,
+    2.6,
+    0.006
+  );
 }
 
 function updateSmoke(dt) {
+  // 3. 积热驱动的枪口/抛壳窗袅袅余烟
+  if (barrelHeat > 0.08) {
+    afterSmokeTimer += dt;
+    const interval = THREE.MathUtils.lerp(0.14, 0.042, barrelHeat);
+    if (afterSmokeTimer >= interval) {
+      afterSmokeTimer = 0;
+      _vfxLocalTmp.set(
+        MUZZLE_LOCAL.x + (Math.random() - 0.5) * 0.008,
+        MUZZLE_LOCAL.y + 0.006,
+        MUZZLE_LOCAL.z + 0.012
+      );
+      gunToViewmodelPos(_vfxLocalTmp, smokePos);
+      smokeVel.set(
+        (Math.random() - 0.5) * 0.03,
+        0.09 + Math.random() * 0.06,
+        -0.02 + Math.random() * 0.03
+      );
+      spawnSmoke(
+        smokePos,
+        smokeVel,
+        0.009,
+        0.046 + Math.random() * 0.016,
+        0.65 + Math.random() * 0.50,
+        0.05 + 0.10 * barrelHeat,
+        1.1,
+        0.018
+      );
+
+      afterSmokeEjectToggle = !afterSmokeEjectToggle;
+      if (barrelHeat > 0.25 && afterSmokeEjectToggle) {
+        _vfxLocalTmp.set(
+          EJECT_PORT_LOCAL.x + 0.005,
+          EJECT_PORT_LOCAL.y + 0.004,
+          EJECT_PORT_LOCAL.z
+        );
+        gunToViewmodelPos(_vfxLocalTmp, smokePos);
+        smokeVel.set(0.03 + Math.random() * 0.03, 0.08 + Math.random() * 0.04, 0.0);
+        spawnSmoke(
+          smokePos,
+          smokeVel,
+          0.008,
+          0.034 + Math.random() * 0.010,
+          0.55 + Math.random() * 0.35,
+          0.04 + 0.06 * barrelHeat,
+          1.2,
+          0.012
+        );
+      }
+    }
+  } else {
+    afterSmokeTimer = 0;
+  }
+
   for (const p of smokeParticles) {
     if (!p.active) continue;
     p.age += dt;
@@ -2294,10 +2667,300 @@ function updateSmoke(dt) {
     }
     const t = p.age / p.life;
     p.sprite.position.addScaledVector(p.vel, dt);
-    p.vel.multiplyScalar(Math.max(0, 1 - 1.8 * dt));
+    if (p.curlAmp > 0) {
+      p.sprite.position.x += Math.sin(p.age * 5.2 + p.curlPhase) * p.curlAmp * dt;
+    }
+    p.vel.multiplyScalar(Math.max(0, 1 - p.drag * dt));
+    p.sprite.material.rotation += p.spin * dt;
     const s = p.size0 + (p.size1 - p.size0) * t;
     p.sprite.scale.set(s, s, 1);
     p.sprite.material.opacity = p.opacity0 * (1 - t) * (1 - t * 0.35);
+  }
+}
+
+/* ---------------- 枪口火星粒子池 ---------------- */
+const sparkPool = [];
+const _sparkUp = new THREE.Vector3(0, 1, 0);
+const _sparkDir = new THREE.Vector3();
+const _sparkView = new THREE.Vector3();
+const _sparkRight = new THREE.Vector3();
+const _sparkNorm = new THREE.Vector3();
+const _sparkBasis = new THREE.Matrix4();
+(function initSparks() {
+  const geo = new THREE.PlaneGeometry(0.0022, 0.022);
+  for (let i = 0; i < 20; i++) {
+    const mat = new THREE.MeshBasicMaterial({
+      color: 0xffc86b,
+      transparent: true,
+      opacity: 0,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      toneMapped: false
+    });
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.visible = false;
+    mesh.renderOrder = 4;
+    mesh.layers.set(VIEWMODEL_LAYER);
+    viewmodelRoot.add(mesh);
+    sparkPool.push({ mesh, active: false, age: 0, life: 0.08, vel: new THREE.Vector3() });
+  }
+})();
+
+function spawnMuzzleSparks() {
+  const count = 5 + Math.floor(Math.random() * 3);
+  _vfxLocalTmp.set(MUZZLE_LOCAL.x, MUZZLE_LOCAL.y, MUZZLE_LOCAL.z - 0.01);
+  gunToViewmodelPos(_vfxLocalTmp, smokePos);
+  for (let i = 0; i < count; i++) {
+    let sp = sparkPool.find((q) => !q.active);
+    if (!sp) sp = sparkPool.reduce((a, b) => (a.age > b.age ? a : b), sparkPool[0]);
+    sp.active = true;
+    sp.age = 0;
+    sp.life = 0.055 + Math.random() * 0.055;
+    sp.mesh.position.copy(smokePos);
+    sp.vel.set(
+      (Math.random() - 0.5) * 2.6,
+      (Math.random() - 0.4) * 2.2,
+      -5.5 - Math.random() * 5.0
+    );
+    sp.mesh.material.opacity = 1;
+    sp.mesh.visible = true;
+  }
+}
+
+function updateSparks(dt) {
+  for (const sp of sparkPool) {
+    if (!sp.active) continue;
+    sp.age += dt;
+    if (sp.age >= sp.life) {
+      sp.active = false;
+      sp.mesh.visible = false;
+      continue;
+    }
+    sp.vel.y -= 9.8 * dt;
+    sp.mesh.position.addScaledVector(sp.vel, dt);
+    if (sp.vel.lengthSq() > 1e-6) {
+      _sparkDir.copy(sp.vel).normalize();
+      _sparkView.copy(sp.mesh.position).negate();
+      if (_sparkView.lengthSq() > 1e-6) _sparkView.normalize();
+      else _sparkView.set(0, 0, 1);
+      _sparkRight.crossVectors(_sparkDir, _sparkView);
+      if (_sparkRight.lengthSq() < 1e-6) _sparkRight.crossVectors(_sparkDir, _sparkUp);
+      if (_sparkRight.lengthSq() < 1e-6) _sparkRight.set(1, 0, 0);
+      else _sparkRight.normalize();
+      _sparkNorm.crossVectors(_sparkRight, _sparkDir).normalize();
+      _sparkBasis.makeBasis(_sparkRight, _sparkDir, _sparkNorm);
+      sp.mesh.quaternion.setFromRotationMatrix(_sparkBasis);
+    }
+    const k = 1 - sp.age / sp.life;
+    sp.mesh.material.opacity = k;
+  }
+}
+
+/* ---------------- 5.56×45mm 黄铜弹壳抛壳池 ---------------- */
+const shellPool = [];
+const pendingShells = [];
+(function initShells() {
+  // 5.56×45mm 缩颈弹壳轮廓 (总长约 45mm，最大半径 4.8mm)
+  const pts = [
+    new THREE.Vector2(0.0001, -0.0225),
+    new THREE.Vector2(0.0048, -0.0225),
+    new THREE.Vector2(0.0048, -0.0205),
+    new THREE.Vector2(0.0041, -0.0195),
+    new THREE.Vector2(0.0047, -0.0175),
+    new THREE.Vector2(0.0045,  0.0080),
+    new THREE.Vector2(0.0031,  0.0145),
+    new THREE.Vector2(0.0031,  0.0225),
+    new THREE.Vector2(0.0027,  0.0225)
+  ];
+  const geo = new THREE.LatheGeometry(pts, 10);
+  const mat = new THREE.MeshStandardMaterial({
+    color: 0xd9a84e,
+    metalness: 0.88,
+    roughness: 0.24
+  });
+  for (let i = 0; i < 16; i++) {
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.visible = false;
+    mesh.layers.set(VIEWMODEL_LAYER);
+    viewmodelRoot.add(mesh);
+    shellPool.push({
+      mesh, active: false, age: 0, life: 0.65,
+      vel: new THREE.Vector3(), angVel: new THREE.Vector3()
+    });
+  }
+})();
+
+function spawnBrassShell() {
+  let sh = shellPool.find((q) => !q.active);
+  if (!sh) sh = shellPool.reduce((a, b) => (a.age > b.age ? a : b), shellPool[0]);
+  sh.active = true;
+  sh.age = 0;
+  sh.life = 0.65;
+  _vfxLocalTmp.set(EJECT_PORT_LOCAL.x + 0.006, EJECT_PORT_LOCAL.y + 0.002, EJECT_PORT_LOCAL.z);
+  gunToViewmodelPos(_vfxLocalTmp, sh.mesh.position);
+  sh.mesh.rotation.set(Math.PI / 2 + (Math.random() - 0.5) * 0.4, Math.random() * 0.6, Math.random() * 0.6);
+  sh.vel.set(
+    1.35 + Math.random() * 0.60,
+    0.95 + Math.random() * 0.50,
+    0.15 + Math.random() * 0.40
+  );
+  sh.angVel.set(
+    (Math.random() < 0.5 ? -1 : 1) * (14 + Math.random() * 14),
+    (Math.random() < 0.5 ? -1 : 1) * (14 + Math.random() * 14),
+    (Math.random() < 0.5 ? -1 : 1) * (16 + Math.random() * 12)
+  );
+  sh.mesh.scale.setScalar(1);
+  sh.mesh.visible = true;
+}
+
+function updateShells(dt) {
+  for (let i = pendingShells.length - 1; i >= 0; i--) {
+    pendingShells[i] -= dt;
+    if (pendingShells[i] <= 0) {
+      pendingShells.splice(i, 1);
+      spawnBrassShell();
+    }
+  }
+  for (const sh of shellPool) {
+    if (!sh.active) continue;
+    sh.age += dt;
+    if (sh.age >= sh.life) {
+      sh.active = false;
+      sh.mesh.visible = false;
+      continue;
+    }
+    sh.vel.y -= 9.8 * dt;
+    sh.mesh.position.addScaledVector(sh.vel, dt);
+    sh.mesh.rotation.x += sh.angVel.x * dt;
+    sh.mesh.rotation.y += sh.angVel.y * dt;
+    sh.mesh.rotation.z += sh.angVel.z * dt;
+    const t = sh.age / sh.life;
+    if (t > 0.78) {
+      sh.mesh.scale.setScalar(Math.max(0.01, (1 - t) / 0.22));
+    }
+  }
+}
+
+/* ---------------- 连发积热热浪微光池 & 枪机动画 ---------------- */
+function makeMirageTexture() {
+  const c = document.createElement('canvas');
+  c.width = 32;
+  c.height = 128;
+  const ctx = c.getContext('2d');
+  const g = ctx.createLinearGradient(16, 128, 16, 0);
+  g.addColorStop(0, 'rgba(255, 255, 255, 0)');
+  g.addColorStop(0.28, 'rgba(255, 240, 220, 0.55)');
+  g.addColorStop(0.62, 'rgba(255, 248, 236, 0.45)');
+  g.addColorStop(1, 'rgba(255, 255, 255, 0)');
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.moveTo(16, 124);
+  ctx.bezierCurveTo(6, 92, 26, 56, 14, 16);
+  ctx.lineTo(18, 12);
+  ctx.bezierCurveTo(28, 52, 10, 90, 18, 124);
+  ctx.closePath();
+  ctx.fill();
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+const miragePool = [];
+const miragePos = new THREE.Vector3();
+(function initMirage() {
+  const tex = makeMirageTexture();
+  for (let i = 0; i < 6; i++) {
+    const mat = new THREE.SpriteMaterial({
+      map: tex,
+      color: 0xffe8d0,
+      transparent: true,
+      opacity: 0,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      depthTest: true,
+      toneMapped: false
+    });
+    const sprite = new THREE.Sprite(mat);
+    sprite.visible = false;
+    sprite.renderOrder = 3;
+    sprite.layers.set(VIEWMODEL_LAYER);
+    viewmodelRoot.add(sprite);
+    miragePool.push({
+      sprite,
+      age: (i / 6) * 0.55,
+      life: 0.55,
+      zLocal: -0.37 - (i / 5) * 0.13,
+      phase: i * 1.3
+    });
+  }
+})();
+
+function updateBolt(dt) {
+  if (dustCoverPivot) {
+    dustCoverPivot.rotation.z += (dustCoverTarget - dustCoverPivot.rotation.z) * Math.min(1, dt * 36);
+  }
+  if (!boltCycling) return;
+  boltCycleTime += dt;
+  const total = 0.046;
+  let k = 0;
+  if (boltCycleTime < 0.014) {
+    k = boltCycleTime / 0.014;
+  } else if (boltCycleTime < total) {
+    const r = (boltCycleTime - 0.014) / (total - 0.014);
+    k = Math.pow(1 - r, 1.5);
+  } else {
+    boltCycling = false;
+    k = 0;
+  }
+  if (boltCarrierNode) {
+    boltCarrierNode.position.z = boltCarrierBaseZ + k * 0.048;
+  } else if (boltCarrierPivot) {
+    boltCarrierPivot.scale.z = 1 - k * 0.84;
+  }
+}
+
+function updateBarrelHeat(dt) {
+  barrelHeat = Math.max(0, barrelHeat - (0.045 + 0.14 * barrelHeat) * dt);
+
+  if (heatGlowMesh && heatGlowMat) {
+    if (barrelHeat > 0.22) {
+      const ht = (barrelHeat - 0.22) / 0.78;
+      heatGlowMesh.visible = true;
+      heatGlowMat.opacity = Math.pow(ht, 1.6) * 0.72;
+      if (ht < 0.5) {
+        heatGlowMat.color.lerpColors(HEAT_COLOR_DARK, HEAT_COLOR_MID, ht * 2);
+      } else {
+        heatGlowMat.color.lerpColors(HEAT_COLOR_MID, HEAT_COLOR_HOT, (ht - 0.5) * 2);
+      }
+    } else {
+      heatGlowMesh.visible = false;
+      heatGlowMat.opacity = 0;
+    }
+  }
+
+  const heatFactor = barrelHeat > 0.20 ? (barrelHeat - 0.20) / 0.80 : 0;
+  for (const m of miragePool) {
+    if (heatFactor <= 0.001) {
+      m.sprite.visible = false;
+      continue;
+    }
+    m.age += dt;
+    if (m.age >= m.life) {
+      m.age %= m.life;
+      m.zLocal = -0.37 - Math.random() * 0.13;
+    }
+    const t = m.age / m.life;
+    _vfxLocalTmp.set(
+      Math.sin(t * 7 + m.phase) * 0.004,
+      0.015 + t * 0.065,
+      m.zLocal
+    );
+    gunToViewmodelPos(_vfxLocalTmp, miragePos);
+    m.sprite.position.copy(miragePos);
+    m.sprite.scale.set(0.014 + t * 0.012, 0.036 + t * 0.024, 1);
+    m.sprite.material.opacity = Math.sin(t * Math.PI) * (0.025 + 0.030 * heatFactor);
+    m.sprite.visible = true;
   }
 }
 
@@ -4494,9 +5157,25 @@ function fireShot() {
   centerOffsetSpringY.kick(offsetPitch);
   centerOffsetSpringX.kick(offsetRoll);
 
-  // 枪口火光
-  muzzleTimer = 0.05;
-  muzzleLight.intensity = 26;
+  // 枪口火光、火星、抛壳、枪机往复与积热
+  muzzleTimer = MUZZLE_FLASH_DURATION;
+  muzzleLightPeak = 28 * (0.85 + Math.random() * 0.30);
+  muzzleLight.intensity = muzzleLightPeak;
+  muzzleLight.color.copy(MUZZLE_COLOR_HOT);
+  if (muzzleFlashGroup) {
+    muzzleStarMats[0].map = muzzleStarTextures[Math.floor(Math.random() * muzzleStarTextures.length)];
+    muzzleStarMats[1].map = muzzleStarTextures[Math.floor(Math.random() * muzzleStarTextures.length)];
+    muzzleFlashGroup.rotation.z = Math.random() * Math.PI * 2;
+    const flashScale = (0.82 + Math.random() * 0.46) * THREE.MathUtils.lerp(1.0, 0.72, adsT);
+    muzzleFlashGroup.scale.setScalar(flashScale);
+    muzzleFlashGroup.visible = true;
+  }
+  barrelHeat = Math.min(1, barrelHeat + 0.045);
+  boltCycling = true;
+  boltCycleTime = 0;
+  dustCoverTarget = -Math.PI * 0.58;
+  pendingShells.push(0.012);
+  spawnMuzzleSparks();
   spawnFireSmoke();
 
   playShotSound();
@@ -5112,16 +5791,25 @@ function update(dt) {
     THREE.MathUtils.lerp(hipRot.z, 0, adsT) + kickZ
   );
 
-  /* ---- 12.10 枪口火光衰减 ---- */
+  /* ---- 12.10 枪口火光、火星、抛壳、枪机、积热与烟雾 ---- */
   if (muzzleTimer > 0) {
     muzzleTimer = Math.max(0, muzzleTimer - dt);
-    const k = muzzleTimer / 0.05;
-    flashMat.opacity = 0.9 * k;
-    muzzleLight.intensity = 26 * k;
+    const k = muzzleTimer / MUZZLE_FLASH_DURATION;
+    const starOp = 0.95 * Math.pow(k, 1.8);
+    const sideOp = 0.78 * Math.pow(k, 1.9);
+    for (const m of muzzleStarMats) m.opacity = starOp;
+    for (const m of muzzleSideMats) m.opacity = sideOp;
+    if (muzzleFlashGroup) muzzleFlashGroup.visible = starOp > 0.005;
+    muzzleLight.intensity = muzzleLightPeak * k * k;
+    muzzleLight.color.lerpColors(MUZZLE_COLOR_COOL, MUZZLE_COLOR_HOT, k);
   } else {
-    flashMat.opacity = 0;
+    if (muzzleFlashGroup) muzzleFlashGroup.visible = false;
     muzzleLight.intensity = 0;
   }
+  updateBolt(dt);
+  updateBarrelHeat(dt);
+  updateSparks(dt);
+  updateShells(dt);
   updateSmoke(dt);
 
   /* ---- 12.11 靶标闪白恢复 ---- */

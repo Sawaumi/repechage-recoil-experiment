@@ -613,8 +613,8 @@
       upperGroup.add(upRailGroup);
 
       // 右侧抛壳窗凹槽 & 防尘盖 (Dust Cover)
-      addPart(upperGroup, new THREE.BoxGeometry(0.004, 0.016, 0.068), materials.accentMetal, [0.0165, 0.001, -0.018]);
-      addPart(upperGroup, new THREE.BoxGeometry(0.0032, 0.015, 0.064), materials.steel, [0.0182, 0.001, -0.018]);
+      addPart(upperGroup, new THREE.BoxGeometry(0.004, 0.016, 0.068), materials.accentMetal, [0.0165, 0.001, -0.018], [0, 0, 0], 'BoltCarrier');
+      addPart(upperGroup, new THREE.BoxGeometry(0.0032, 0.015, 0.064), materials.steel, [0.0182, 0.001, -0.018], [0, 0, 0], 'DustCover');
       // 防尘盖转轴与卡扣
       addPart(upperGroup, new THREE.CylinderGeometry(0.0016, 0.0016, 0.070, 8), materials.accentMetal, [0.0182, -0.007, -0.018], [Math.PI / 2, 0, 0]);
       addPart(upperGroup, new THREE.BoxGeometry(0.004, 0.0035, 0.008), materials.accentMetal, [0.0188, 0.008, -0.018]);
@@ -2270,7 +2270,9 @@
         'HoloReticle',
         'HoloLogo_L',
         'HoloLogo_R',
-        'HoloLaserWarningLabel'
+        'HoloLaserWarningLabel',
+        'BoltCarrier',
+        'DustCover'
       ]);
 
       function buildMergedBucket(bucketName, sourceGroups, referenceGroup, preservePosition = false) {
