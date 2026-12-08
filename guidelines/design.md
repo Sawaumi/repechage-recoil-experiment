@@ -7,7 +7,7 @@
 
 ## 1. 运行与交付约束
 
-- 单文件应用：HTML / CSS / `<script type="module">` 全部在 `index.html`；无构建步骤、无包管理器、无测试套件。本地静态资源包括根目录 `gun.glb`（M4 + EOTech 枪模）与 `audio/` 目录下的 5.56mm 步枪干湿分离实录及 42ms 枪机 Foley 音效（`m4_556_dry.wav`、`m4_556_tail.wav`、`m4_bolt_fast_01..02.wav`，共 4 个文件约 533 KB，来源见 `audio/CREDITS.md`）。
+- 单文件应用：HTML / CSS / `<script type="module">` 全部在 `index.html`；无构建步骤、无包管理器、无测试套件。本地静态资源包括根目录 `gun.glb`（M4 + EOTech 枪模）与 `audio/` 目录下的 5.56mm 步枪干湿分离实录、42ms 枪机 Foley 及弹壳落地音效（`m4_556_dry.wav`、`m4_556_tail.wav`、`m4_bolt_fast_01..02.wav`、`m4_shell_drop_01..03.wav` 等，来源见 `audio/CREDITS.md`）。
 - 依赖通过 importmap 从 unpkg 加载，运行时需要联网：
   - `three@0.160.0`（含 `three/addons/` 的 `GLTFLoader`）
   - `lil-gui@0.19.2`
@@ -726,7 +726,12 @@ raycaster.setFromCamera(rayTarget, camera)
 - 红点与外圈共用同一 NDC，红点始终位于外圈中心。
 - `impactFollowScreen = 1` 且 `holoBulletFollow = 1` 且偏移为 0 时，准星与弹着点都在屏幕中心。
 - 命中第一个 `collidables` 物体：
-  - 弹孔：沿法线偏移 `0.005m`，对象池 60 个，`CircleGeometry(0.024)`，亮红 `0xff2a2a`，随机 Z 旋转；
+  - 弹孔 Decal：沿法线偏移 `0.004m`，对象池 90 个（`PlaneGeometry(1, 1)`，程序化 128×128 Canvas 透明纹理，`polygonOffset` 防闪烁，随机 Z 旋转与 `0.85–1.18×` 随机缩放），按命中表面 `userData.surface` 区分 4 种表现：
+    - 地面（`floor`）：约 `0.15m` 深黑弹坑 + 放射水泥裂纹 + 浅灰碎屑与粉尘晕；
+    - 墙体（`wall`）：约 `0.16m` 深炭黑弹孔 + 剥落阴影环与锯齿碎裂裂纹；
+    - 靶标躯干（`target`）：约 `0.11m` 金属凹坑 + 亮银刮擦露白环 + 外圈硝烟焦痕；
+    - 靶标头部（`targetHead`）：约 `0.10m` 深黑弹孔 + 醒目橙红灼痕与金属崩边；
+    - 命中静态/移动靶标时通过 `hit.object.attach()` 附着到靶标网格，随移动靶同步移动。
   - 靶标命中：`emissive` 闪白（强度 1.6，80ms 恢复）；Hitmarker 显示 120ms（躯干白、爆头红并放大 1.3）；
   - 命中音效：普通 1800Hz，爆头 2600Hz + 3200Hz。
 
@@ -755,7 +760,7 @@ raycaster.setFromCamera(rayTarget, camera)
 - 地图中央静态展示：`(0, 1.16, -9.5)` 放置 GLB 枪模 clone（旋转 `Y = π/2`，浅灰材质），下方 `(0, 0.5, -9.5)` 为 `0.30 × 1.00 × 0.30` 展示台；隐藏镜片、全息分化、`userData.isVfx` 特效网格（含火光、热辉等）、Sprite 与旋转中心，不参与碰撞。
 - 三层解耦烟雾：64 个 `THREE.Sprite` 对象池改挂 `viewmodelRoot`（脱离 `gun` 后坐力抖动，仅 viewmodel layer），使用 3 张程序化 128×128 絮状云团贴图与缓速旋转；分为枪口冲击烟（每发 2 团、高初速强空气阻力）、抛壳窗热烟（每发 1 团）、以及由 `barrelHeat` 驱动的停火/连发枪口与抛壳窗袅袅余烟。
 - 抛壳、枪机往复与连发积热：
-  - **5.56×45mm 抛壳**：16 个缩颈黄铜弹壳对象池（挂 `viewmodelRoot`，仅 viewmodel layer），开火约 `12ms` 后从抛壳窗 `EJECT_PORT_LOCAL` 向右上方带重力与三轴自转抛出。
+  - **5.56×45mm 抛壳**：48 个缩颈黄铜弹壳对象池挂于世界空间（`scene`，`layer 0`），开火约 `12ms` 后从抛壳窗 `EJECT_PORT_LOCAL` 世界坐标向右上方抛出并继承玩家水平移动速度；每帧通过 `Raycaster` 对 `collidables`（地板、四面墙体、静态/移动靶标）做扫掠碰撞检测，按表面法线反弹并衰减速度与角速度，落地稳定后侧躺休眠于地面，总寿命 `10s`（末尾 `0.4s` 缩小淡出），碰撞时触发弹壳落地音效。
   - **枪机往复与防尘盖**：优先查找 GLB `BoltCarrier` 节点，若当前 `gun.glb` 未拆分则在抛壳窗处自动挂载程序化暗色抛壳窗凹槽、往复枪机片与铰链防尘盖；首发射击弹开防尘盖，每发驱动约 `46ms` 的枪机后坐抽动与复进动画。
   - **连发积热（`barrelHeat` 0–1）**：每发累加 `0.045` 并随时间散热冷却；超过 `0.22` 后在枪管前段与 A2 消焰器外层叠加程序化轴向渐变自发光热辉（暗红 `0x8a0800` → 橙红 `0xff7b1c`），超过 `0.20` 后在枪管上方持续生成 6 个轻量上升热浪扭曲微光 Sprite（挂 `viewmodelRoot`），并同步增强枪口余烟频率与浓度。
 
@@ -763,13 +768,14 @@ raycaster.setFromCamera(rayTarget, camera)
 
 ## 11. 音效（干湿分离 5.56mm 步枪开火 + 低频胸腔冲击 + 42ms 单复音枪机 Foley）
 
-页面启动时非阻塞预取 `audio/m4_556_dry.wav`（来自 *Snake's Authentic Gun Sounds* 的原版 5.56mm 步枪纯干声实录，44.1kHz 16-bit 立体声，1.00s）、`audio/m4_556_tail.wav`（由原包干/湿双版本差值提取的纯净自然空间尾音，1.91s）与 `audio/m4_bolt_fast_01..02.wav`（来自 CC0 实录库 *The Free Firearm Sound Library* 的 42ms 零前摇 AR-15/M4 枪机金属瞬态，出处见 `audio/CREDITS.md`）；首次点击锁鼠标时初始化 `AudioContext` 并异步解码；主增益 0.5，经 `DynamicsCompressor`（threshold -14，ratio 6）。若主枪声采样尚未解码完成或加载失败，自动静默回退到程序化 Web Audio 枪声合成，不阻塞启动、不报错。
+页面启动时非阻塞预取 `audio/m4_556_dry.wav`（来自 *Snake's Authentic Gun Sounds* 的原版 5.56mm 步枪纯干声实录，44.1kHz 16-bit 立体声，1.00s）、`audio/m4_556_tail.wav`（由原包干/湿双版本差值提取的纯净自然空间尾音，1.91s）、`audio/m4_bolt_fast_01..02.wav`（来自 CC0 实录库 *The Free Firearm Sound Library* 的 42ms 零前摇 AR-15/M4 枪机金属瞬态）与 `audio/m4_shell_drop_01..03.wav`（来自 *Sonniss GDC 2020* `SculpTunes` 的 3 条弹壳落地弹跳实录，出处见 `audio/CREDITS.md`）；首次点击锁鼠标时初始化 `AudioContext` 并异步解码；主增益 0.5，经 `DynamicsCompressor`（threshold -14，ratio 6）。若主枪声采样尚未解码完成或加载失败，自动静默回退到程序化 Web Audio 枪声合成，不阻塞启动、不报错。
 
 - **开火音效（四层干湿分离，总控 `shotEnabled` / `shotVolume`，且支持逐层独立开关、音量与延迟 A/B 调试）**：
   - **主枪声干声轨（`audio/m4_556_dry.wav`）**：受 `mainShotEnabled` / `mainShotVolume` / `mainShotLowShelfDb` / `mainShotDelayMs`（默认 `0ms`）控制；跳过前 6ms 环境底噪前置段（`start(t + delay, 0.006)`），经 `165Hz` `lowshelf` 低频架式均衡（默认 `+5.5dB`，设为 `0` 即无 EQ 原声）；连发时新枪声到来会在 `45ms` 内平滑收掉前序干声尾段，避免高射速堆叠浑浊；
   - **自然空间尾音轨（`audio/m4_556_tail.wav`）**：受 `tailEnabled` / `tailVolume` / `tailDelayMs`（默认 `0ms`）控制；连发时自动执行**尾音动态避让（Tail Ducking）**——新开火立即将前序活跃尾音压低至 `12%` 并在下一发时平滑淡出停止，彻底消除连发尾音堆叠糊感，而单点或停火瞬间最后一发完整释放 `1.91s` 自然回音；
   - **低频胸腔冲击层（Sub-Bass Punch）**：受 `subPunchEnabled` / `subPunchVolume` / `subPunchDelayMs`（默认 `0ms`）控制；紧致低频瞬态（正弦波 `115Hz → 44Hz` / 42ms，经 `180Hz` 低通，2ms 起音、90ms 指数衰减），补足 `<120Hz` 低频冲击且 800+ RPM 连发干净利落；
   - **42ms 单复音枪机 Foley 层（`audio/m4_bolt_fast_01..02.wav`）**：受 `boltFoleyEnabled` / `boltFoleyVolume` / `boltFoleyDelayMs`（默认 `14ms`）控制；零前摇 42ms 极短金属撞击瞬态（`14ms + 42ms = 56ms`，轻松跟上 800–1080 RPM），严格**单复音截断（Monophonic Voice Steal）**——下一发触发时 6ms 内平滑截断上一发残余机械声，经 `420Hz` 高通并微偏右侧抛壳窗声像（`pan = +0.14`）。
+- **弹壳落地音效（`audio/m4_shell_drop_01..03.wav`）**：在世界空间弹壳与地板/墙体/靶标发生有效碰撞（法向速度 `> 0.35 m/s`，单壳最多触发 3 次且间隔 `> 70ms`）时触发（受 `shotEnabled` / `shotVolume` 控制），轮播 3 条实录采样并提高播速至 `1.08–1.22×` 以贴合 5.56mm 轻量黄铜清脆音色，按撞击法向速度缩放音量，经 `650Hz` 高通与相对相机的世界空间左右声像（`pan ∈ [-0.85, +0.85]`）输出；最大并发 6 个声部（超出时截断最早声部）；若采样尚未解码完成则静默回退至极短程序化双音金属碰撞声。
 - **命中音（Web Audio 纯合成）**：普通 1800Hz / 0.04s；爆头 2600Hz + 3200Hz / 0.07s（无表面材质弹着音效）。
 - **独立开关与音量（`CONFIG.audio`）**：
   - `shotEnabled` / `shotVolume`：枪声总开关与总音量；

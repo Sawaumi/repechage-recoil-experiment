@@ -1610,6 +1610,7 @@ function addFloor(w, d, cx, cz, repX, repY) {
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, d), mat);
   mesh.rotation.x = -Math.PI / 2;
   mesh.position.set(cx, 0, cz);
+  mesh.userData = { surface: 'floor' };
   scene.add(mesh);
   collidables.push(mesh);
   return mesh;
@@ -1625,6 +1626,7 @@ function addWall(w, h, d, x, y, z, color) {
     new THREE.MeshStandardMaterial({ color: color, roughness: 0.92, metalness: 0.04 })
   );
   mesh.position.set(x, y, z);
+  mesh.userData = { surface: 'wall' };
   scene.add(mesh);
   collidables.push(mesh);
   return mesh;
@@ -1706,11 +1708,11 @@ function createTarget(x, z) {
 
   const body = new THREE.Mesh(new THREE.BoxGeometry(0.62, 1.15, 0.22), bodyMat);
   body.position.y = 0.78;
-  body.userData = { isTarget: true, isHead: false };
+  body.userData = { isTarget: true, isHead: false, surface: 'target' };
 
   const head = new THREE.Mesh(new THREE.BoxGeometry(0.27, 0.27, 0.22), headMat);
   head.position.y = 1.62;
-  head.userData = { isTarget: true, isHead: true };
+  head.userData = { isTarget: true, isHead: true, surface: 'targetHead' };
 
   const standMat = new THREE.MeshStandardMaterial({ color: 0x2a2f36, roughness: 0.85 });
   const pole = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.42, 0.08), standMat);
@@ -1756,31 +1758,213 @@ function updateMovingTargets(dt) {
   }
 }
 
-/* ---------------- 弹孔对象池 ---------------- */
-const HOLE_MAX = 60;
-const holeGeo = new THREE.CircleGeometry(0.024, 12);
-const holeMat = new THREE.MeshBasicMaterial({
-  color: 0xff2a2a,
+/* ---------------- 表面分级弹孔 Decal 对象池（地面 / 墙体 / 靶标） ---------------- */
+function makeDecalTexture(kind) {
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const ctx = c.getContext('2d');
+  const cx = 64, cy = 64;
+
+  if (kind === 'floor') {
+    // 地面：深灰混凝土地板弹坑 + 浅灰粉尘晕 + 放射裂纹 + 碎屑点
+    const dust = ctx.createRadialGradient(cx, cy, 4, cx, cy, 58);
+    dust.addColorStop(0, 'rgba(18, 20, 24, 0.92)');
+    dust.addColorStop(0.26, 'rgba(148, 156, 166, 0.56)');
+    dust.addColorStop(0.60, 'rgba(128, 136, 148, 0.24)');
+    dust.addColorStop(1, 'rgba(120, 128, 138, 0)');
+    ctx.fillStyle = dust;
+    ctx.fillRect(0, 0, 128, 128);
+
+    // 放射水泥裂纹
+    ctx.strokeStyle = 'rgba(12, 14, 18, 0.78)';
+    ctx.lineWidth = 1.6;
+    const rays = 7;
+    for (let i = 0; i < rays; i++) {
+      const a = (i / rays) * Math.PI * 2 + (i % 2) * 0.24;
+      const len = 26 + ((i * 11) % 24);
+      ctx.beginPath();
+      ctx.moveTo(cx + Math.cos(a) * 6, cy + Math.sin(a) * 6);
+      const midA = a + ((i % 2 ? 1 : -1) * 0.14);
+      ctx.lineTo(cx + Math.cos(midA) * (len * 0.55), cy + Math.sin(midA) * (len * 0.55));
+      ctx.lineTo(cx + Math.cos(a) * len, cy + Math.sin(a) * len);
+      ctx.stroke();
+    }
+
+    // 浅灰碎屑飞溅点
+    ctx.fillStyle = 'rgba(195, 202, 212, 0.72)';
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2 + 0.3;
+      const r = 13 + ((i * 7) % 20);
+      ctx.beginPath();
+      ctx.arc(cx + Math.cos(a) * r, cy + Math.sin(a) * r, 1.3 + (i % 3) * 0.6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 中心深黑弹坑
+    ctx.fillStyle = 'rgba(8, 9, 12, 0.96)';
+    ctx.beginPath();
+    ctx.arc(cx, cy, 9.5, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (kind === 'wall') {
+    // 墙体：浅白石膏/水泥墙崩裂剥落环 + 深炭黑弹坑 + 锯齿细裂纹
+    const chip = ctx.createRadialGradient(cx, cy, 6, cx, cy, 56);
+    chip.addColorStop(0, 'rgba(16, 18, 20, 0.95)');
+    chip.addColorStop(0.28, 'rgba(64, 67, 72, 0.75)');
+    chip.addColorStop(0.54, 'rgba(116, 118, 122, 0.34)');
+    chip.addColorStop(1, 'rgba(120, 120, 120, 0)');
+    ctx.fillStyle = chip;
+    ctx.fillRect(0, 0, 128, 128);
+
+    // 锯齿状墙皮剥落外圈
+    ctx.fillStyle = 'rgba(78, 80, 84, 0.72)';
+    ctx.beginPath();
+    const segs = 14;
+    for (let i = 0; i < segs; i++) {
+      const a = (i / segs) * Math.PI * 2;
+      const r = 16 + ((i * 7) % 9);
+      const px = cx + Math.cos(a) * r;
+      const py = cy + Math.sin(a) * r;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.fill();
+
+    // 墙面细裂纹
+    ctx.strokeStyle = 'rgba(42, 44, 48, 0.68)';
+    ctx.lineWidth = 1.4;
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2 + 0.18;
+      const len = 30 + ((i * 9) % 22);
+      ctx.beginPath();
+      ctx.moveTo(cx + Math.cos(a) * 10, cy + Math.sin(a) * 10);
+      ctx.lineTo(cx + Math.cos(a + 0.12) * (len * 0.58), cy + Math.sin(a + 0.12) * (len * 0.58));
+      ctx.lineTo(cx + Math.cos(a - 0.06) * len, cy + Math.sin(a - 0.06) * len);
+      ctx.stroke();
+    }
+
+    // 中心深黑弹孔
+    ctx.fillStyle = 'rgba(10, 11, 13, 0.98)';
+    ctx.beginPath();
+    ctx.arc(cx, cy, 10.5, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (kind === 'target') {
+    // 靶标躯干：钢板/靶面金属凹坑 + 亮银刮擦露白环 + 外圈硝烟焦痕
+    const soot = ctx.createRadialGradient(cx, cy, 8, cx, cy, 52);
+    soot.addColorStop(0, 'rgba(15, 17, 20, 0.95)');
+    soot.addColorStop(0.32, 'rgba(32, 35, 40, 0.72)');
+    soot.addColorStop(0.68, 'rgba(28, 30, 34, 0.22)');
+    soot.addColorStop(1, 'rgba(20, 20, 24, 0)');
+    ctx.fillStyle = soot;
+    ctx.fillRect(0, 0, 128, 128);
+
+    // 金属溅射亮银刮擦边缘
+    ctx.strokeStyle = 'rgba(232, 240, 250, 0.90)';
+    ctx.lineWidth = 3.2;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 15, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // 金属飞溅短划痕
+    ctx.strokeStyle = 'rgba(218, 228, 240, 0.72)';
+    ctx.lineWidth = 1.6;
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2 + 0.2;
+      ctx.beginPath();
+      ctx.moveTo(cx + Math.cos(a) * 14, cy + Math.sin(a) * 14);
+      ctx.lineTo(cx + Math.cos(a) * (24 + (i % 3) * 6), cy + Math.sin(a) * (24 + (i % 3) * 6));
+      ctx.stroke();
+    }
+
+    // 中心深黑弹孔
+    ctx.fillStyle = 'rgba(8, 10, 13, 0.98)';
+    ctx.beginPath();
+    ctx.arc(cx, cy, 11.5, 0, Math.PI * 2);
+    ctx.fill();
+  } else {
+    // 靶标头部：深黑弹孔 + 醒目橙红灼痕与亮金金属崩边（保留爆头辨识度）
+    const glow = ctx.createRadialGradient(cx, cy, 6, cx, cy, 54);
+    glow.addColorStop(0, 'rgba(16, 8, 8, 0.96)');
+    glow.addColorStop(0.34, 'rgba(220, 42, 24, 0.82)');
+    glow.addColorStop(0.65, 'rgba(180, 28, 18, 0.28)');
+    glow.addColorStop(1, 'rgba(140, 16, 12, 0)');
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, 128, 128);
+
+    ctx.strokeStyle = 'rgba(255, 198, 110, 0.92)';
+    ctx.lineWidth = 2.8;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 15.5, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.fillStyle = 'rgba(12, 8, 8, 0.98)';
+    ctx.beginPath();
+    ctx.arc(cx, cy, 11, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+const makeDecalMat = (kind) => new THREE.MeshBasicMaterial({
+  map: makeDecalTexture(kind),
+  transparent: true,
   polygonOffset: true,
   polygonOffsetFactor: -2,
   polygonOffsetUnits: -2,
   depthWrite: false
 });
+
+const decalMats = {
+  floor: makeDecalMat('floor'),
+  wall: makeDecalMat('wall'),
+  target: makeDecalMat('target'),
+  targetHead: makeDecalMat('targetHead')
+};
+const decalBaseSize = {
+  floor: 0.15,
+  wall: 0.16,
+  target: 0.11,
+  targetHead: 0.10
+};
+
+const HOLE_MAX = 90;
+const holeGeo = new THREE.PlaneGeometry(1, 1);
 const holes = [];
 let holeIndex = 0;
+const _decalLook = new THREE.Vector3();
 for (let i = 0; i < HOLE_MAX; i++) {
-  const m = new THREE.Mesh(holeGeo, holeMat);
+  const m = new THREE.Mesh(holeGeo, decalMats.wall);
   m.visible = false;
+  m.renderOrder = 1;
   scene.add(m);
   holes.push(m);
 }
 
-function spawnHole(point, normal) {
+function spawnHole(point, normal, hitObj) {
   const m = holes[holeIndex++ % HOLE_MAX];
+  const ud = hitObj && hitObj.userData ? hitObj.userData : null;
+  const surface = (ud && ud.surface) ? ud.surface : (Math.abs(normal.y) > 0.7 ? 'floor' : 'wall');
+  const mat = decalMats[surface] || decalMats.wall;
+  const baseSize = decalBaseSize[surface] || 0.14;
+
+  // 复用前先回到 scene 根节点，避免上次 attach 到缩放过的靶标后残留局部变换
+  if (m.parent !== scene) scene.add(m);
+  m.material = mat;
   m.visible = true;
-  m.position.copy(point).addScaledVector(normal, 0.005);
-  m.lookAt(m.position.clone().add(normal));
+  m.position.copy(point).addScaledVector(normal, 0.004);
+  m.lookAt(_decalLook.copy(m.position).add(normal));
   m.rotateZ(Math.random() * Math.PI * 2);
+  m.scale.setScalar(baseSize * (0.85 + Math.random() * 0.33));
+
+  // 命中静态/移动靶标时附着到靶标网格，使移动靶弹孔跟随移动
+  if (ud && ud.isTarget && hitObj) {
+    hitObj.updateMatrixWorld(true);
+    m.updateMatrixWorld(true);
+    hitObj.attach(m);
+  }
 }
 
 /* =====================================================================
@@ -2757,11 +2941,24 @@ function updateSparks(dt) {
   }
 }
 
-/* ---------------- 5.56×45mm 黄铜弹壳抛壳池 ---------------- */
+/* ---------------- 5.56×45mm 黄铜弹壳抛壳池（世界空间 + 场景碰撞） ---------------- */
 const shellPool = [];
 const pendingShells = [];
+const SHELL_SCALE = 1.3;
+const SHELL_RADIUS = 0.0065;
+const shellRaycaster = new THREE.Raycaster();
+const _shellCamQuat = new THREE.Quaternion();
+const _shellStep = new THREE.Vector3();
+const _shellDir = new THREE.Vector3();
+const _shellNormal = new THREE.Vector3();
+const _shellNormalMat = new THREE.Matrix3();
+const _shellVelN = new THREE.Vector3();
+const _shellCamPos = new THREE.Vector3();
+const _shellCamRight = new THREE.Vector3();
+const _shellToPos = new THREE.Vector3();
+
 (function initShells() {
-  // 5.56×45mm 缩颈弹壳轮廓 (总长约 45mm，最大半径 4.8mm)
+  // 5.56×45mm 缩颈弹壳轮廓 (总长约 45mm，最大半径 4.8mm；世界空间略放大至 1.3x 便于在深色地面观察)
   const pts = [
     new THREE.Vector2(0.0001, -0.0225),
     new THREE.Vector2(0.0048, -0.0225),
@@ -2775,17 +2972,20 @@ const pendingShells = [];
   ];
   const geo = new THREE.LatheGeometry(pts, 10);
   const mat = new THREE.MeshStandardMaterial({
-    color: 0xd9a84e,
-    metalness: 0.88,
+    color: 0xefc05a,
+    emissive: 0x261a04,
+    emissiveIntensity: 0.35,
+    metalness: 0.78,
     roughness: 0.24
   });
-  for (let i = 0; i < 16; i++) {
+  for (let i = 0; i < 48; i++) {
     const mesh = new THREE.Mesh(geo, mat);
     mesh.visible = false;
-    mesh.layers.set(VIEWMODEL_LAYER);
-    viewmodelRoot.add(mesh);
+    mesh.layers.set(0);
+    scene.add(mesh);
     shellPool.push({
-      mesh, active: false, age: 0, life: 0.65,
+      mesh, active: false, sleeping: false, bounces: 0, lastSoundAge: -1,
+      age: 0, life: 10,
       vel: new THREE.Vector3(), angVel: new THREE.Vector3()
     });
   }
@@ -2795,22 +2995,37 @@ function spawnBrassShell() {
   let sh = shellPool.find((q) => !q.active);
   if (!sh) sh = shellPool.reduce((a, b) => (a.age > b.age ? a : b), shellPool[0]);
   sh.active = true;
+  sh.sleeping = false;
+  sh.bounces = 0;
+  sh.lastSoundAge = -1;
   sh.age = 0;
-  sh.life = 0.65;
-  _vfxLocalTmp.set(EJECT_PORT_LOCAL.x + 0.006, EJECT_PORT_LOCAL.y + 0.002, EJECT_PORT_LOCAL.z);
-  gunToViewmodelPos(_vfxLocalTmp, sh.mesh.position);
-  sh.mesh.rotation.set(Math.PI / 2 + (Math.random() - 0.5) * 0.4, Math.random() * 0.6, Math.random() * 0.6);
+  sh.life = 10;
+
+  // 在世界空间从抛壳窗位置生成，脱离相机与 viewmodel
+  gun.updateMatrixWorld(true);
+  _vfxLocalTmp.set(EJECT_PORT_LOCAL.x + 0.008, EJECT_PORT_LOCAL.y + 0.002, EJECT_PORT_LOCAL.z);
+  sh.mesh.position.copy(_vfxLocalTmp).applyMatrix4(gun.matrixWorld);
+
+  camera.getWorldQuaternion(_shellCamQuat);
+  sh.mesh.quaternion.copy(_shellCamQuat);
+  sh.mesh.rotateX(Math.PI / 2 + (Math.random() - 0.5) * 0.4);
+  sh.mesh.rotateY(Math.random() * 0.6);
+
+  // 本地向右上方抛出速度变换到世界空间，并继承玩家水平移动速度
   sh.vel.set(
     1.35 + Math.random() * 0.60,
     0.95 + Math.random() * 0.50,
     0.15 + Math.random() * 0.40
-  );
+  ).applyQuaternion(_shellCamQuat);
+  sh.vel.x += velocity.x;
+  sh.vel.z += velocity.y;
+
   sh.angVel.set(
     (Math.random() < 0.5 ? -1 : 1) * (14 + Math.random() * 14),
     (Math.random() < 0.5 ? -1 : 1) * (14 + Math.random() * 14),
     (Math.random() < 0.5 ? -1 : 1) * (16 + Math.random() * 12)
   );
-  sh.mesh.scale.setScalar(1);
+  sh.mesh.scale.setScalar(SHELL_SCALE);
   sh.mesh.visible = true;
 }
 
@@ -2822,6 +3037,7 @@ function updateShells(dt) {
       spawnBrassShell();
     }
   }
+
   for (const sh of shellPool) {
     if (!sh.active) continue;
     sh.age += dt;
@@ -2830,14 +3046,88 @@ function updateShells(dt) {
       sh.mesh.visible = false;
       continue;
     }
-    sh.vel.y -= 9.8 * dt;
-    sh.mesh.position.addScaledVector(sh.vel, dt);
-    sh.mesh.rotation.x += sh.angVel.x * dt;
-    sh.mesh.rotation.y += sh.angVel.y * dt;
-    sh.mesh.rotation.z += sh.angVel.z * dt;
-    const t = sh.age / sh.life;
-    if (t > 0.78) {
-      sh.mesh.scale.setScalar(Math.max(0.01, (1 - t) / 0.22));
+
+    if (!sh.sleeping) {
+      sh.vel.y -= 9.8 * dt;
+      _shellStep.copy(sh.vel).multiplyScalar(dt);
+      const stepLen = _shellStep.length();
+
+      let hitObj = null;
+      if (stepLen > 1e-6) {
+        _shellDir.copy(_shellStep).divideScalar(stepLen);
+        shellRaycaster.near = 0;
+        shellRaycaster.far = stepLen + SHELL_RADIUS + 0.01;
+        shellRaycaster.set(sh.mesh.position, _shellDir);
+        const hits = shellRaycaster.intersectObjects(collidables, false);
+        if (hits.length > 0) hitObj = hits[0];
+      }
+
+      if (hitObj && hitObj.face) {
+        _shellNormalMat.getNormalMatrix(hitObj.object.matrixWorld);
+        _shellNormal.copy(hitObj.face.normal).applyMatrix3(_shellNormalMat).normalize();
+        if (_shellNormal.dot(sh.vel) > 0) _shellNormal.negate();
+
+        sh.mesh.position.copy(hitObj.point).addScaledVector(_shellNormal, SHELL_RADIUS);
+        const vn = sh.vel.dot(_shellNormal);
+        const impactSpeed = Math.abs(vn);
+
+        // 反弹 + 切向摩擦阻尼
+        const restitution = 0.34;
+        _shellVelN.copy(_shellNormal).multiplyScalar(vn);
+        sh.vel.sub(_shellVelN);
+        sh.vel.multiplyScalar(0.58);
+        sh.vel.addScaledVector(_shellNormal, impactSpeed * restitution);
+        sh.angVel.multiplyScalar(0.55);
+
+        if (impactSpeed > 0.35 && sh.bounces < 3 && (sh.age - sh.lastSoundAge) > 0.07) {
+          playShellDropSound(impactSpeed, sh.mesh.position);
+          sh.bounces++;
+          sh.lastSoundAge = sh.age;
+        }
+
+        // 落地趋稳后侧躺休眠，停止射线检测
+        const horizSpeedSq = sh.vel.x * sh.vel.x + sh.vel.z * sh.vel.z;
+        if (_shellNormal.y > 0.7 && sh.vel.y < 0.35 && horizSpeedSq < 0.04) {
+          sh.sleeping = true;
+          sh.vel.set(0, 0, 0);
+          sh.angVel.set(0, 0, 0);
+          sh.mesh.position.y = hitObj.point.y + SHELL_RADIUS;
+          sh.mesh.rotation.set(Math.PI / 2, 0, Math.random() * Math.PI * 2);
+        }
+      } else {
+        sh.mesh.position.add(_shellStep);
+        // 安全兜底：避免穿出地板 y = 0
+        if (sh.mesh.position.y < SHELL_RADIUS) {
+          sh.mesh.position.y = SHELL_RADIUS;
+          const impactSpeed = Math.abs(sh.vel.y);
+          if (impactSpeed > 0.35 && sh.bounces < 3 && (sh.age - sh.lastSoundAge) > 0.07) {
+            playShellDropSound(impactSpeed, sh.mesh.position);
+            sh.bounces++;
+            sh.lastSoundAge = sh.age;
+          }
+          sh.vel.y = impactSpeed * 0.32;
+          sh.vel.x *= 0.55;
+          sh.vel.z *= 0.55;
+          sh.angVel.multiplyScalar(0.55);
+          if (sh.vel.y < 0.35 && (sh.vel.x * sh.vel.x + sh.vel.z * sh.vel.z) < 0.04) {
+            sh.sleeping = true;
+            sh.vel.set(0, 0, 0);
+            sh.angVel.set(0, 0, 0);
+            sh.mesh.rotation.set(Math.PI / 2, 0, Math.random() * Math.PI * 2);
+          }
+        }
+      }
+
+      if (!sh.sleeping) {
+        sh.mesh.rotation.x += sh.angVel.x * dt;
+        sh.mesh.rotation.y += sh.angVel.y * dt;
+        sh.mesh.rotation.z += sh.angVel.z * dt;
+      }
+    }
+
+    const rem = sh.life - sh.age;
+    if (rem < 0.4) {
+      sh.mesh.scale.setScalar(Math.max(0.01, (rem / 0.4) * SHELL_SCALE));
     }
   }
 }
@@ -3211,12 +3501,18 @@ const HK416_ONGUN_URLS = [
   'audio/hk416_ongun_02.wav',
   'audio/hk416_ongun_03.wav'
 ];
+const SHELL_DROP_URLS = [
+  'audio/m4_shell_drop_01.wav',
+  'audio/m4_shell_drop_02.wav',
+  'audio/m4_shell_drop_03.wav'
+];
 const ALL_AUDIO_URLS = [
   SHOT_DRY_URL,
   SHOT_TAIL_URL,
   ...BOLT_FOLEY_URLS,
   ...HK416_1M_URLS,
-  ...HK416_ONGUN_URLS
+  ...HK416_ONGUN_URLS,
+  ...SHELL_DROP_URLS
 ];
 const SHOT_START_OFFSET = 0.006; // 跳过 Snake 5.56 前 6ms 前置底噪
 const BOLT_CYCLE_DELAY = 0.014;  // 击发后 14ms 触发快枪机瞬态
@@ -3229,9 +3525,11 @@ const decodedAudioCache = new Map();
 const pendingDecodes = new Set();
 const activeDryVoices = [];
 const activeTailVoices = [];
+const activeShellDropVoices = [];
 let activeBoltVoice = null;
 let mainVariantCursor = 0;
 let boltVariantCursor = 0;
+let shellDropVariantCursor = 0;
 
 function decodeAudioAsset(url) {
   if (!audioCtx || decodedAudioCache.has(url) || pendingDecodes.has(url)) return;
@@ -3417,6 +3715,105 @@ function playBoltFoley(t, vol) {
   src.onended = () => {
     if (activeBoltVoice === voice) activeBoltVoice = null;
   };
+}
+
+function playShellDropSound(impactSpeed = 2.5, worldPos = null) {
+  if (!audioCtx || !masterGain) return;
+  const a = CONFIG.audio;
+  if (!a.shotEnabled) return;
+  const vol = Math.max(0, Math.min(2, a.shotVolume ?? 1));
+  if (vol <= 0) return;
+
+  const t = audioCtx.currentTime;
+  const impactScale = THREE.MathUtils.clamp(impactSpeed / 3.2, 0.35, 1.15);
+  let panVal = 0.28 + (Math.random() - 0.5) * 0.20;
+  if (worldPos) {
+    camera.getWorldPosition(_shellCamPos);
+    camera.getWorldQuaternion(_shellCamQuat);
+    _shellCamRight.set(1, 0, 0).applyQuaternion(_shellCamQuat);
+    _shellToPos.subVectors(worldPos, _shellCamPos);
+    if (_shellToPos.lengthSq() > 1e-6) {
+      _shellToPos.normalize();
+      panVal = THREE.MathUtils.clamp(_shellToPos.dot(_shellCamRight) * 0.85, -0.85, 0.85);
+    }
+  }
+  const ready = SHELL_DROP_URLS
+    .map((u) => decodedAudioCache.get(u))
+    .filter(Boolean);
+
+  if (!ready.length) {
+    // 采样尚未解码完成时的轻量金属碰地回退
+    const oscA = audioCtx.createOscillator();
+    const oscB = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    oscA.type = 'sine';
+    oscB.type = 'sine';
+    oscA.frequency.setValueAtTime(4200 + Math.random() * 500, t);
+    oscB.frequency.setValueAtTime(6700 + Math.random() * 700, t);
+    g.gain.setValueAtTime(0.08 * vol * impactScale, t);
+    g.gain.exponentialRampToValueAtTime(0.0005, t + 0.035);
+    oscA.connect(g);
+    oscB.connect(g);
+    if (audioCtx.createStereoPanner) {
+      const p = audioCtx.createStereoPanner();
+      p.pan.setValueAtTime(panVal, t);
+      g.connect(p);
+      p.connect(masterGain);
+    } else {
+      g.connect(masterGain);
+    }
+    oscA.start(t);
+    oscB.start(t);
+    oscA.stop(t + 0.04);
+    oscB.stop(t + 0.04);
+    return;
+  }
+
+  // 限制最大并发 6 个弹壳落地声部，超出时平滑截断最早声部
+  while (activeShellDropVoices.length >= 6) {
+    const oldest = activeShellDropVoices.shift();
+    try {
+      oldest.gainNode.gain.cancelScheduledValues(t);
+      oldest.gainNode.gain.setTargetAtTime(0.0001, t, 0.004);
+      oldest.src.stop(t + 0.015);
+    } catch (_) { /* ignore already stopped */ }
+  }
+
+  const buf = ready[shellDropVariantCursor % ready.length];
+  shellDropVariantCursor = (shellDropVariantCursor + 1) % ready.length;
+
+  const src = audioCtx.createBufferSource();
+  src.buffer = buf;
+  // 轻微提速至 1.08-1.22x，让 7.62 实录更贴近轻量 5.56mm 黄铜弹壳清脆音色
+  const rate = 1.08 + Math.random() * 0.14;
+  src.playbackRate.setValueAtTime(rate, t);
+
+  const hpf = audioCtx.createBiquadFilter();
+  hpf.type = 'highpass';
+  hpf.frequency.setValueAtTime(650, t);
+
+  const g = audioCtx.createGain();
+  const gainPeak = (0.26 + Math.random() * 0.08) * vol * impactScale;
+  g.gain.setValueAtTime(gainPeak, t);
+
+  src.connect(hpf);
+  hpf.connect(g);
+  if (audioCtx.createStereoPanner) {
+    const panner = audioCtx.createStereoPanner();
+    panner.pan.setValueAtTime(panVal, t);
+    g.connect(panner);
+    panner.connect(masterGain);
+  } else {
+    g.connect(masterGain);
+  }
+
+  const voice = { src, gainNode: g };
+  activeShellDropVoices.push(voice);
+  src.onended = () => {
+    const idx = activeShellDropVoices.indexOf(voice);
+    if (idx !== -1) activeShellDropVoices.splice(idx, 1);
+  };
+  src.start(t);
 }
 
 function playShotTail(t, vol, rate) {
@@ -4763,7 +5160,7 @@ function hitscan() {
     ? hit.face.normal.clone().transformDirection(hit.object.matrixWorld)
     : new THREE.Vector3(0, 1, 0);
 
-  spawnHole(hit.point, normal);
+  spawnHole(hit.point, normal, hit.object);
 
   const ud = hit.object.userData;
   if (ud && ud.isTarget) {

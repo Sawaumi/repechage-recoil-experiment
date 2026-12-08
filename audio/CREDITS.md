@@ -16,3 +16,8 @@
   - **Authors:** Ben Jaszczak, Brian Nelson, Kevin Heras, Matthew Nanney (Still North Media)
   - **Source:** https://opengameart.org/content/the-free-firearm-sound-library (GitHub mirror: https://github.com/buddingmonkey/FreeFirearmsSFXLibrary)
   - **License:** CC0 1.0 Universal (Public Domain).
+
+- **`m4_shell_drop_01..03.wav`** (44.1 kHz, 16-bit mono PCM, 0.48–0.62s, 3 brass casing floor impact & bounce takes sliced from `7 62 x 39 PPU - Casings Shell & Cartdridges - Impact and Roll on Tile Floor - Inside.wav`)
+  - **Pack:** *Sonniss GDC 2020 Free Game Audio Bundle* — *SculpTunes: Cartridges & Casings Shell*
+  - **Source:** https://sonniss.com/gameaudiogdc (Internet Archive mirror: `sonniss-gdc-2020-game-audio-bundle-normalized`)
+  - **License:** Sonniss GDC Royalty-Free License (free for commercial and non-commercial projects, no attribution required; AI/ML training prohibited).
