@@ -277,7 +277,7 @@ const DEFAULT_CONFIG = {
     standHeight: 1.83, // 站立相机高度
     crouchHeight: 1.1, // 下蹲相机高度
     crouchLerpSpeed: 14, // 下蹲过渡速度
-    strafeTiltMax: 0.004, // 左右平移相机 Z 轴倾斜弧度 (~1.15°)
+    strafeTiltMax: 0, // 左右平移相机 Z 轴倾斜弧度 (~1.15°)
     strafeTiltSpeed: 10
   },
   aim: {
@@ -443,12 +443,12 @@ const DEFAULT_CONFIG = {
     vmRotTailRatio: 0.195, // 旋转 fastRatio：当前值 / 本发峰值
     vmRotTailSpeed: 1.06, // 旋转尾段固定速度 (rad/s)
     adsKickScale: 0.63, // ADS 时枪模扰动保留比例（瞄具回中，仅留微小扰动）
-    swayAmount: 0.0024, // 甩枪惯性幅度
-    swayRotAmount: 0.003, // 甩枪时枪模的偏转角幅度（带动机瞄在画面内偏转）
+    swayAmount: 0.0006, // 甩枪惯性幅度
+    swayRotAmount: 0.0006, // 甩枪时枪模的偏转角幅度（带动机瞄在画面内偏转）
     swayMax: 0.04, // 甩枪最大偏移
     bobFreq: 10, // 步频晃动频率
-    bobAmp: 0.011, // 步频晃动幅度
-    bobLength: 3, // 步频长度（周期倍率，越大摆动越慢）
+    bobAmp: 0.003, // 步频晃动幅度
+    bobLength: 1.15, // 步频长度（周期倍率，越大摆动越慢）
     pivotPitchX: 0, // 俯仰（X 轴）旋转中心 ΔX（m，0 = 护木轴）
     pivotPitchY: -0.035, // 俯仰（X 轴）旋转中心 ΔY（m）
     pivotPitchZ: 0.47, // 俯仰（X 轴）旋转中心 ΔZ（m）
@@ -459,7 +459,7 @@ const DEFAULT_CONFIG = {
     pivotRollY: 0.055, // 滚转（Z 轴）旋转中心 ΔY（m）
     pivotRollZ: -0.095, // 滚转（Z 轴）旋转中心 ΔZ（m）
     showPivot: false, // 显示三个后坐力旋转中心（开启时枪体半透明）
-    sightHeight: 0.07, // 瞄准镜基准高度（枪模局部 y；原生镜片中心 0.0605）
+    sightHeight: 0.068, // 瞄准镜基准高度（枪模局部 y；原生镜片中心 0.0605）
     sightOffsetY: 0, // 瞄准镜 Y 偏移 (m)
     sightOffsetZ: -0.018, // 瞄准镜 Z 偏移 (m)
     viewmodelFov: 68, // 独立枪模 FOV（不受世界相机 FOV 影响）
@@ -522,8 +522,8 @@ const DEFAULT_CONFIG = {
     targetBodyWidth: 0.85, // 靶子躯干宽度倍率
     targetBodyHeight: 0.8, // 靶子躯干高度倍率
     targetHeadSize: 0.85, // 靶子头部尺寸倍率
-    movingTargetSlowMult: 0.25, // 移动靶命中后减速倍率 (0=刹停, 1=不减速)
-    movingTargetSlowMs: 300 // 移动靶命中后 lingering 减速持续时长 (ms)
+    movingTargetSlowMult: 0.6, // 移动靶命中后减速倍率 (0=刹停, 1=不减速)
+    movingTargetSlowMs: 200 // 移动靶命中后 lingering 减速持续时长 (ms)
   }
 };
 /* ---------------- 手感预设 ---------------- */
@@ -749,6 +749,7 @@ function buildFactoryPresets() {
           "targetBodyWidth": 1,
           "targetBodyHeight": 1,
           "targetHeadSize": 1,
+          "movingTargetSlowMult": 0.25,
           "movingTargetSlowMs": 650
         }
       }
@@ -917,6 +918,9 @@ function buildFactoryPresets() {
           "vmRotTailRatio": 0.7,
           "vmRotTailSpeed": 1,
           "adsKickScale": 0.08,
+          "swayAmount": 0.0024,
+          "swayRotAmount": 0.003,
+          "bobAmp": 0.011,
           "bobLength": 1,
           "pivotPitchY": 0,
           "pivotPitchZ": 0,
@@ -961,6 +965,7 @@ function buildFactoryPresets() {
           "targetBodyWidth": 1,
           "targetBodyHeight": 1,
           "targetHeadSize": 1,
+          "movingTargetSlowMult": 0.25,
           "movingTargetSlowMs": 650
         }
       }
@@ -1171,6 +1176,7 @@ function buildFactoryPresets() {
           "targetBodyWidth": 1,
           "targetBodyHeight": 1,
           "targetHeadSize": 1,
+          "movingTargetSlowMult": 0.25,
           "movingTargetSlowMs": 650
         }
       }
@@ -1350,6 +1356,7 @@ function buildFactoryPresets() {
           "targetBodyWidth": 1,
           "targetBodyHeight": 1,
           "targetHeadSize": 1,
+          "movingTargetSlowMult": 0.25,
           "movingTargetSlowMs": 650
         }
       }
@@ -1560,6 +1567,7 @@ function buildFactoryPresets() {
           "targetBodyWidth": 1,
           "targetBodyHeight": 1,
           "targetHeadSize": 1,
+          "movingTargetSlowMult": 0.25,
           "movingTargetSlowMs": 650
         }
       }
