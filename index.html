@@ -373,6 +373,19 @@ const DEFAULT_CONFIG = {
     viewmodelAdsPosX: 0, // 开镜枪模位置偏移 X (m)
     viewmodelAdsPosY: 0, // 开镜枪模位置偏移 Y (m)
     viewmodelAdsPosZ: 0.15, // 开镜枪模位置偏移 Z (m)
+    visualRotPitch: 0, // 枪模纯视觉俯仰旋转 (°)，不影响腰射/弹道朝向
+    visualRotYaw: 0, // 枪模纯视觉偏航旋转 (°)，不影响腰射/弹道朝向
+    visualRotRoll: 0, // 枪模纯视觉滚转旋转 (°)，不影响腰射/弹道朝向
+    visualRotAdsReset: true, // 开镜时纯视觉旋转平滑归零
+    showHands: true, // 显示第一人称双手（左手握垂直握把，右手握扳机握把）
+    handScale: 1.0, // 手掌与手指缩放倍率
+    armScale: 1.0, // 手臂粗细缩放倍率
+    leftArmOriginX: -0.34, // 左臂起始点 X (m)
+    leftArmOriginY: -0.22, // 左臂起始点 Y (m)
+    leftArmOriginZ: 0.14, // 左臂起始点 Z (m)
+    rightArmOriginX: 0.16, // 右臂起始点 X (m)
+    rightArmOriginY: -0.22, // 右臂起始点 Y (m)
+    rightArmOriginZ: 0.42, // 右臂起始点 Z (m)
     kickX: 0, // 枪身后座位移 X (m)
     kickY: 0, // 枪身后座位移 Y (m)
     kickZ: 0.0432, // 枪身后座位移 Z (m)
@@ -474,7 +487,17 @@ const DEFAULT_CONFIG = {
     headshotEnabled: true, // 爆头音开关
     headshotVolume: 1, // 爆头音音量倍率 0-1
     surfaceImpactEnabled: true, // 表面材质弹着音开关
-    surfaceImpactVolume: 0.85, // 材质弹着音量倍率 0-2
+    surfaceImpactVolume: 0.85, // 材质弹着总音量倍率 0-2
+    impactMetalVolume: 1.0, // 钢靶金属弹着总音量 0-2
+    impactMetalVol1: 1.0, // 钢靶音效 #1 音量 0-2
+    impactMetalVol2: 1.0, // 钢靶音效 #2 音量 0-2
+    impactMetalVol3: 1.0, // 钢靶音效 #3 音量 0-2
+    impactMetalVol4: 1.0, // 钢靶音效 #4 音量 0-2
+    impactConcreteVolume: 1.0, // 墙面/地面混凝土弹着总音量 0-2
+    impactConcreteVol1: 1.0, // 混凝土音效 #1 音量 0-2
+    impactConcreteVol2: 1.0, // 混凝土音效 #2 音量 0-2
+    impactConcreteVol3: 1.0, // 混凝土音效 #3 音量 0-2
+    ricochetVolume: 1.0, // 大角度跳弹音效音量 0-2
     impactDistanceDelay: true, // 弹着声速延迟开关
     hitComboPitch: true // 连中音高递增开关
   },
@@ -489,7 +512,18 @@ const DEFAULT_CONFIG = {
     tracerWidth: 0.028, // 曳光基准宽度 (m)
     tracerDistScale: 1.2, // 远距宽度补偿倍率
     tracerOpacity: 0.95, // 曳光不透明度 0.1-1.0
-    tracerFadeMs: 35 // 命中后余晖衰减时长 (ms)
+    tracerFadeMs: 35, // 命中后余晖衰减时长 (ms)
+    trailEnabled: true, // 全部子弹尾迹开关（独立于曳光）
+    trailWidth: 0.014, // 尾迹基准宽度 (m)
+    trailOpacity: 0.35, // 尾迹不透明度 0.05-1.0
+    trailFadeMs: 220, // 尾迹消散时长 (ms)
+    ricochetEnabled: true, // 大角度入射跳弹开关
+    ricochetMinAngle: 60, // 跳弹最小入射角 (°)，与法线夹角 >= 此值触发跳弹
+    targetBodyWidth: 1.0, // 靶子躯干宽度倍率
+    targetBodyHeight: 1.0, // 靶子躯干高度倍率
+    targetHeadSize: 1.0, // 靶子头部尺寸倍率
+    movingTargetSlowMult: 0.25, // 移动靶命中后减速倍率 (0=刹停, 1=不减速)
+    movingTargetSlowMs: 650 // 移动靶命中后 lingering 减速持续时长 (ms)
   }
 };
 /* ---------------- 手感预设 ---------------- */
@@ -1512,21 +1546,33 @@ renderer.autoClear = false;
 document.body.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
-scene.fog = new THREE.Fog(0xc3d3e4, 30, 95);
+scene.fog = new THREE.Fog(0x262c3b, 35, 115);
 
-(function makeSky() {
+(function makeDuskSky() {
   const c = document.createElement('canvas');
-  c.width = 8; c.height = 256;
+  c.width = 64; c.height = 256;
   const ctx = c.getContext('2d');
+  // 傍晚半亮天空盒（等距柱状投影：天顶深暮蓝 -> 地平线暖霞 -> 暗地面）
   const g = ctx.createLinearGradient(0, 0, 0, 256);
-  g.addColorStop(0, '#eef5fd');
-  g.addColorStop(0.55, '#cfdeef');
-  g.addColorStop(1, '#a7bacf');
+  g.addColorStop(0.0, '#182440');
+  g.addColorStop(0.32, '#2d3f63');
+  g.addColorStop(0.47, '#6b5354');
+  g.addColorStop(0.51, '#946652');
+  g.addColorStop(0.55, '#463b47');
+  g.addColorStop(0.68, '#232630');
+  g.addColorStop(1.0, '#14171e');
   ctx.fillStyle = g;
-  ctx.fillRect(0, 0, 8, 256);
+  ctx.fillRect(0, 0, 64, 256);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
+  tex.mapping = THREE.EquirectangularReflectionMapping;
   scene.background = tex;
+
+  // 基于傍晚天空盒生成 PMREM 环境光贴图，使高金属度枪模与场景随天空光照响应
+  const pmremGen = new THREE.PMREMGenerator(renderer);
+  pmremGen.compileEquirectangularShader();
+  scene.environment = pmremGen.fromEquirectangular(tex).texture;
+  pmremGen.dispose();
 })();
 
 const camera = new THREE.PerspectiveCamera(
@@ -1571,19 +1617,34 @@ function updateViewmodelCamera() {
 
 yawObject.position.set(0, CONFIG.move.standHeight, 6);
 
-/* ---------------- 灯光 ---------------- */
-const hemi = new THREE.HemisphereLight(0xcfe0ff, 0x2a1f18, 2.0);
+/* ---------------- 灯光（傍晚半亮自然光 + 靶区射灯） ---------------- */
+const hemi = new THREE.HemisphereLight(0x8aa4d6, 0x2b2420, 0.95);
 scene.add(hemi);
 
-const sun = new THREE.DirectionalLight(0xfff2e0, 3.2);
-sun.position.set(6, 14, -4);
+const sun = new THREE.DirectionalLight(0xffb478, 1.35);
+sun.position.set(14, 7, -12);
 scene.add(sun);
 
-const fill = new THREE.DirectionalLight(0x8fb6ff, 1.0);
-fill.position.set(-9, 7, 10);
+const fill = new THREE.DirectionalLight(0x6d8cc4, 0.55);
+fill.position.set(-10, 8, 10);
 scene.add(fill);
 
 [hemi, sun, fill].forEach((light) => light.layers.enable(VIEWMODEL_LAYER));
+
+function addTargetSpot(x, y, z, tx, ty, tz, intensity = 180) {
+  const spot = new THREE.SpotLight(0xfff5e4, intensity, 38, Math.PI / 4, 0.55, 1.5);
+  spot.position.set(x, y, z);
+  spot.target.position.set(tx, ty, tz);
+  // 同时照亮世界层与枪模层，确保枪模随场景射灯光照实时更新
+  spot.layers.enable(VIEWMODEL_LAYER);
+  scene.add(spot);
+  scene.add(spot.target);
+  return spot;
+}
+
+addTargetSpot(0, 12, -10, 0, 1.2, -13, 190);
+addTargetSpot(0, 12, -20, 0, 1.2, -22, 190);
+addTargetSpot(0, 12, -28, 0, 1.2, -30, 190);
 
 /* =====================================================================
    3. 靶场场景
@@ -1754,11 +1815,14 @@ createTarget(0, -30);
 /* ---------------- 左右往复移动的靶标（两排，位于三排静态靶之间） ---------------- */
 const MOVING_TARGET_AMPLITUDE = 3.5;
 const movingTargets = [];
-let movingTargetTime = 0;
 
 function createMovingTarget(baseX, z, amplitude, speed, phase) {
   const group = createTarget(baseX, z);
-  movingTargets.push({ group, baseX, amplitude, speed, phase });
+  const entry = { group, baseX, amplitude, speed, phase, slowTimer: 0, speedMult: 1 };
+  movingTargets.push(entry);
+  group.traverse((obj) => {
+    if (obj.userData && obj.userData.isTarget) obj.userData.movingTarget = entry;
+  });
 }
 
 // z = -15（10m / 20m 之间）与 z = -25（20m / 30m 之间），每排两个，反向移动
@@ -1767,10 +1831,54 @@ createMovingTarget(5, -15, MOVING_TARGET_AMPLITUDE, 1.1, Math.PI);
 createMovingTarget(-5, -25, MOVING_TARGET_AMPLITUDE, 1.0, Math.PI / 2);
 createMovingTarget(5, -25, MOVING_TARGET_AMPLITUDE, 1.0, Math.PI * 1.5);
 
+let lastTargetBW = -1;
+let lastTargetBH = -1;
+let lastTargetHS = -1;
+function applyTargetDimensions() {
+  const bw = THREE.MathUtils.clamp(CONFIG.impact.targetBodyWidth ?? 1.0, 0.4, 2.5);
+  const bh = THREE.MathUtils.clamp(CONFIG.impact.targetBodyHeight ?? 1.0, 0.4, 2.5);
+  const hs = THREE.MathUtils.clamp(CONFIG.impact.targetHeadSize ?? 1.0, 0.4, 2.5);
+  if (bw === lastTargetBW && bh === lastTargetBH && hs === lastTargetHS) return;
+  lastTargetBW = bw;
+  lastTargetBH = bh;
+  lastTargetHS = hs;
+
+  // 躯干底部锚定在支架顶端 (0.205)，头部紧随躯干顶部之上
+  const bodyBottom = 0.205;
+  const bodyH = 1.15 * bh;
+  const bodyY = bodyBottom + bodyH * 0.5;
+  const headY = bodyBottom + bodyH + 0.13 + (0.27 * hs) * 0.5;
+
+  for (const t of targets) {
+    t.body.scale.set(bw, bh, 1);
+    t.body.position.y = bodyY;
+    t.head.scale.set(hs, hs, hs);
+    t.head.position.y = headY;
+    t.body.updateMatrixWorld(true);
+    t.head.updateMatrixWorld(true);
+  }
+}
+applyTargetDimensions();
+
+function triggerMovingTargetSlow(mt) {
+  if (!mt) return;
+  mt.slowTimer = THREE.MathUtils.clamp((CONFIG.impact.movingTargetSlowMs ?? 650) / 1000, 0.05, 5.0);
+}
+
 function updateMovingTargets(dt) {
-  movingTargetTime += dt;
+  const slowMult = THREE.MathUtils.clamp(CONFIG.impact.movingTargetSlowMult ?? 0.25, 0, 1);
   for (const t of movingTargets) {
-    t.group.position.x = t.baseX + Math.sin(movingTargetTime * t.speed + t.phase) * t.amplitude;
+    if (t.slowTimer > 0) {
+      t.slowTimer = Math.max(0, t.slowTimer - dt);
+      // 命中后快速进入减速并维持 lingering 阶段
+      t.speedMult += (slowMult - t.speedMult) * (1 - Math.exp(-18 * dt));
+    } else if (t.speedMult < 0.999) {
+      // 持续期结束后平滑恢复正常移动速度
+      t.speedMult += (1 - t.speedMult) * (1 - Math.exp(-4.5 * dt));
+      if (t.speedMult > 0.999) t.speedMult = 1;
+    }
+    t.phase += dt * t.speed * t.speedMult;
+    t.group.position.x = t.baseX + Math.sin(t.phase) * t.amplitude;
     t.group.updateMatrixWorld(true);
   }
 }
@@ -1989,6 +2097,10 @@ function spawnHole(point, normal, hitObj) {
    ===================================================================== */
 const gun = new THREE.Group();
 viewmodelRoot.add(gun);
+// 仅承载视觉网格与枪身特效的子节点：旋转该节点不会影响读取 gun.matrixWorld 的腰射/瞄准/弹道源
+const gunVisual = new THREE.Group();
+gunVisual.name = 'GunVisualRoot';
+gun.add(gunVisual);
 
 const sightY = 0.0605;                                  // GLB 镜片中心原生高度（枪模局部 y）
 const GLB_SIGHT_Z = 0.046;                              // GLB 镜片/分化原生 z
@@ -2187,7 +2299,7 @@ const loadStatusEl = document.getElementById('load-status');
 // 枪模就绪后再挂到 gun 上，避免 79MB 资源把整个模块卡在顶层 await。
 function setupGunModel(gltf) {
   gunModel = gltf.scene;
-  gun.add(gunModel);
+  gunVisual.add(gunModel);
 
   // GLB 内置瞄具/镜片/分化节点
   sightFrameGroup = gunModel.getObjectByName('EOTech_HoloSight') || null;
@@ -2245,11 +2357,11 @@ sightSupport = new THREE.Mesh(
   new THREE.MeshStandardMaterial({ color: 0x1e2126, roughness: 0.66, metalness: 0.45 })
 );
 sightSupport.visible = false;
-gun.add(sightSupport);
+gunVisual.add(sightSupport);
 
 /* ---------------- 页面可调全息分化（与 GLB 分化二选一） ---------------- */
 holoOverlayGroup = new THREE.Group();
-gun.add(holoOverlayGroup);
+gunVisual.add(holoOverlayGroup);
 
 // 模板窗口：仅写 stencil（ref = 1），不写颜色与深度
 const glassMat = new THREE.MeshBasicMaterial({
@@ -2399,7 +2511,7 @@ const muzzleSideTexture = makeMuzzleSideTexture();
 muzzleFlashGroup = new THREE.Group();
 muzzleFlashGroup.position.copy(MUZZLE_LOCAL);
 muzzleFlashGroup.visible = false;
-gun.add(muzzleFlashGroup);
+gunVisual.add(muzzleFlashGroup);
 
 const makeFlashMat = (map) => new THREE.MeshBasicMaterial({
   map,
@@ -2445,7 +2557,7 @@ for (let i = 0; i < 3; i++) {
 
 muzzleLight = new THREE.PointLight(0xffe4ad, 0, 9, 2);
 muzzleLight.position.set(0, 0.018, -0.535);
-gun.add(muzzleLight);
+gunVisual.add(muzzleLight);
 
 // 枪管 / A2 消焰器连发积热微弱热辉
 function makeHeatGlowTexture() {
@@ -2493,7 +2605,7 @@ heatGlowMesh.position.set(0, 0, -0.430);
 heatGlowMesh.renderOrder = 2;
 heatGlowMesh.visible = false;
 heatGlowMesh.userData.isVfx = true;
-gun.add(heatGlowMesh);
+gunVisual.add(heatGlowMesh);
 
 // 枪机往复与防尘盖装配（优先使用 GLB 节点，否则在抛壳窗外侧生成活动组件）
 function setupBoltAssembly() {
@@ -2562,7 +2674,7 @@ function setupBoltAssembly() {
   boltGroup.add(dustCoverPivot);
 
   boltGroup.traverse((obj) => obj.layers.set(VIEWMODEL_LAYER));
-  gun.add(boltGroup);
+  gunVisual.add(boltGroup);
 }
 
 applyReticleMode();
@@ -2621,6 +2733,229 @@ const pivotIndicatorRoll = makePivotIndicator(0x5b8dff);
 pivotIndicator.add(pivotIndicatorPitch, pivotIndicatorYaw, pivotIndicatorRoll);
 gun.add(pivotIndicator);
 
+/* ---------------- 第一人称双手（左手握垂直握把 + 右手握扳机握把） ---------------- */
+const fpsHandsGroup = new THREE.Group();
+fpsHandsGroup.name = 'FpsHandsGroup';
+gunVisual.add(fpsHandsGroup);
+
+const FOREGRIP_ANCHOR = new THREE.Vector3(0, -0.095, -0.205);
+const TRIGGER_GRIP_ANCHOR = new THREE.Vector3(0, -0.095, 0.084);
+const _handSegA = new THREE.Vector3();
+const _handSegB = new THREE.Vector3();
+const _handSegDir = new THREE.Vector3();
+const _handSegUp = new THREE.Vector3(0, 1, 0);
+const _handSegQuat = new THREE.Quaternion();
+
+let leftHandGripGroup = null;
+let rightHandGripGroup = null;
+let leftWristSeg = null;
+let leftForearmSeg = null;
+let rightWristSeg = null;
+let rightForearmSeg = null;
+
+function createDynamicSegment(parent, mat, baseRadius) {
+  // 单位高度圆柱（半径 = 1），通过 scale 动态控制粗细与长度
+  const geo = new THREE.CylinderGeometry(1, 1.18, 1, 12);
+  const mesh = new THREE.Mesh(geo, mat);
+  parent.add(mesh);
+  const capA = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 8), mat);
+  const capB = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 8), mat);
+  parent.add(capA, capB);
+  return { mesh, capA, capB, baseRadius };
+}
+
+function updateDynamicSegment(seg, a, b, radiusScale) {
+  if (!seg) return;
+  _handSegDir.subVectors(b, a);
+  const len = _handSegDir.length();
+  if (len < 1e-4) {
+    seg.mesh.visible = seg.capA.visible = seg.capB.visible = false;
+    return;
+  }
+  const r = seg.baseRadius * radiusScale;
+  seg.mesh.visible = seg.capA.visible = seg.capB.visible = true;
+  seg.mesh.position.addVectors(a, b).multiplyScalar(0.5);
+  _handSegQuat.setFromUnitVectors(_handSegUp, _handSegDir.divideScalar(len));
+  seg.mesh.quaternion.copy(_handSegQuat);
+  seg.mesh.scale.set(r, len, r);
+  seg.capA.position.copy(a);
+  seg.capA.scale.setScalar(r * 1.15);
+  seg.capB.position.copy(b);
+  seg.capB.scale.setScalar(r * 0.98);
+}
+
+(function buildFpsHands() {
+  const gloveMat = new THREE.MeshStandardMaterial({
+    color: 0x24282e,
+    roughness: 0.86,
+    metalness: 0.05
+  });
+  const padMat = new THREE.MeshStandardMaterial({
+    color: 0x16191e,
+    roughness: 0.72,
+    metalness: 0.1
+  });
+  const sleeveMat = new THREE.MeshStandardMaterial({
+    color: 0x2d333b,
+    roughness: 0.92,
+    metalness: 0.02
+  });
+  const cuffMat = new THREE.MeshStandardMaterial({
+    color: 0x1a1e24,
+    roughness: 0.78,
+    metalness: 0.08
+  });
+
+  function addStaticLimb(parent, a, b, rTop, rBot, mat) {
+    _handSegA.set(a[0], a[1], a[2]);
+    _handSegB.set(b[0], b[1], b[2]);
+    _handSegDir.subVectors(_handSegB, _handSegA);
+    const len = _handSegDir.length();
+    if (len < 1e-4) return null;
+    const geo = new THREE.CylinderGeometry(rTop, rBot, len, 10);
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.position.addVectors(_handSegA, _handSegB).multiplyScalar(0.5);
+    _handSegQuat.setFromUnitVectors(_handSegUp, _handSegDir.divideScalar(len));
+    mesh.quaternion.copy(_handSegQuat);
+    parent.add(mesh);
+
+    const jA = new THREE.Mesh(new THREE.SphereGeometry(rBot * 0.96, 8, 6), mat);
+    jA.position.copy(_handSegA);
+    parent.add(jA);
+    const jB = new THREE.Mesh(new THREE.SphereGeometry(rTop * 0.96, 8, 6), mat);
+    jB.position.copy(_handSegB);
+    parent.add(jB);
+    return mesh;
+  }
+
+  // 圆润椭球手掌（替代方块 Cube，避免生硬棱角遮挡握把）
+  function addRoundedPalm(parent, pos, scale, rot, mat) {
+    const m = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 10), mat);
+    m.position.set(pos[0], pos[1], pos[2]);
+    m.scale.set(scale[0], scale[1], scale[2]);
+    m.rotation.set(rot[0], rot[1], rot[2]);
+    parent.add(m);
+    return m;
+  }
+
+  // ===== 1. 左手：以垂直握把中心 (0, -0.095, -0.205) 为局部原点 =====
+  leftHandGripGroup = new THREE.Group();
+  leftHandGripGroup.name = 'LeftHandForegrip';
+  leftHandGripGroup.position.copy(FOREGRIP_ANCHOR);
+  fpsHandsGroup.add(leftHandGripGroup);
+
+  // 圆润贴合的左手掌与指背护垫（相对 FOREGRIP_ANCHOR）
+  addRoundedPalm(leftHandGripGroup, [-0.023, 0.000, 0.008], [0.014, 0.036, 0.028], [0.12, 0.25, -0.08], gloveMat);
+  addRoundedPalm(leftHandGripGroup, [-0.031, 0.002, -0.006], [0.008, 0.030, 0.012], [0.08, 0.22, -0.06], padMat);
+
+  // 左手四指（食、中、无名、小指）紧贴垂直握把前侧与右侧环绕
+  const lFingerYs = [0.026, 0.009, -0.008, -0.024];
+  const lFingerRadii = [0.0080, 0.0084, 0.0078, 0.0070];
+  for (let i = 0; i < 4; i++) {
+    const fy = lFingerYs[i];
+    const r = lFingerRadii[i];
+    const p0 = [-0.021, fy, -0.008];
+    const p1 = [0.003, fy - 0.001, -0.021];
+    const p2 = [0.020, fy - 0.002, -0.003];
+    addStaticLimb(leftHandGripGroup, p0, p1, r, r, gloveMat);
+    addStaticLimb(leftHandGripGroup, p1, p2, r * 0.92, r * 0.96, padMat);
+  }
+
+  // 左手拇指（绕过握把后上侧扣住护木下沿）
+  addStaticLimb(leftHandGripGroup, [-0.021, 0.024, 0.022], [-0.010, 0.036, 0.020], 0.0090, 0.0096, gloveMat);
+  addStaticLimb(leftHandGripGroup, [-0.010, 0.036, 0.020], [0.013, 0.036, 0.010], 0.0082, 0.0088, padMat);
+
+  // 左手腕与左小臂（动态连接手掌后沿与可调左臂起始点）
+  leftWristSeg = createDynamicSegment(fpsHandsGroup, cuffMat, 0.025);
+  leftForearmSeg = createDynamicSegment(fpsHandsGroup, sleeveMat, 0.034);
+
+  // ===== 2. 右手：以扳机握把中心 (0, -0.095, +0.084) 为局部原点 =====
+  rightHandGripGroup = new THREE.Group();
+  rightHandGripGroup.name = 'RightHandTriggerGrip';
+  rightHandGripGroup.position.copy(TRIGGER_GRIP_ANCHOR);
+  fpsHandsGroup.add(rightHandGripGroup);
+
+  // 圆润贴合的右手掌与指背护垫（相对 TRIGGER_GRIP_ANCHOR）
+  addRoundedPalm(rightHandGripGroup, [0.023, 0.004, 0.005], [0.014, 0.035, 0.028], [0.30, -0.22, 0.06], gloveMat);
+  addRoundedPalm(rightHandGripGroup, [0.031, 0.006, -0.012], [0.008, 0.028, 0.012], [0.26, -0.20, 0.05], padMat);
+
+  // 右手食指（向前伸入护圈搭在扳机上）
+  addStaticLimb(rightHandGripGroup, [0.022, 0.032, -0.016], [0.016, 0.038, -0.042], 0.0078, 0.0084, gloveMat);
+  addStaticLimb(rightHandGripGroup, [0.016, 0.038, -0.042], [0.002, 0.039, -0.051], 0.0070, 0.0076, padMat);
+
+  // 右手中指、无名指、小指（绕过扳机握把前侧握紧）
+  const rFingerYs = [0.012, -0.005, -0.022];
+  const rFingerZs = [-0.028, -0.020, -0.012];
+  const rFingerRadii = [0.0084, 0.0078, 0.0070];
+  for (let i = 0; i < 3; i++) {
+    const fy = rFingerYs[i];
+    const fz = rFingerZs[i];
+    const r = rFingerRadii[i];
+    const p0 = [0.022, fy, fz + 0.014];
+    const p1 = [-0.002, fy - 0.001, fz - 0.004];
+    const p2 = [-0.020, fy - 0.002, fz + 0.015];
+    addStaticLimb(rightHandGripGroup, p0, p1, r, r, gloveMat);
+    addStaticLimb(rightHandGripGroup, p1, p2, r * 0.92, r * 0.96, padMat);
+  }
+
+  // 右手拇指（绕过握把后侧扣住虎口）
+  addStaticLimb(rightHandGripGroup, [0.015, 0.028, 0.020], [-0.010, 0.035, 0.012], 0.0090, 0.0096, gloveMat);
+  addStaticLimb(rightHandGripGroup, [-0.010, 0.035, 0.012], [-0.021, 0.033, -0.012], 0.0080, 0.0088, padMat);
+
+  // 右手腕与右小臂（动态连接手掌后沿与可调右臂起始点）
+  rightWristSeg = createDynamicSegment(fpsHandsGroup, cuffMat, 0.025);
+  rightForearmSeg = createDynamicSegment(fpsHandsGroup, sleeveMat, 0.034);
+})();
+
+const _lWristStart = new THREE.Vector3();
+const _lWristEnd = new THREE.Vector3();
+const _lArmOrigin = new THREE.Vector3();
+const _rWristStart = new THREE.Vector3();
+const _rWristEnd = new THREE.Vector3();
+const _rArmOrigin = new THREE.Vector3();
+
+function updateFpsHandsTransform() {
+  const show = CONFIG.viewmodel.showHands !== false;
+  fpsHandsGroup.visible = show;
+  if (!show) return;
+
+  const hScale = THREE.MathUtils.clamp(CONFIG.viewmodel.handScale ?? 1.0, 0.5, 2.0);
+  const aScale = THREE.MathUtils.clamp(CONFIG.viewmodel.armScale ?? 1.0, 0.5, 2.0);
+  if (leftHandGripGroup) leftHandGripGroup.scale.setScalar(hScale);
+  if (rightHandGripGroup) rightHandGripGroup.scale.setScalar(hScale);
+
+  // 左臂：从左手掌后沿 -> 左手腕袖口 -> 可调左臂起始点
+  _lWristStart.set(
+    FOREGRIP_ANCHOR.x - 0.028 * hScale,
+    FOREGRIP_ANCHOR.y - 0.008 * hScale,
+    FOREGRIP_ANCHOR.z + 0.034 * hScale
+  );
+  _lArmOrigin.set(
+    CONFIG.viewmodel.leftArmOriginX ?? -0.34,
+    CONFIG.viewmodel.leftArmOriginY ?? -0.22,
+    CONFIG.viewmodel.leftArmOriginZ ?? 0.14
+  );
+  _lWristEnd.lerpVectors(_lWristStart, _lArmOrigin, 0.22);
+  updateDynamicSegment(leftWristSeg, _lWristEnd, _lWristStart, aScale * (0.6 + 0.4 * hScale));
+  updateDynamicSegment(leftForearmSeg, _lArmOrigin, _lWristEnd, aScale);
+
+  // 右臂：从右手掌后沿 -> 右手腕袖口 -> 可调右臂起始点
+  _rWristStart.set(
+    TRIGGER_GRIP_ANCHOR.x + 0.028 * hScale,
+    TRIGGER_GRIP_ANCHOR.y - 0.008 * hScale,
+    TRIGGER_GRIP_ANCHOR.z + 0.034 * hScale
+  );
+  _rArmOrigin.set(
+    CONFIG.viewmodel.rightArmOriginX ?? 0.16,
+    CONFIG.viewmodel.rightArmOriginY ?? -0.22,
+    CONFIG.viewmodel.rightArmOriginZ ?? 0.42
+  );
+  _rWristEnd.lerpVectors(_rWristStart, _rArmOrigin, 0.22);
+  updateDynamicSegment(rightWristSeg, _rWristEnd, _rWristStart, aScale * (0.6 + 0.4 * hScale));
+  updateDynamicSegment(rightForearmSeg, _rArmOrigin, _rWristEnd, aScale);
+}
+updateFpsHandsTransform();
+
 // 枪模只在独立 viewmodel pass 中渲染；枪口光同时保留在世界 pass，照亮环境
 viewmodelRoot.traverse((obj) => obj.layers.set(VIEWMODEL_LAYER));
 muzzleLight.layers.enable(0);
@@ -2634,6 +2969,10 @@ function addDisplayGun() {
   scene.add(pedestal);
 
   const displayGun = gun.clone(true);
+  const displayVisual = displayGun.getObjectByName('GunVisualRoot');
+  if (displayVisual) displayVisual.rotation.set(0, 0, 0);
+  const displayHands = displayGun.getObjectByName('FpsHandsGroup');
+  if (displayHands) displayHands.visible = false;
   const displayMats = new Map();
   displayGun.traverse((obj) => {
     obj.layers.set(0);
@@ -3103,20 +3442,37 @@ function buildSurfaceBasis(normal) {
   _impTan2.crossVectors(normal, _impTan1).normalize();
 }
 
+function keepVelAboveSurface(vel, normal, minNormalSpeed = 0.25) {
+  const vn = vel.dot(normal);
+  if (vn < minNormalSpeed) {
+    // 将钻入受击平面内部的速度分量反射到表面上方，避免斜射时半数粒子穿墙/入地
+    vel.addScaledVector(normal, -2 * vn + minNormalSpeed);
+  }
+}
+
 function spawnImpactVfx(point, normal, rayDir, surface) {
   if (!CONFIG.impact.particlesEnabled) return;
   const scale = THREE.MathUtils.clamp(CONFIG.impact.particleScale ?? 1, 0.2, 2.5);
   const dirLerp = THREE.MathUtils.clamp(CONFIG.impact.particleDirLerp ?? 0.45, 0, 1);
-  _impPos.copy(point).addScaledVector(normal, 0.015);
+
+  // 确保法线朝向子弹入射一侧，避免双面/反面网格导致反射向量反向
+  const surfNorm = _impNorm.copy(normal).normalize();
+  if (surfNorm.dot(rayDir) > 0) surfNorm.negate();
+  _impPos.copy(point).addScaledVector(surfNorm, 0.015);
 
   const isTarget = surface === 'target' || surface === 'targetHead';
   const isHead = surface === 'targetHead';
 
-  // 合成主迸发方向：0 = 纯表面法线，1 = 纯子弹入射反射方向
-  _impRefl.copy(rayDir).reflect(normal).normalize();
-  _impBaseDir.copy(normal).lerp(_impRefl, dirLerp);
-  if (_impBaseDir.lengthSq() > 1e-6) _impBaseDir.normalize();
-  else _impBaseDir.copy(normal);
+  // 同角镜面反射：R = I - 2(I·N)N，再按 dirLerp 在 N -> R 平面内做等角插值
+  _impRefl.copy(rayDir).normalize().reflect(surfNorm).normalize();
+  const cosAng = THREE.MathUtils.clamp(surfNorm.dot(_impRefl), -1, 1);
+  const reflAngle = Math.acos(cosAng);
+  if (reflAngle > 1e-4 && dirLerp > 0) {
+    _impTan1.crossVectors(surfNorm, _impRefl).normalize();
+    _impBaseDir.copy(surfNorm).applyAxisAngle(_impTan1, reflAngle * dirLerp).normalize();
+  } else {
+    _impBaseDir.copy(surfNorm);
+  }
   buildSurfaceBasis(_impBaseDir);
 
   // 1. 瞬时接触闪光
@@ -3149,7 +3505,7 @@ function spawnImpactVfx(point, normal, rayDir, surface) {
       sp.baseL = (isHead ? 0.19 : 0.14) * scale * (0.7 + Math.random() * 0.6);
       sp.opacity0 = 1.0;
 
-      const spread = (isHead ? 0.85 : 0.72);
+      const spread = (isHead ? 0.42 : 0.36);
       const a = Math.random() * Math.PI * 2;
       const r = Math.random() * spread;
       const spd = (isHead ? 6.0 : 5.0) + Math.random() * (isHead ? 8.0 : 6.0);
@@ -3158,6 +3514,7 @@ function spawnImpactVfx(point, normal, rayDir, surface) {
         .addScaledVector(_impTan2, Math.sin(a) * r)
         .normalize()
         .multiplyScalar(spd * (0.7 + 0.3 * scale));
+      keepVelAboveSurface(sp.vel, surfNorm, 0.35);
 
       sp.mesh.position.copy(_impPos);
       sp.mesh.material.blending = THREE.AdditiveBlending;
@@ -3185,13 +3542,14 @@ function spawnImpactVfx(point, normal, rayDir, surface) {
       sp.opacity0 = 0.9;
 
       const a = Math.random() * Math.PI * 2;
-      const r = 0.15 + Math.random() * 0.85;
+      const r = 0.08 + Math.random() * 0.42;
       const spd = 2.5 + Math.random() * 4.0;
       sp.vel.copy(_impBaseDir)
         .addScaledVector(_impTan1, Math.cos(a) * r)
         .addScaledVector(_impTan2, Math.sin(a) * r)
         .normalize()
         .multiplyScalar(spd);
+      keepVelAboveSurface(sp.vel, surfNorm, 0.25);
 
       sp.mesh.position.copy(_impPos);
       sp.mesh.material.blending = THREE.NormalBlending;
@@ -3214,13 +3572,14 @@ function spawnImpactVfx(point, normal, rayDir, surface) {
       sp.opacity0 = 0.85;
 
       const a = Math.random() * Math.PI * 2;
-      const r = Math.random() * 0.65;
+      const r = Math.random() * 0.28;
       const spd = 4.5 + Math.random() * 4.5;
       sp.vel.copy(_impBaseDir)
         .addScaledVector(_impTan1, Math.cos(a) * r)
         .addScaledVector(_impTan2, Math.sin(a) * r)
         .normalize()
         .multiplyScalar(spd);
+      keepVelAboveSurface(sp.vel, surfNorm, 0.25);
 
       sp.mesh.position.copy(_impPos);
       sp.mesh.material.blending = THREE.AdditiveBlending;
@@ -3244,13 +3603,14 @@ function spawnImpactVfx(point, normal, rayDir, surface) {
     d.spin = (Math.random() - 0.5) * 2.2;
 
     const a = Math.random() * Math.PI * 2;
-    const r = Math.random() * 0.45;
+    const r = Math.random() * 0.32;
     const spd = isTarget ? (0.8 + Math.random() * 0.7) : (1.1 + Math.random() * 1.1);
     d.vel.copy(_impBaseDir)
       .addScaledVector(_impTan1, Math.cos(a) * r)
       .addScaledVector(_impTan2, Math.sin(a) * r)
       .normalize()
       .multiplyScalar(spd);
+    keepVelAboveSurface(d.vel, surfNorm, 0.15);
     d.vel.y += 0.25;
 
     d.sprite.material.map = smokeTextures[Math.floor(Math.random() * smokeTextures.length)];
@@ -3355,15 +3715,15 @@ function makeTracerTexture() {
   c.height = 128;
   const ctx = c.getContext('2d');
 
-  // 横向：深橙外晕 -> 饱和金橙 -> 白热核心（在白墙和暗靶上均有高对比度）
+  // 横向：深红自发光外晕 -> 亮红 -> 炽热红白核心（在黑夜场景下高对比度自发光）
   const hGrad = ctx.createLinearGradient(0, 0, 64, 0);
-  hGrad.addColorStop(0.0, 'rgba(214,69,8,0.0)');
-  hGrad.addColorStop(0.22, 'rgba(235,98,16,0.58)');
-  hGrad.addColorStop(0.38, 'rgba(255,182,42,0.94)');
-  hGrad.addColorStop(0.5, 'rgba(255,254,238,1.0)');
-  hGrad.addColorStop(0.62, 'rgba(255,182,42,0.94)');
-  hGrad.addColorStop(0.78, 'rgba(235,98,16,0.58)');
-  hGrad.addColorStop(1.0, 'rgba(214,69,8,0.0)');
+  hGrad.addColorStop(0.0, 'rgba(255,16,16,0.0)');
+  hGrad.addColorStop(0.18, 'rgba(255,28,28,0.78)');
+  hGrad.addColorStop(0.36, 'rgba(255,72,56,0.98)');
+  hGrad.addColorStop(0.5, 'rgba(255,225,215,1.0)');
+  hGrad.addColorStop(0.64, 'rgba(255,72,56,0.98)');
+  hGrad.addColorStop(0.82, 'rgba(255,28,28,0.78)');
+  hGrad.addColorStop(1.0, 'rgba(255,16,16,0.0)');
   ctx.fillStyle = hGrad;
   ctx.fillRect(0, 0, 64, 128);
 
@@ -3387,13 +3747,13 @@ const tracerTexture = makeTracerTexture();
 
 (function initTracers() {
   const geo = new THREE.PlaneGeometry(1, 1);
-  for (let i = 0; i < 16; i++) {
+  for (let i = 0; i < 24; i++) {
     const mat = new THREE.MeshBasicMaterial({
       map: tracerTexture,
-      color: 0xffffff,
+      color: 0xff4040,
       transparent: true,
       opacity: 0,
-      blending: THREE.NormalBlending,
+      blending: THREE.AdditiveBlending,
       depthWrite: false,
       side: THREE.DoubleSide,
       toneMapped: false
@@ -3406,6 +3766,8 @@ const tracerTexture = makeTracerTexture();
       mesh,
       active: false,
       age: 0,
+      delay: 0,
+      followMuzzle: true,
       speed: 200,
       length: 7,
       initialLead: 0.45,
@@ -3437,20 +3799,22 @@ function getMuzzleTracerStart(out, camPos) {
 }
 
 function spawnTracer(rayOrigin, rayDir, hitPoint) {
-  if (!CONFIG.impact.tracerEnabled) return;
+  if (!CONFIG.impact.tracerEnabled) return null;
   tracerShotCounter++;
   const everyN = Math.max(1, Math.round(CONFIG.impact.tracerEveryN ?? 1));
-  if ((tracerShotCounter - 1) % everyN !== 0) return;
+  if ((tracerShotCounter - 1) % everyN !== 0) return null;
 
   getMuzzleTracerStart(_trStart, rayOrigin);
 
   _trEnd.copy(hitPoint);
   const totalDist = _trStart.distanceTo(_trEnd);
-  if (totalDist < 0.25) return;
+  if (totalDist < 0.25) return null;
 
   const tr = acquirePoolItem(tracerPool);
   tr.active = true;
   tr.age = 0;
+  tr.delay = 0;
+  tr.followMuzzle = true;
   tr.speed = THREE.MathUtils.clamp(CONFIG.impact.tracerSpeed ?? 200, 40, 600);
   const cfgLen = THREE.MathUtils.clamp(CONFIG.impact.tracerLength ?? 7, 1, 30);
   // 近距离时自动压缩有效拖尾长度，避免尾部滞留在枪口附近显得飞行缓慢
@@ -3465,6 +3829,44 @@ function spawnTracer(rayOrigin, rayDir, hitPoint) {
   tr.end.copy(_trEnd);
   tr.mesh.visible = true;
   updateSingleTracer(tr, _trCamPos.copy(rayOrigin));
+
+  return {
+    arrivalSec: Math.max(0, (totalDist - tr.initialLead) / tr.speed),
+    speed: tr.speed,
+    cfgLen,
+    width: tr.width,
+    distScale: tr.distScale,
+    opacity0: tr.opacity0,
+    fadeSec: tr.fadeSec
+  };
+}
+
+function spawnRicochetTracer(startPoint, endPoint, parentTracer, camPos) {
+  if (!parentTracer) return;
+  const totalDist = startPoint.distanceTo(endPoint);
+  if (totalDist < 0.25) return;
+
+  const tr = acquirePoolItem(tracerPool);
+  tr.active = true;
+  tr.age = 0;
+  tr.delay = parentTracer.arrivalSec;
+  tr.followMuzzle = false;
+  tr.speed = parentTracer.speed;
+  tr.length = Math.min(parentTracer.cfgLen, Math.max(0.8, totalDist * 0.72));
+  tr.initialLead = Math.min(totalDist * 0.25, 0.35);
+  tr.totalDist = totalDist;
+  tr.fadeSec = parentTracer.fadeSec;
+  tr.opacity0 = parentTracer.opacity0;
+  tr.width = parentTracer.width;
+  tr.distScale = parentTracer.distScale;
+  tr.start.copy(startPoint);
+  tr.end.copy(endPoint);
+  if (tr.delay > 0) {
+    tr.mesh.visible = false;
+  } else {
+    tr.mesh.visible = true;
+    updateSingleTracer(tr, _trCamPos.copy(camPos));
+  }
 }
 
 function updateSingleTracer(tr, camPos) {
@@ -3539,10 +3941,160 @@ function updateTracers(dt) {
   getMuzzleTracerStart(_trStart, _trCamPos);
   for (const tr of tracerPool) {
     if (!tr.active) continue;
-    tr.age += dt;
-    // 每帧将曳光起点同步到当前枪口世界投影，彻底消除平移/转身时的视差脱节
-    tr.start.copy(_trStart);
+    if (tr.delay > 0) {
+      tr.delay -= dt;
+      if (tr.delay > 0) continue;
+      tr.age = -tr.delay;
+      tr.delay = 0;
+    } else {
+      tr.age += dt;
+    }
+    // 仅从枪口射出的首段曳光同步枪口起点；跳弹二段保持反弹点不变
+    if (tr.followMuzzle) tr.start.copy(_trStart);
     updateSingleTracer(tr, _trCamPos);
+  }
+}
+
+/* ---------------- 全部子弹 Bullet Trail（独立于曳光） ---------------- */
+const bulletTrailPool = [];
+
+function makeBulletTrailTexture() {
+  const c = document.createElement('canvas');
+  c.width = 32;
+  c.height = 128;
+  const ctx = c.getContext('2d');
+
+  // 横向：柔和灰白空气扰动/硝烟尾迹
+  const hGrad = ctx.createLinearGradient(0, 0, 32, 0);
+  hGrad.addColorStop(0.0, 'rgba(220,228,238,0.0)');
+  hGrad.addColorStop(0.3, 'rgba(220,228,238,0.42)');
+  hGrad.addColorStop(0.5, 'rgba(245,248,255,0.85)');
+  hGrad.addColorStop(0.7, 'rgba(220,228,238,0.42)');
+  hGrad.addColorStop(1.0, 'rgba(220,228,238,0.0)');
+  ctx.fillStyle = hGrad;
+  ctx.fillRect(0, 0, 32, 128);
+
+  // 纵向：枪口端略淡，沿弹道渐消
+  ctx.globalCompositeOperation = 'destination-in';
+  const vGrad = ctx.createLinearGradient(0, 0, 0, 128);
+  vGrad.addColorStop(0.0, 'rgba(255,255,255,0.15)');
+  vGrad.addColorStop(0.12, 'rgba(255,255,255,0.95)');
+  vGrad.addColorStop(0.85, 'rgba(255,255,255,0.65)');
+  vGrad.addColorStop(1.0, 'rgba(255,255,255,0.0)');
+  ctx.fillStyle = vGrad;
+  ctx.fillRect(0, 0, 32, 128);
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+const bulletTrailTexture = makeBulletTrailTexture();
+
+(function initBulletTrails() {
+  const geo = new THREE.PlaneGeometry(1, 1);
+  for (let i = 0; i < 24; i++) {
+    const mat = new THREE.MeshBasicMaterial({
+      map: bulletTrailTexture,
+      color: 0xdbe6f4,
+      transparent: true,
+      opacity: 0,
+      blending: THREE.NormalBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      toneMapped: false
+    });
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.visible = false;
+    mesh.renderOrder = 2;
+    scene.add(mesh);
+    bulletTrailPool.push({
+      mesh,
+      active: false,
+      age: 0,
+      fadeSec: 0.22,
+      opacity0: 0.35,
+      width: 0.014,
+      start: new THREE.Vector3(),
+      end: new THREE.Vector3()
+    });
+  }
+})();
+
+function spawnBulletTrailSegment(startPoint, endPoint) {
+  if (!CONFIG.impact.trailEnabled) return;
+  if (startPoint.distanceTo(endPoint) < 0.25) return;
+
+  const bt = acquirePoolItem(bulletTrailPool);
+  bt.active = true;
+  bt.age = 0;
+  bt.fadeSec = THREE.MathUtils.clamp((CONFIG.impact.trailFadeMs ?? 220) / 1000, 0.03, 1.5);
+  bt.opacity0 = THREE.MathUtils.clamp(CONFIG.impact.trailOpacity ?? 0.35, 0.02, 1.0);
+  bt.width = THREE.MathUtils.clamp(CONFIG.impact.trailWidth ?? 0.014, 0.003, 0.06);
+  bt.start.copy(startPoint);
+  bt.end.copy(endPoint);
+  bt.mesh.visible = true;
+
+  camera.getWorldPosition(_trCamPos);
+  updateSingleBulletTrail(bt, _trCamPos);
+}
+
+function spawnBulletTrail(rayOrigin, rayDir, hitPoint) {
+  if (!CONFIG.impact.trailEnabled) return;
+  getMuzzleTracerStart(_trStart, rayOrigin);
+  _trEnd.copy(hitPoint);
+  spawnBulletTrailSegment(_trStart, _trEnd);
+}
+
+function updateSingleBulletTrail(bt, camPos) {
+  const t = bt.age / bt.fadeSec;
+  if (t >= 1) {
+    bt.active = false;
+    bt.mesh.visible = false;
+    return;
+  }
+
+  _trAxis.subVectors(bt.end, bt.start);
+  const segLen = _trAxis.length();
+  if (segLen < 1e-4) {
+    bt.active = false;
+    bt.mesh.visible = false;
+    return;
+  }
+  _trAxis.divideScalar(segLen);
+
+  _trMid.addVectors(bt.start, bt.end).multiplyScalar(0.5);
+  _trView.subVectors(camPos, _trMid);
+  const viewDist = _trView.length();
+  if (viewDist > 1e-5) _trView.divideScalar(viewDist);
+  else _trView.set(0, 0, 1);
+
+  _trRight.crossVectors(_trView, _trAxis);
+  if (_trRight.lengthSq() < 1e-6) {
+    _trRight.set(1, 0, 0).cross(_trAxis);
+    if (_trRight.lengthSq() < 1e-6) _trRight.set(0, 1, 0).cross(_trAxis);
+  }
+  _trRight.normalize();
+  _trNorm.crossVectors(_trRight, _trAxis).normalize();
+
+  const fade = 1 - t;
+  const distComp = 1 + viewDist * 0.015;
+  const w = bt.width * distComp * (1 + t * 0.6);
+
+  _trBasis.makeBasis(_trRight, _trAxis, _trNorm);
+  bt.mesh.position.copy(_trMid);
+  bt.mesh.quaternion.setFromRotationMatrix(_trBasis);
+  bt.mesh.scale.set(w, segLen, 1);
+  bt.mesh.material.opacity = bt.opacity0 * fade * fade;
+  bt.mesh.visible = true;
+}
+
+function updateBulletTrails(dt) {
+  camera.getWorldPosition(_trCamPos);
+  for (const bt of bulletTrailPool) {
+    if (!bt.active) continue;
+    bt.age += dt;
+    updateSingleBulletTrail(bt, _trCamPos);
   }
 }
 
@@ -4111,13 +4663,36 @@ const SHELL_DROP_URLS = [
   'audio/m4_shell_drop_02.wav',
   'audio/m4_shell_drop_03.wav'
 ];
+const IMPACT_METAL_URLS = [
+  'audio/impact_metal_01.wav',
+  'audio/impact_metal_02.wav',
+  'audio/impact_metal_03.wav',
+  'audio/impact_metal_04.wav'
+];
+const IMPACT_CONCRETE_URLS = [
+  'audio/impact_concrete_01.wav',
+  'audio/impact_concrete_02.wav',
+  'audio/impact_concrete_03.wav'
+];
+// 跳过各采样的前置静音段，保留约 2-4ms 自然起振
+const IMPACT_START_OFFSETS = {
+  'audio/impact_metal_01.wav': 0.018,
+  'audio/impact_metal_02.wav': 0.068,
+  'audio/impact_metal_03.wav': 0.029,
+  'audio/impact_metal_04.wav': 0.004,
+  'audio/impact_concrete_01.wav': 0.002,
+  'audio/impact_concrete_02.wav': 0.0,
+  'audio/impact_concrete_03.wav': 0.013
+};
 const ALL_AUDIO_URLS = [
   SHOT_DRY_URL,
   SHOT_TAIL_URL,
   ...BOLT_FOLEY_URLS,
   ...HK416_1M_URLS,
   ...HK416_ONGUN_URLS,
-  ...SHELL_DROP_URLS
+  ...SHELL_DROP_URLS,
+  ...IMPACT_METAL_URLS,
+  ...IMPACT_CONCRETE_URLS
 ];
 const SHOT_START_OFFSET = 0.006; // 跳过 Snake 5.56 前 6ms 前置底噪
 const BOLT_CYCLE_DELAY = 0.014;  // 击发后 14ms 触发快枪机瞬态
@@ -4135,6 +4710,89 @@ let activeBoltVoice = null;
 let mainVariantCursor = 0;
 let boltVariantCursor = 0;
 let shellDropVariantCursor = 0;
+let metalImpactVariantCursor = 0;
+let concreteImpactVariantCursor = 0;
+
+const _listenerPos = new THREE.Vector3();
+const _listenerForward = new THREE.Vector3();
+const _listenerUp = new THREE.Vector3();
+const _listenerQuat = new THREE.Quaternion();
+
+function updateAudioListener() {
+  if (!audioCtx || !audioCtx.listener) return;
+  const listener = audioCtx.listener;
+  // 先刷新相机完整世界矩阵，避免转身/平移后延迟一帧导致声像偏移或反向
+  yawObject.updateMatrixWorld(true);
+  const e = camera.matrixWorld.elements;
+  _listenerPos.set(e[12], e[13], e[14]);
+  _listenerForward.set(-e[8], -e[9], -e[10]).normalize();
+  _listenerUp.set(e[4], e[5], e[6]).normalize();
+
+  if (listener.positionX) {
+    // 直接写入 .value，避免每帧 setValueAtTime 堆积自动化事件队列造成相位滞后
+    listener.positionX.value = _listenerPos.x;
+    listener.positionY.value = _listenerPos.y;
+    listener.positionZ.value = _listenerPos.z;
+    listener.forwardX.value = _listenerForward.x;
+    listener.forwardY.value = _listenerForward.y;
+    listener.forwardZ.value = _listenerForward.z;
+    listener.upX.value = _listenerUp.x;
+    listener.upY.value = _listenerUp.y;
+    listener.upZ.value = _listenerUp.z;
+  } else if (listener.setPosition) {
+    listener.setPosition(_listenerPos.x, _listenerPos.y, _listenerPos.z);
+    listener.setOrientation(
+      _listenerForward.x, _listenerForward.y, _listenerForward.z,
+      _listenerUp.x, _listenerUp.y, _listenerUp.z
+    );
+  }
+}
+
+// 创建锚定在 3D 命中点的空间音频节点（HRTF + 距离衰减 + 空气高频吸收）
+function createWorldPanner(worldPos, distance, startAt) {
+  const input = audioCtx.createGain();
+  input.gain.value = 1;
+
+  // 随距离模拟空气高频吸收
+  const airLpf = audioCtx.createBiquadFilter();
+  airLpf.type = 'lowpass';
+  const airCut = THREE.MathUtils.clamp(18000 / (1 + Math.max(0, distance) * 0.045), 3400, 18000);
+  airLpf.frequency.value = airCut;
+
+  const panner = audioCtx.createPanner();
+  panner.panningModel = 'HRTF';
+  panner.distanceModel = 'inverse';
+  panner.refDistance = 3.5;
+  panner.maxDistance = 120;
+  panner.rolloffFactor = 1.1;
+  panner.channelCount = 1;
+  panner.channelCountMode = 'explicit';
+
+  const px = worldPos ? worldPos.x : 0;
+  const py = worldPos ? worldPos.y : 1.5;
+  const pz = worldPos ? worldPos.z : -10;
+  // 必须立即写入命中点坐标（不可延迟到 startAt），防止 k-rate 量子边界在起音瞬间仍处于默认 (0,0,0) 导致左右声像反向
+  if (panner.positionX) {
+    panner.positionX.value = px;
+    panner.positionY.value = py;
+    panner.positionZ.value = pz;
+  } else if (panner.setPosition) {
+    panner.setPosition(px, py, pz);
+  }
+
+  input.connect(airLpf);
+  airLpf.connect(panner);
+  panner.connect(masterGain);
+
+  return {
+    input,
+    dispose() {
+      try { input.disconnect(); } catch (_) { /* ignore */ }
+      try { airLpf.disconnect(); } catch (_) { /* ignore */ }
+      try { panner.disconnect(); } catch (_) { /* ignore */ }
+    }
+  };
+}
 
 function decodeAudioAsset(url) {
   if (!audioCtx || decodedAudioCache.has(url) || pendingDecodes.has(url)) return;
@@ -4708,157 +5366,208 @@ function playSurfaceImpactSound(surface, worldPos, distance = 10) {
   if (vol <= 0) return;
   if (activeSurfaceImpactVoices >= MAX_SURFACE_IMPACT_VOICES) return;
 
+  updateAudioListener();
+
   const t = audioCtx.currentTime;
   const distDelay = a.impactDistanceDelay ? THREE.MathUtils.clamp(distance / 343, 0, 0.18) : 0;
   const startAt = t + distDelay;
-  const distGain = THREE.MathUtils.clamp(1 / (1 + distance * 0.055), 0.22, 1.0);
-  const gainScale = vol * distGain;
+  const isMetal = surface === 'target' || surface === 'targetHead';
+  const matVol = THREE.MathUtils.clamp(
+    isMetal ? (a.impactMetalVolume ?? 1.0) : (a.impactConcreteVolume ?? 1.0),
+    0,
+    2
+  );
+  if (matVol <= 0) return;
 
-  let panVal = 0;
-  if (worldPos) {
-    camera.getWorldPosition(_impactCamPos);
-    camera.getWorldQuaternion(_impactCamQuat);
-    _impactCamRight.set(1, 0, 0).applyQuaternion(_impactCamQuat);
-    _impactToPos.subVectors(worldPos, _impactCamPos);
-    if (_impactToPos.lengthSq() > 1e-6) {
-      _impactToPos.normalize();
-      panVal = THREE.MathUtils.clamp(_impactToPos.dot(_impactCamRight) * 0.85, -0.85, 0.85);
-    }
-  }
-
-  const bus = audioCtx.createGain();
-  bus.gain.setValueAtTime(1, startAt);
-  if (audioCtx.createStereoPanner) {
-    const panner = audioCtx.createStereoPanner();
-    panner.pan.setValueAtTime(panVal, startAt);
-    bus.connect(panner);
-    panner.connect(masterGain);
-  } else {
-    bus.connect(masterGain);
-  }
+  // 在 3D 命中点创建空间声源节点（不在玩家位置播放）
+  const spatial = createWorldPanner(worldPos, distance, startAt);
 
   activeSurfaceImpactVoices++;
-  let maxStopAt = startAt + 0.12;
-  const jitter = 1 + (Math.random() * 2 - 1) * 0.04;
+  let maxStopAt = startAt + 0.18;
 
-  if (surface === 'target' || surface === 'targetHead') {
-    const isHead = surface === 'targetHead';
-    // 金属拍击瞬态
+  const urlList = isMetal ? IMPACT_METAL_URLS : IMPACT_CONCRETE_URLS;
+  const readyUrls = urlList.filter((u) => decodedAudioCache.has(u));
+
+  if (readyUrls.length > 0) {
+    let chosenUrl;
+    if (isMetal) {
+      chosenUrl = readyUrls[metalImpactVariantCursor % readyUrls.length];
+      metalImpactVariantCursor = (metalImpactVariantCursor + 1) % readyUrls.length;
+    } else {
+      chosenUrl = readyUrls[concreteImpactVariantCursor % readyUrls.length];
+      concreteImpactVariantCursor = (concreteImpactVariantCursor + 1) % readyUrls.length;
+    }
+
+    const sampleIdx = urlList.indexOf(chosenUrl);
+    const sampleVolKey = isMetal
+      ? `impactMetalVol${sampleIdx + 1}`
+      : `impactConcreteVol${sampleIdx + 1}`;
+    const sampleVol = THREE.MathUtils.clamp(a[sampleVolKey] ?? 1.0, 0, 2);
+
+    const buf = decodedAudioCache.get(chosenUrl);
+    const offset = IMPACT_START_OFFSETS[chosenUrl] ?? 0;
+    const src = audioCtx.createBufferSource();
+    src.buffer = buf;
+    const rate = isMetal
+      ? (0.97 + Math.random() * 0.06)
+      : (0.94 + Math.random() * 0.12);
+    src.playbackRate.setValueAtTime(rate, startAt);
+
+    const gain = audioCtx.createGain();
+    // 钢靶与混凝土采样电平校准（总音量 × 材质音量 × 单音效音量）
+    const baseGain = isMetal ? 1.55 : 1.35;
+    gain.gain.setValueAtTime(vol * matVol * sampleVol * baseGain, startAt);
+
+    src.connect(gain);
+    gain.connect(spatial.input);
+
+    const playDur = Math.max(0.05, (buf.duration - offset) / rate);
+    src.start(startAt, offset);
+    maxStopAt = startAt + playDur;
+  } else {
+    // 采样尚未解码完成时的轻量程序化回退（同样定位在 3D 命中点）
+    const jitter = 1 + (Math.random() * 2 - 1) * 0.04;
     if (noiseBuffer) {
       const nSrc = audioCtx.createBufferSource();
       nSrc.buffer = noiseBuffer;
       const bp = audioCtx.createBiquadFilter();
       bp.type = 'bandpass';
-      bp.frequency.setValueAtTime((isHead ? 4200 : 2800) * jitter, startAt);
-      bp.Q.setValueAtTime(2.0, startAt);
+      bp.frequency.setValueAtTime((isMetal ? 3000 : 1500) * jitter, startAt);
+      bp.Q.setValueAtTime(isMetal ? 2.2 : 1.4, startAt);
       const ng = audioCtx.createGain();
-      const dur = isHead ? 0.022 : 0.02;
-      ng.gain.setValueAtTime((isHead ? 0.22 : 0.18) * gainScale, startAt);
-      ng.gain.exponentialRampToValueAtTime(0.001, startAt + dur);
+      ng.gain.setValueAtTime(0.35 * vol, startAt);
+      ng.gain.exponentialRampToValueAtTime(0.001, startAt + 0.04);
       nSrc.connect(bp);
       bp.connect(ng);
-      ng.connect(bus);
+      ng.connect(spatial.input);
       nSrc.start(startAt);
-      nSrc.stop(startAt + dur + 0.01);
+      nSrc.stop(startAt + 0.05);
     }
-
-    // 3 模态非谐波钢板共振
-    const modes = isHead
-      ? [
-          { f: 1480, g: 0.16, d: 0.22 },
-          { f: 2420, g: 0.12, d: 0.19 },
-          { f: 3890, g: 0.09, d: 0.18 }
-        ]
-      : [
-          { f: 980, g: 0.15, d: 0.21 },
-          { f: 1640, g: 0.11, d: 0.17 },
-          { f: 2510, g: 0.08, d: 0.14 }
-        ];
-    for (let i = 0; i < modes.length; i++) {
-      const m = modes[i];
+    if (isMetal) {
       const osc = audioCtx.createOscillator();
       const g = audioCtx.createGain();
       osc.type = 'sine';
-      osc.frequency.setValueAtTime(m.f * jitter, startAt);
-      g.gain.setValueAtTime(m.g * gainScale, startAt);
-      g.gain.exponentialRampToValueAtTime(0.0005, startAt + m.d);
+      osc.frequency.setValueAtTime(1150 * jitter, startAt);
+      g.gain.setValueAtTime(0.25 * vol, startAt);
+      g.gain.exponentialRampToValueAtTime(0.0005, startAt + 0.22);
       osc.connect(g);
-      g.connect(bus);
+      g.connect(spatial.input);
       osc.start(startAt);
-      const stopAt = startAt + m.d + 0.015;
-      osc.stop(stopAt);
-      if (stopAt > maxStopAt) maxStopAt = stopAt;
-    }
-  } else {
-    // 水泥 / 墙体 / 地面硬质表面
-    if (noiseBuffer) {
-      const nSrc = audioCtx.createBufferSource();
-      nSrc.buffer = noiseBuffer;
-      const bp = audioCtx.createBiquadFilter();
-      bp.type = 'bandpass';
-      bp.frequency.setValueAtTime((1400 + Math.random() * 800) * jitter, startAt);
-      bp.Q.setValueAtTime(1.4, startAt);
-      const ng = audioCtx.createGain();
-      ng.gain.setValueAtTime(0.24 * gainScale, startAt);
-      ng.gain.exponentialRampToValueAtTime(0.001, startAt + 0.035);
-      nSrc.connect(bp);
-      bp.connect(ng);
-      ng.connect(bus);
-      nSrc.start(startAt);
-      nSrc.stop(startAt + 0.045);
-
-      // 碎屑尾音
-      const dSrc = audioCtx.createBufferSource();
-      dSrc.buffer = noiseBuffer;
-      const hp = audioCtx.createBiquadFilter();
-      hp.type = 'highpass';
-      hp.frequency.setValueAtTime(2800, startAt);
-      const dg = audioCtx.createGain();
-      dg.gain.setValueAtTime(0.0001, startAt);
-      dg.gain.linearRampToValueAtTime(0.09 * gainScale, startAt + 0.012);
-      dg.gain.exponentialRampToValueAtTime(0.0008, startAt + 0.09);
-      dSrc.connect(hp);
-      hp.connect(dg);
-      dg.connect(bus);
-      dSrc.start(startAt, 0.02);
-      dSrc.stop(startAt + 0.1);
-      maxStopAt = Math.max(maxStopAt, startAt + 0.1);
-    }
-
-    // 低频闷响
-    const thud = audioCtx.createOscillator();
-    const tg = audioCtx.createGain();
-    thud.type = 'triangle';
-    thud.frequency.setValueAtTime(160 * jitter, startAt);
-    thud.frequency.exponentialRampToValueAtTime(55, startAt + 0.045);
-    tg.gain.setValueAtTime(0.22 * gainScale, startAt);
-    tg.gain.exponentialRampToValueAtTime(0.001, startAt + 0.048);
-    thud.connect(tg);
-    tg.connect(bus);
-    thud.start(startAt);
-    thud.stop(startAt + 0.055);
-
-    // 18% 概率极轻跳弹哨音
-    if (Math.random() < 0.18) {
-      const ric = audioCtx.createOscillator();
-      const rg = audioCtx.createGain();
-      ric.type = 'sine';
-      ric.frequency.setValueAtTime(2600 * jitter, startAt + 0.008);
-      ric.frequency.exponentialRampToValueAtTime(1400 * jitter, startAt + 0.075);
-      rg.gain.setValueAtTime(0.04 * gainScale, startAt + 0.008);
-      rg.gain.exponentialRampToValueAtTime(0.0005, startAt + 0.078);
-      ric.connect(rg);
-      rg.connect(bus);
-      ric.start(startAt + 0.008);
-      ric.stop(startAt + 0.085);
+      osc.stop(startAt + 0.24);
+      maxStopAt = startAt + 0.24;
     }
   }
 
-  const releaseMs = Math.max(20, (maxStopAt - audioCtx.currentTime) * 1000 + 20);
+  const releaseMs = Math.max(40, (maxStopAt - audioCtx.currentTime) * 1000 + 60);
   setTimeout(() => {
     activeSurfaceImpactVoices = Math.max(0, activeSurfaceImpactVoices - 1);
-    try { bus.disconnect(); } catch (_) { /* ignore */ }
+    spatial.dispose();
   }, releaseMs);
+}
+
+function playRicochetSound(worldPos, distance = 10) {
+  if (!audioCtx || !masterGain) return;
+  const a = CONFIG.audio;
+  if (!a.surfaceImpactEnabled) return;
+  const vol = Math.max(0, Math.min(2, a.surfaceImpactVolume ?? 0.85));
+  if (vol <= 0) return;
+
+  const ricVol = THREE.MathUtils.clamp(a.ricochetVolume ?? 1.0, 0, 2);
+  if (ricVol <= 0) return;
+
+  updateAudioListener();
+
+  const t = audioCtx.currentTime;
+  const distDelay = a.impactDistanceDelay ? THREE.MathUtils.clamp(distance / 343, 0, 0.18) : 0;
+  const startAt = t + distDelay;
+  const gainScale = vol * ricVol * 1.4;
+
+  const spatial = createWorldPanner(worldPos, distance, startAt);
+  const bus = spatial.input;
+
+  const jitter = 0.9 + Math.random() * 0.22;
+  const dur = 0.26 + Math.random() * 0.1;
+
+  // 1. 擦碰金属瞬态
+  if (noiseBuffer) {
+    const nSrc = audioCtx.createBufferSource();
+    nSrc.buffer = noiseBuffer;
+    const bp = audioCtx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(3600 * jitter, startAt);
+    bp.Q.setValueAtTime(3.2, startAt);
+    const ng = audioCtx.createGain();
+    ng.gain.setValueAtTime(0.24 * gainScale, startAt);
+    ng.gain.exponentialRampToValueAtTime(0.001, startAt + 0.032);
+    nSrc.connect(bp);
+    bp.connect(ng);
+    ng.connect(bus);
+    nSrc.start(startAt);
+    nSrc.stop(startAt + 0.04);
+  }
+
+  // 2. 标志性跳弹啸叫（高频下扫 + 弹头翻滚颤音）
+  const startFreq = (2700 + Math.random() * 900) * jitter;
+  const endFreq = (680 + Math.random() * 340) * jitter;
+
+  const whine = audioCtx.createOscillator();
+  const whine2 = audioCtx.createOscillator();
+  const lfo = audioCtx.createOscillator();
+  const lfoGain = audioCtx.createGain();
+  const bp = audioCtx.createBiquadFilter();
+  const wg = audioCtx.createGain();
+
+  whine.type = 'sawtooth';
+  whine.frequency.setValueAtTime(startFreq, startAt);
+  whine.frequency.exponentialRampToValueAtTime(endFreq, startAt + dur);
+
+  whine2.type = 'sine';
+  whine2.frequency.setValueAtTime(startFreq * 1.48, startAt);
+  whine2.frequency.exponentialRampToValueAtTime(endFreq * 1.25, startAt + dur * 0.85);
+
+  lfo.type = 'sine';
+  lfo.frequency.setValueAtTime(28 + Math.random() * 14, startAt);
+  lfoGain.gain.setValueAtTime(95, startAt);
+  lfo.connect(lfoGain);
+  lfoGain.connect(whine.frequency);
+
+  bp.type = 'bandpass';
+  bp.frequency.setValueAtTime(startFreq * 0.95, startAt);
+  bp.frequency.exponentialRampToValueAtTime(endFreq * 1.1, startAt + dur);
+  bp.Q.setValueAtTime(4.5, startAt);
+
+  wg.gain.setValueAtTime(0.001, startAt);
+  wg.gain.linearRampToValueAtTime(0.22 * gainScale, startAt + 0.012);
+  wg.gain.exponentialRampToValueAtTime(0.0005, startAt + dur);
+
+  whine.connect(bp);
+  whine2.connect(bp);
+  bp.connect(wg);
+  wg.connect(bus);
+
+  whine.start(startAt);
+  whine2.start(startAt);
+  lfo.start(startAt);
+  whine.stop(startAt + dur + 0.02);
+  whine2.stop(startAt + dur + 0.02);
+  lfo.stop(startAt + dur + 0.02);
+
+  // 3. 高频清脆反弹泛音
+  const ping = audioCtx.createOscillator();
+  const pg = audioCtx.createGain();
+  ping.type = 'sine';
+  ping.frequency.setValueAtTime(4600 * jitter, startAt);
+  ping.frequency.exponentialRampToValueAtTime(1750 * jitter, startAt + 0.13);
+  pg.gain.setValueAtTime(0.11 * gainScale, startAt);
+  pg.gain.exponentialRampToValueAtTime(0.0005, startAt + 0.14);
+  ping.connect(pg);
+  pg.connect(bus);
+  ping.start(startAt);
+  ping.stop(startAt + 0.15);
+
+  setTimeout(() => {
+    spatial.dispose();
+  }, Math.max(40, (startAt + dur - audioCtx.currentTime) * 1000 + 60));
 }
 
 /* =====================================================================
@@ -5113,6 +5822,23 @@ fVmAdsPos.add(CONFIG.viewmodel, 'viewmodelAdsPosX', -0.5, 0.5, 0.001).name('开�
 fVmAdsPos.add(CONFIG.viewmodel, 'viewmodelAdsPosY', -0.5, 0.5, 0.001).name('开镜位置 Y (m)');
 fVmAdsPos.add(CONFIG.viewmodel, 'viewmodelAdsPosZ', -0.5, 0.5, 0.001).name('开镜位置 Z (m)');
 fVmAdsPos.open();
+const fVmVisRot = fViewmodel.addFolder('Viewmodel 视觉旋转 (仅视觉)');
+fVmVisRot.add(CONFIG.viewmodel, 'visualRotPitch', -45, 45, 0.1).name('俯仰 Pitch (°)');
+fVmVisRot.add(CONFIG.viewmodel, 'visualRotYaw', -45, 45, 0.1).name('偏航 Yaw (°)');
+fVmVisRot.add(CONFIG.viewmodel, 'visualRotRoll', -45, 45, 0.1).name('滚转 Roll (°)');
+fVmVisRot.add(CONFIG.viewmodel, 'visualRotAdsReset').name('开镜时归零');
+fVmVisRot.open();
+const fVmHands = fViewmodel.addFolder('第一人称双手与手臂');
+fVmHands.add(CONFIG.viewmodel, 'showHands').name('显示第一人称双手');
+fVmHands.add(CONFIG.viewmodel, 'handScale', 0.5, 2.0, 0.05).name('手掌大小倍率');
+fVmHands.add(CONFIG.viewmodel, 'armScale', 0.5, 2.0, 0.05).name('手臂粗细倍率');
+fVmHands.add(CONFIG.viewmodel, 'leftArmOriginX', -0.8, 0.2, 0.01).name('左臂起点 X (m)');
+fVmHands.add(CONFIG.viewmodel, 'leftArmOriginY', -0.6, 0.2, 0.01).name('左臂起点 Y (m)');
+fVmHands.add(CONFIG.viewmodel, 'leftArmOriginZ', -0.3, 0.8, 0.01).name('左臂起点 Z (m)');
+fVmHands.add(CONFIG.viewmodel, 'rightArmOriginX', -0.2, 0.8, 0.01).name('右臂起点 X (m)');
+fVmHands.add(CONFIG.viewmodel, 'rightArmOriginY', -0.6, 0.2, 0.01).name('右臂起点 Y (m)');
+fVmHands.add(CONFIG.viewmodel, 'rightArmOriginZ', -0.2, 0.9, 0.01).name('右臂起点 Z (m)');
+fVmHands.close();
 const fVmKick = fViewmodel.addFolder('后座位移三轴');
 fVmKick.add(CONFIG.viewmodel, 'kickX', -0.15, 0.15, 0.0001).name('位移 X (m)');
 fVmKick.add(CONFIG.viewmodel, 'viewmodelKickXMult', 0, 2, 0.001).name('X 倍率');
@@ -5296,9 +6022,21 @@ fAudio.add(CONFIG.audio, 'hitVolume', 0, 1, 0.05).name('命中音量');
 fAudio.add(CONFIG.audio, 'headshotEnabled').name('爆头音开关');
 fAudio.add(CONFIG.audio, 'headshotVolume', 0, 1, 0.05).name('爆头音量');
 fAudio.add(CONFIG.audio, 'surfaceImpactEnabled').name('材质弹着音开关');
-fAudio.add(CONFIG.audio, 'surfaceImpactVolume', 0, 2, 0.05).name('材质弹着音量');
+fAudio.add(CONFIG.audio, 'surfaceImpactVolume', 0, 2, 0.05).name('材质弹着总音量');
 fAudio.add(CONFIG.audio, 'impactDistanceDelay').name('弹着声速延迟');
 fAudio.add(CONFIG.audio, 'hitComboPitch').name('连中音高递增');
+const fImpactAudio = fAudio.addFolder('弹着材质与单音效音量');
+fImpactAudio.add(CONFIG.audio, 'impactMetalVolume', 0, 2, 0.05).name('钢靶总音量');
+fImpactAudio.add(CONFIG.audio, 'impactMetalVol1', 0, 2, 0.05).name('钢靶音效 #1 音量');
+fImpactAudio.add(CONFIG.audio, 'impactMetalVol2', 0, 2, 0.05).name('钢靶音效 #2 音量');
+fImpactAudio.add(CONFIG.audio, 'impactMetalVol3', 0, 2, 0.05).name('钢靶音效 #3 音量');
+fImpactAudio.add(CONFIG.audio, 'impactMetalVol4', 0, 2, 0.05).name('钢靶音效 #4 音量');
+fImpactAudio.add(CONFIG.audio, 'impactConcreteVolume', 0, 2, 0.05).name('混凝土总音量');
+fImpactAudio.add(CONFIG.audio, 'impactConcreteVol1', 0, 2, 0.05).name('混凝土音效 #1 音量');
+fImpactAudio.add(CONFIG.audio, 'impactConcreteVol2', 0, 2, 0.05).name('混凝土音效 #2 音量');
+fImpactAudio.add(CONFIG.audio, 'impactConcreteVol3', 0, 2, 0.05).name('混凝土音效 #3 音量');
+fImpactAudio.add(CONFIG.audio, 'ricochetVolume', 0, 2, 0.05).name('跳弹音效音量');
+fImpactAudio.close();
 fAudio.close();
 
 const fImpact = gui.addFolder('Impact (打击反馈)');
@@ -5313,6 +6051,19 @@ fImpact.add(CONFIG.impact, 'tracerWidth', 0.008, 0.08, 0.002).name('曳光宽度
 fImpact.add(CONFIG.impact, 'tracerDistScale', 0, 3, 0.1).name('远距宽度补偿');
 fImpact.add(CONFIG.impact, 'tracerOpacity', 0.1, 1.0, 0.05).name('曳光不透明度');
 fImpact.add(CONFIG.impact, 'tracerFadeMs', 0, 150, 5).name('命中余晖 (ms)');
+fImpact.add(CONFIG.impact, 'trailEnabled').name('子弹尾迹开关');
+fImpact.add(CONFIG.impact, 'trailWidth', 0.004, 0.05, 0.002).name('尾迹宽度 (m)');
+fImpact.add(CONFIG.impact, 'trailOpacity', 0.05, 1.0, 0.05).name('尾迹不透明度');
+fImpact.add(CONFIG.impact, 'trailFadeMs', 50, 600, 10).name('尾迹消散 (ms)');
+fImpact.add(CONFIG.impact, 'ricochetEnabled').name('大角度跳弹开关');
+fImpact.add(CONFIG.impact, 'ricochetMinAngle', 30, 85, 1).name('跳弹最小入射角 (°)');
+const fTargets = fImpact.addFolder('靶标尺寸与移动靶减速');
+fTargets.add(CONFIG.impact, 'targetBodyWidth', 0.4, 2.5, 0.05).name('靶身宽度倍率');
+fTargets.add(CONFIG.impact, 'targetBodyHeight', 0.4, 2.5, 0.05).name('靶身高度倍率');
+fTargets.add(CONFIG.impact, 'targetHeadSize', 0.4, 2.5, 0.05).name('头部尺寸倍率');
+fTargets.add(CONFIG.impact, 'movingTargetSlowMult', 0, 1, 0.05).name('移动靶命中减速倍率');
+fTargets.add(CONFIG.impact, 'movingTargetSlowMs', 100, 3000, 50).name('减速持续时长 (ms)');
+fTargets.close();
 fImpact.close();
 
 function deepAssign(target, source) {
@@ -6043,6 +6794,11 @@ function applySpreadToRay() {
   raycaster.ray.direction.copy(spreadDir);
 }
 
+const ricochetRaycaster = new THREE.Raycaster();
+const _ricDir = new THREE.Vector3();
+const _ricOrigin = new THREE.Vector3();
+const _ricEnd = new THREE.Vector3();
+
 function hitscan() {
   updateAimRay();
   applySpreadToRay();
@@ -6050,6 +6806,7 @@ function hitscan() {
   if (!hits.length) {
     _trEnd.copy(raycaster.ray.origin).addScaledVector(raycaster.ray.direction, 90);
     spawnTracer(raycaster.ray.origin, raycaster.ray.direction, _trEnd);
+    spawnBulletTrail(raycaster.ray.origin, raycaster.ray.direction, _trEnd);
     return;
   }
 
@@ -6057,20 +6814,74 @@ function hitscan() {
   const normal = hit.face
     ? hit.face.normal.clone().transformDirection(hit.object.matrixWorld)
     : new THREE.Vector3(0, 1, 0);
+  if (normal.dot(raycaster.ray.direction) > 0) normal.negate();
 
-  spawnTracer(raycaster.ray.origin, raycaster.ray.direction, hit.point);
+  const tracerInfo = spawnTracer(raycaster.ray.origin, raycaster.ray.direction, hit.point);
+  spawnBulletTrail(raycaster.ray.origin, raycaster.ray.direction, hit.point);
   spawnHole(hit.point, normal, hit.object);
 
   const ud = hit.object.userData;
   const surface = (ud && ud.surface) || 'wall';
   spawnImpactVfx(hit.point, normal, raycaster.ray.direction, surface);
+
+  // 计算入射角（与表面法线的夹角）：大角度入射触发对称跳弹
+  const cosInc = THREE.MathUtils.clamp(-raycaster.ray.direction.dot(normal), 0, 1);
+  const incidentDeg = THREE.MathUtils.radToDeg(Math.acos(cosInc));
+  const minRicAngle = THREE.MathUtils.clamp(CONFIG.impact.ricochetMinAngle ?? 60, 30, 85);
+  const isRicochet = !!CONFIG.impact.ricochetEnabled && incidentDeg >= minRicAngle;
+
   playSurfaceImpactSound(surface, hit.point, hit.distance);
+  if (isRicochet) {
+    playRicochetSound(hit.point, hit.distance);
+  }
 
   if (ud && ud.isTarget) {
     const isHead = !!ud.isHead;
     flashTarget(hit.object);
+    if (ud.movingTarget) triggerMovingTargetSlow(ud.movingTarget);
     showHitmarker(isHead);
     playHitSound(isHead);
+  }
+
+  if (isRicochet) {
+    _ricDir.copy(raycaster.ray.direction).reflect(normal).normalize();
+    _ricOrigin.copy(hit.point).addScaledVector(normal, 0.02);
+    ricochetRaycaster.set(_ricOrigin, _ricDir);
+    const ricHits = ricochetRaycaster.intersectObjects(collidables, false);
+
+    if (ricHits.length) {
+      const ricHit = ricHits[0];
+      _ricEnd.copy(ricHit.point);
+      spawnBulletTrailSegment(hit.point, _ricEnd);
+      if (tracerInfo) {
+        spawnRicochetTracer(hit.point, _ricEnd, tracerInfo, raycaster.ray.origin);
+      }
+
+      const ricNormal = ricHit.face
+        ? ricHit.face.normal.clone().transformDirection(ricHit.object.matrixWorld)
+        : new THREE.Vector3(0, 1, 0);
+      if (ricNormal.dot(_ricDir) > 0) ricNormal.negate();
+
+      spawnHole(ricHit.point, ricNormal, ricHit.object);
+      const ricUd = ricHit.object.userData;
+      const ricSurface = (ricUd && ricUd.surface) || 'wall';
+      spawnImpactVfx(ricHit.point, ricNormal, _ricDir, ricSurface);
+      playSurfaceImpactSound(ricSurface, ricHit.point, hit.distance + ricHit.distance);
+
+      if (ricUd && ricUd.isTarget) {
+        const isHead = !!ricUd.isHead;
+        flashTarget(ricHit.object);
+        if (ricUd.movingTarget) triggerMovingTargetSlow(ricUd.movingTarget);
+        showHitmarker(isHead);
+        playHitSound(isHead);
+      }
+    } else {
+      _ricEnd.copy(_ricOrigin).addScaledVector(_ricDir, 90);
+      spawnBulletTrailSegment(hit.point, _ricEnd);
+      if (tracerInfo) {
+        spawnRicochetTracer(hit.point, _ricEnd, tracerInfo, raycaster.ray.origin);
+      }
+    }
   }
 }
 
@@ -6640,6 +7451,7 @@ function updateViewmodelTails(dt) {
 }
 
 function update(dt) {
+  applyTargetDimensions();
   updateMovingTargets(dt);
   const crouching = isCrouchHeld();
 
@@ -6946,6 +7758,7 @@ function update(dt) {
     camera.updateProjectionMatrix();
   }
   updateViewmodelCamera();
+  updateAudioListener();
   if (CONFIG.viewmodel.sightHeight !== lastAppliedSightHeight ||
       (CONFIG.viewmodel.sightOffsetY || 0) !== lastAppliedSightOffsetY ||
       (CONFIG.viewmodel.sightOffsetZ || 0) !== lastAppliedSightOffsetZ) {
@@ -7090,6 +7903,14 @@ function update(dt) {
     THREE.MathUtils.lerp(hipRot.y, 0, adsT) + kickY,
     THREE.MathUtils.lerp(hipRot.z, 0, adsT) + kickZ
   );
+  // 纯视觉旋转仅施加在子节点 gunVisual 上，不改变 gun.matrixWorld（腰射/瞄准射线等源不受影响）
+  const visRotScale = CONFIG.viewmodel.visualRotAdsReset ? (1 - adsT) : 1;
+  gunVisual.rotation.set(
+    THREE.MathUtils.degToRad(CONFIG.viewmodel.visualRotPitch || 0) * visRotScale,
+    THREE.MathUtils.degToRad(CONFIG.viewmodel.visualRotYaw || 0) * visRotScale,
+    THREE.MathUtils.degToRad(CONFIG.viewmodel.visualRotRoll || 0) * visRotScale
+  );
+  updateFpsHandsTransform();
 
   /* ---- 12.10 枪口火光、火星、抛壳、枪机、积热与烟雾 ---- */
   if (muzzleTimer > 0) {
@@ -7113,6 +7934,7 @@ function update(dt) {
   updateSmoke(dt);
   updateImpactVfx(dt);
   updateTracers(dt);
+  updateBulletTrails(dt);
 
   /* ---- 12.11 靶标闪白恢复 ---- */
   const nowMs = performance.now();

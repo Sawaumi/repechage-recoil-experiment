@@ -189,6 +189,19 @@ AR (JE) 的出厂默认（`DEFAULT_CONFIG`）：
     "viewmodelAdsPosX": 0,
     "viewmodelAdsPosY": 0,
     "viewmodelAdsPosZ": 0.15,
+    "visualRotPitch": 0,
+    "visualRotYaw": 0,
+    "visualRotRoll": 0,
+    "visualRotAdsReset": true,
+    "showHands": true,
+    "handScale": 1,
+    "armScale": 1,
+    "leftArmOriginX": -0.34,
+    "leftArmOriginY": -0.22,
+    "leftArmOriginZ": 0.14,
+    "rightArmOriginX": 0.16,
+    "rightArmOriginY": -0.22,
+    "rightArmOriginZ": 0.42,
     "kickX": 0,
     "kickY": 0,
     "kickZ": 0.0432,
@@ -291,6 +304,16 @@ AR (JE) 的出厂默认（`DEFAULT_CONFIG`）：
     "headshotVolume": 1,
     "surfaceImpactEnabled": true,
     "surfaceImpactVolume": 0.85,
+    "impactMetalVolume": 1,
+    "impactMetalVol1": 1,
+    "impactMetalVol2": 1,
+    "impactMetalVol3": 1,
+    "impactMetalVol4": 1,
+    "impactConcreteVolume": 1,
+    "impactConcreteVol1": 1,
+    "impactConcreteVol2": 1,
+    "impactConcreteVol3": 1,
+    "ricochetVolume": 1,
     "impactDistanceDelay": true,
     "hitComboPitch": true
   },
@@ -750,12 +773,14 @@ raycaster.setFromCamera(rayTarget, camera)
     - 靶标头部（`targetHead`）：约 `0.10m` 深黑弹孔 + 醒目橙红灼痕与金属崩边；
     - 命中静态/移动靶标时通过 `hit.object.attach()` 附着到靶标网格，随移动靶同步移动。
   - 靶标命中：`emissive` 闪白（强度 1.6，80ms 恢复）；Hitmarker 显示 120ms（躯干白、爆头红并放大 1.3）；
-  - 命中音效：普通与爆头均采用三层合成（瞬态噪声 + 冲击底托 + 确认音头）并支持连中音高递增（`hitComboPitch`）；每次有效命中同时触发基于 `userData.surface` 的表面材质弹着音（水泥 / 钢靶躯干 / 钢靶头部，带空间左右声像、距离衰减与可选声速延迟）。
-  - 受击粒子（`CONFIG.impact.particlesEnabled`）：命中时按 `userData.surface` 在世界空间（layer 0）生成对应粒子爆发，受 `particleScale` 缩放；主迸发轴由表面法线与子弹反射方向按 `particleDirLerp`（`0` = 纯法线，`1` = 纯入射反射角）线性插值归一化合成：
+  - 命中音效：普通与爆头提示音（HUD 侧）采用三层合成并支持连中音高递增（`hitComboPitch`）；表面弹着音（`playSurfaceImpactSound`）与跳弹音（`playRicochetSound`）通过 `AudioListener`（每帧同步相机位置与朝向）+ `PannerNode`（HRTF 3D 点声源 + 距离反比衰减 + 空气高频吸收低通 + 可选声速延迟）直接锚定在 3D 命中点世界坐标播放（不在玩家处播放）；钢靶（躯干/头部通用）轮播 4 份钢板命中实录 `audio/impact_metal_01..04.wav`，墙面与地面轮播 3 份 Sonniss GDC 混凝土/岩石弹着实录 `audio/impact_concrete_01..03.wav`。
+  - 受击粒子（`CONFIG.impact.particlesEnabled`）：命中时按 `userData.surface` 在世界空间（layer 0）生成对应粒子爆发，受 `particleScale` 缩放；法线自动对齐至子弹入射侧，按入射角做同角镜面反射 `R = I - 2(I·N)N`，再在 `N → R` 平面内按 `particleDirLerp`（`0` = 纯法线，`1` = 纯同角反射）做等角插值合成主迸发轴，并对穿透受击平面的粒子速度分量反射回表面上方以防斜射时粒子钻入墙体/地面：
     - 地面 / 墙体（`floor` / `wall`）：沿合成方向锥形迸发 6–10 粒灰暗水泥碎屑 + 2–3 粒微弱跳弹火星 + 2–3 团扩散粉尘云（复用 `smokeTextures`）+ 短促接触闪光（`24ms`）；
     - 钢靶躯干（`target`）：沿合成方向溅射 8–12 粒亮橙/金黄火星 + 1 团轻烟 + 暖金接触闪光（`35ms`）；
     - 钢靶头部（`targetHead`）：高密度 12–18 粒白金/橘红火星爆发 + 1 团轻烟 + 醒目白橘接触闪光（`48ms`）。
-  - 子弹曳光（`CONFIG.impact.tracerEnabled`）：每 `tracerEveryN` 发在世界空间生成一条面向相机的高对比度渐变光带（对象池 16 条，白热核心 + 橙金外晕，在明亮墙面与暗色靶标上均清晰可见）；起点每帧实时同步至当前枪口在世界相机中的投影位置（消除平移/转身时的视差滞后），全程以恒定物理速度 `tracerSpeed`（m/s）沿弹道飞向落点（或 `90m` 远端），拖尾长度为 `tracerLength`（m），命中后保留 `tracerFadeMs` 余晖；宽度结合 `tracerWidth` 与随距离补偿项 `tracerDistScale`，保证近距干脆利落、远距依然清晰可视。
+  - 子弹曳光（`CONFIG.impact.tracerEnabled`）：每 `tracerEveryN` 发在世界空间生成一条面向相机的高对比度红色自发光渐变光带（对象池 16 条，`AdditiveBlending` + `toneMapped: false`，红白炽热核心 + 鲜红外晕）；起点每帧实时同步至当前枪口在世界相机中的投影位置（消除平移/转身时的视差滞后），全程以恒定物理速度 `tracerSpeed`（m/s）沿弹道飞向落点（或 `90m` 远端），拖尾长度为 `tracerLength`（m），命中后保留 `tracerFadeMs` 余晖；宽度结合 `tracerWidth` 与随距离补偿项 `tracerDistScale`，保证近距干脆利落、远距依然清晰可视。
+  - 子弹尾迹（`CONFIG.impact.trailEnabled`）：独立于曳光，每次开火必生成一条覆盖枪口到命中点的柔和灰白空气扰动尾迹（对象池 24 条，`NormalBlending`，随 `trailFadeMs` 渐隐）。
+  - 大角度跳弹（`CONFIG.impact.ricochetEnabled`）：当入射角（与表面法线夹角）`>= ricochetMinAngle`（默认 `60°`）时触发对称镜面跳弹 `R = I - 2(I·N)N`，播放专属空间化跳弹啸叫音效 `playRicochetSound()`，沿反射方向发射二次射线并生成第二条 `bulletTrail` 尾迹；若该发子弹本身带有曳光，则在首段曳光抵达反弹点时无缝衔接第二段跳弹曳光（完全沿用速度、长度、宽度、不透明度与余晖属性，且起点固定在反弹点不跟随枪口）；二次命中目标或墙面时同步触发弹孔、受击粒子、表面弹着音与靶标命中反馈。
 
 ### 9.1 实际预测命中点（HUD）
 
@@ -769,9 +794,9 @@ raycaster.setFromCamera(rayTarget, camera)
 
 ## 10. 场景
 
-- 天空：Canvas 垂直渐变 `#eef5fd → #cfdeef → #a7bacf`，作为 `scene.background`。
-- 雾：`Fog(0xc3d3e4, 30, 95)`。
-- 灯光：半球光 `0xcfe0ff / 0x2a1f18` 强度 2.0；方向光 `0xfff2e0` 强度 3.2（位置 `(6,14,-4)`）；补光 `0x8fb6ff` 强度 1.0（位置 `(-9,7,10)`）。
+- 天空与傍晚半亮光照：等距柱状渐变傍晚天空盒（`#182440 → #2d3f63 → #946652 → #14171e`）作为 `scene.background`，并通过 `PMREMGenerator` 生成 `scene.environment` 环境反射贴图，使高金属度枪模与场景随天空光照响应。
+- 雾：`Fog(0x262c3b, 35, 115)`。
+- 灯光：傍晚半球光 `0x8aa4d6 / 0x2b2420` 强度 0.95；傍晚低角度暖色方向光 `0xffb478` 强度 1.35（位置 `(14,7,-12)`）；暮色冷补光 `0x6d8cc4` 强度 0.55（位置 `(-10,8,10)`）；靶区上方（`z = -10 / -20 / -28`）设置 3 盏 `SpotLight` 射灯照亮静态靶与移动靶区域；所有自然光与射灯均开启 `VIEWMODEL_LAYER`，确保枪模实时接收场景光照更新。
 - 地面：30×30 网格地板 + `z = -24` 延伸段 30×18；Canvas 生成深灰网格纹理（底色 `#272c33`）。
 - 墙面（白色调）：后墙 `0xe8e8e8`、两侧 `0xe3e3e3`、前墙 `0xdedede`；高度 6m。
 - 侧墙灯带：`0x2f5f84` 细长发光条。
@@ -811,7 +836,7 @@ raycaster.setFromCamera(rayTarget, camera)
   - `boltFoleyEnabled` / `boltFoleyVolume` / `boltFoleyDelayMs`：枪机运转 Foley 层开关、音量倍率与延迟（ms）；
   - `hitEnabled` / `hitVolume`：普通命中音开关与音量；
   - `headshotEnabled` / `headshotVolume`：爆头音开关与音量（三层同倍率）；
-  - `surfaceImpactEnabled` / `surfaceImpactVolume`：表面材质弹着音开关与音量（`0–2`）；
+  - `surfaceImpactEnabled` / `surfaceImpactVolume`：表面材质弹着音开关与总音量（`0–2`）；子分组「弹着材质与单音效音量」提供各材质音量（`impactMetalVolume` / `impactConcreteVolume` / `ricochetVolume`）与各采样独立音量（`impactMetalVol1..4`、`impactConcreteVol1..3`），最终增益按「总音量 × 材质音量 × 单音效音量」叠加；
   - `impactDistanceDelay` / `hitComboPitch`：弹着声速延迟开关与连中音高递增开关；
   - 开关关闭或音量为 0 时直接不创建对应层音频节点。
 
@@ -899,6 +924,15 @@ raycaster.setFromCamera(rayTarget, camera)
 | `viewmodelAdsPosX` | 开镜位置 X (m) | -0.5 | 0.5 | 0.001 |
 | `viewmodelAdsPosY` | 开镜位置 Y (m) | -0.5 | 0.5 | 0.001 |
 | `viewmodelAdsPosZ` | 开镜位置 Z (m) | -0.5 | 0.5 | 0.001 |
+| `visualRotPitch` | 视觉旋转 俯仰 Pitch (°) | -45 | 45 | 0.1 |
+| `visualRotYaw` | 视觉旋转 偏航 Yaw (°) | -45 | 45 | 0.1 |
+| `visualRotRoll` | 视觉旋转 滚转 Roll (°) | -45 | 45 | 0.1 |
+| `visualRotAdsReset` | 视觉旋转 开镜时归零 | — | — | 复选框 |
+| `showHands` | 显示第一人称双手 | — | — | 复选框 |
+| `handScale` | 手掌大小倍率 | 0.5 | 2.0 | 0.05 |
+| `armScale` | 手臂粗细倍率 | 0.5 | 2.0 | 0.05 |
+| `leftArmOriginX` / `Y` / `Z` | 左臂起点 X / Y / Z (m) | -0.8~0.2 / -0.6~0.2 / -0.3~0.8 | — | 0.01 |
+| `rightArmOriginX` / `Y` / `Z` | 右臂起点 X / Y / Z (m) | -0.2~0.8 / -0.6~0.2 / -0.2~0.9 | — | 0.01 |
 | `kickX` | 位移 X (m) | -0.15 | 0.15 | 0.0001 |
 | `kickY` | 位移 Y (m) | -0.15 | 0.15 | 0.0001 |
 | `kickZ` | 位移 Z (m) | 0.0 | 0.15 | 0.0001 |
@@ -1049,7 +1083,12 @@ raycaster.setFromCamera(rayTarget, camera)
 | `headshotEnabled` | 爆头音开关 | — | — | 复选框 |
 | `headshotVolume` | 爆头音量 | 0 | 1 | 0.05 |
 | `surfaceImpactEnabled` | 材质弹着音开关 | — | — | 复选框 |
-| `surfaceImpactVolume` | 材质弹着音量 | 0 | 2 | 0.05 |
+| `surfaceImpactVolume` | 材质弹着总音量 | 0 | 2 | 0.05 |
+| `impactMetalVolume` | 钢靶总音量 | 0 | 2 | 0.05 |
+| `impactMetalVol1`–`4` | 钢靶音效 #1–#4 音量 | 0 | 2 | 0.05 |
+| `impactConcreteVolume` | 混凝土总音量 | 0 | 2 | 0.05 |
+| `impactConcreteVol1`–`3` | 混凝土音效 #1–#3 音量 | 0 | 2 | 0.05 |
+| `ricochetVolume` | 跳弹音效音量 | 0 | 2 | 0.05 |
 | `impactDistanceDelay` | 弹着声速延迟 | — | — | 复选框 |
 | `hitComboPitch` | 连中音高递增 | — | — | 复选框 |
 
@@ -1068,6 +1107,17 @@ raycaster.setFromCamera(rayTarget, camera)
 | `tracerDistScale` | 远距宽度补偿 | 0 | 3 | 0.1 |
 | `tracerOpacity` | 曳光不透明度 | 0.1 | 1.0 | 0.05 |
 | `tracerFadeMs` | 命中余晖 (ms) | 0 | 150 | 5 |
+| `trailEnabled` | 子弹尾迹开关 | — | — | 复选框 |
+| `trailWidth` | 尾迹宽度 (m) | 0.004 | 0.05 | 0.002 |
+| `trailOpacity` | 尾迹不透明度 | 0.05 | 1.0 | 0.05 |
+| `trailFadeMs` | 尾迹消散 (ms) | 50 | 600 | 10 |
+| `ricochetEnabled` | 大角度跳弹开关 | — | — | 复选框 |
+| `ricochetMinAngle` | 跳弹最小入射角 (°) | 30 | 85 | 1 |
+| `targetBodyWidth` | 靶身宽度倍率 | 0.4 | 2.5 | 0.05 |
+| `targetBodyHeight` | 靶身高度倍率 | 0.4 | 2.5 | 0.05 |
+| `targetHeadSize` | 头部尺寸倍率 | 0.4 | 2.5 | 0.05 |
+| `movingTargetSlowMult` | 移动靶命中减速倍率 | 0 | 1 | 0.05 |
+| `movingTargetSlowMs` | 减速持续时长 (ms) | 100 | 3000 | 50 |
 
 - `holoFollowsBullet` 未勾选：子弹按权重追全息红点（原逻辑）。
 - `holoFollowsBullet` 勾选：腰射保持原逻辑；开镜弹着点由 `impactFollowScreen` 在枪身枪管（0）与屏幕中心（1）之间混合；`holoBulletFollow` 控制全息准星整体跟随弹着点的权重（0 = 枪身基准，1 = 完全跟随）。

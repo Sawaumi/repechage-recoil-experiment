@@ -21,3 +21,11 @@
   - **Pack:** *Sonniss GDC 2020 Free Game Audio Bundle* — *SculpTunes: Cartridges & Casings Shell*
   - **Source:** https://sonniss.com/gameaudiogdc (Internet Archive mirror: `sonniss-gdc-2020-game-audio-bundle-normalized`)
   - **License:** Sonniss GDC Royalty-Free License (free for commercial and non-commercial projects, no attribution required; AI/ML training prohibited).
+
+- **`impact_concrete_01..03.wav`** (48 kHz, 24-bit stereo PCM, 0.37–1.26s, 3 concrete/rock bullet impact takes: `Bullet rock Impact 4.wav`, `Bullet Impact 16 - Light Version.wav`, `Bullet Impact 22.wav`)
+  - **Pack:** *Sonniss GDC 2018 & 2020 Free Game Audio Bundles* — *Olivier Girardot: Hand Guns Sound Effects Pack / Guns & Explosions*
+  - **Source:** https://sonniss.com/gameaudiogdc (Internet Archive mirrors: `sonniss-gdc-2020-game-audio-bundle-normalized` & `sonniss-gdc-2018-game-audio-bundle-normalized`)
+  - **License:** Sonniss GDC Royalty-Free License (free for commercial and non-commercial projects, no attribution required; AI/ML training prohibited).
+
+- **`impact_metal_01..04.wav`** (48 kHz, 32-bit float stereo WAV, 0.92–1.61s, 4 steel plate target impact takes)
+  - **Source:** User-provided steel plate impact samples for target hits.
