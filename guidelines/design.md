@@ -183,9 +183,9 @@ AR (JE) 的出厂默认（`DEFAULT_CONFIG`）：
   "viewmodel": {
     "recoilEnabled": true,
     "accumulateRecoil": true,
-    "viewmodelPosX": -0.144,
-    "viewmodelPosY": -0.014,
-    "viewmodelPosZ": 0.09,
+    "viewmodelPosX": -0.13,
+    "viewmodelPosY": 0.044,
+    "viewmodelPosZ": 0.174,
     "viewmodelAdsPosX": 0,
     "viewmodelAdsPosY": 0,
     "viewmodelAdsPosZ": 0.13,
