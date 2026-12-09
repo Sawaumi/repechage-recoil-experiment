@@ -274,10 +274,10 @@ const DEFAULT_CONFIG = {
     firingMovePenaltyDuration: 250, // 开火惩罚持续时间（ms）
     accel: 65, // 起步加速度
     friction: 11, // 地面摩擦力（高摩擦保证急停干脆）
-    standHeight: 1.7, // 站立相机高度
+    standHeight: 1.83, // 站立相机高度
     crouchHeight: 1.1, // 下蹲相机高度
     crouchLerpSpeed: 14, // 下蹲过渡速度
-    strafeTiltMax: 0.02, // 左右平移相机 Z 轴倾斜弧度 (~1.15°)
+    strafeTiltMax: 0.004, // 左右平移相机 Z 轴倾斜弧度 (~1.15°)
     strafeTiltSpeed: 10
   },
   aim: {
@@ -287,15 +287,15 @@ const DEFAULT_CONFIG = {
     adsLerpSpeed: 10, // 开镜速度（基准）
     adsRaiseSpeedMult: 1, // 开镜（抬枪）速度倍率
     adsLowerSpeedMult: 1, // 关镜（收枪）速度倍率
-    adsFastSpeedMult: 2, // 快速段速度倍率
-    adsSlowSpeedMult: 0.8, // 慢速段速度倍率
+    adsFastSpeedMult: 2.518, // 快速段速度倍率
+    adsSlowSpeedMult: 0.696, // 慢速段速度倍率
     adsSegmentPos: 0.7, // 快速段结束位置（0-1，开镜/关镜对称）
     adsMode: "toggle", // 开镜模式：hold = 按住右键，toggle = 按一下切换
     holoFollowsBullet: true, // false = 子弹追全息准星；true = 开镜时全息准星追弹着点（腰射不变）
     holoBulletFollow: 1, // 全息准星跟随权重：默认模式=子弹追瞄点；跟随模式=准星追弹着点 (0 = 枪身, 1 = 完全跟随)
     impactFollowScreen: 1, // 弹着点跟随屏幕中心权重：0 = 枪身枪管, 1 = 屏幕中心
-    centerOffsetPitchRatio: 0.176, // 中心点偏移：俯仰比例（viewmodel 俯仰 → 弹着点 NDC）
-    centerOffsetRollRatio: 0.028, // 中心点偏移：滚转比例（viewmodel 滚转 → 弹着点 NDC）
+    centerOffsetPitchRatio: 0.382, // 中心点偏移：俯仰比例（viewmodel 俯仰 → 弹着点 NDC）
+    centerOffsetRollRatio: 0.009, // 中心点偏移：滚转比例（viewmodel 滚转 → 弹着点 NDC）
     centerOffsetPitchAttackTime: 30, // 中心点偏移：俯仰启动时长 (ms)
     centerOffsetRollAttackTime: 30, // 中心点偏移：滚转启动时长 (ms)
     centerOffsetReturnTime: 217, // 中心点偏移回归时长 (ms)
@@ -321,12 +321,12 @@ const DEFAULT_CONFIG = {
     enabled: true, // 总开关：视角后坐
     rpm: 600, // 射速 (发/分钟)
     fireMode: "auto", // 开火模式：auto = 按住连发，semi = 每次点击一发
-    firstShotMult: 1.3, // 首发射击后坐力倍率
+    firstShotMult: 1, // 首发射击后坐力倍率
     verticalKick: 0.0089, // 单发垂直上跳 (rad)
     verticalRandom: 0.0003, // 垂直随机量 (rad，叠加在 verticalKick 上)
     horizontalRange: 0, // 单发水平随机偏移幅度 (rad)
     horizontalFixed: -0.013, // 固定水平后坐 (rad，带符号)
-    kickSnappiness: 5, // 后坐力注入速度（越大越脆）
+    kickSnappiness: 25, // 后坐力注入速度（越大越脆）
     recoveryDelay: 160, // 停火后开始回正的延迟 (ms)
     recoverySpeed: 11.5, // 单段自动回正速度
     twoStageRecovery: true, // 启用视角二段回正
@@ -367,38 +367,38 @@ const DEFAULT_CONFIG = {
   viewmodel: {
     recoilEnabled: true, // 总开关：枪模后坐
     accumulateRecoil: true, // 累计枪模后坐：包络不变，包络逼近改为累计偏移
-    viewmodelPosX: -0.151, // 腰射枪模位置偏移 X (m)
-    viewmodelPosY: 0.004, // 腰射枪模位置偏移 Y (m)
-    viewmodelPosZ: 0.169, // 腰射枪模位置偏移 Z (m)
+    viewmodelPosX: -0.144, // 腰射枪模位置偏移 X (m)
+    viewmodelPosY: -0.014, // 腰射枪模位置偏移 Y (m)
+    viewmodelPosZ: 0.09, // 腰射枪模位置偏移 Z (m)
     viewmodelAdsPosX: 0, // 开镜枪模位置偏移 X (m)
     viewmodelAdsPosY: 0, // 开镜枪模位置偏移 Y (m)
-    viewmodelAdsPosZ: 0.15, // 开镜枪模位置偏移 Z (m)
+    viewmodelAdsPosZ: 0.13, // 开镜枪模位置偏移 Z (m)
     visualRotPitch: 0, // 枪模纯视觉俯仰旋转 (°)，不影响腰射/弹道朝向
     visualRotYaw: 0, // 枪模纯视觉偏航旋转 (°)，不影响腰射/弹道朝向
     visualRotRoll: 0, // 枪模纯视觉滚转旋转 (°)，不影响腰射/弹道朝向
     visualRotAdsReset: true, // 开镜时纯视觉旋转平滑归零
     showHands: true, // 显示第一人称双手（左手握垂直握把，右手握扳机握把）
-    handScale: 1.0, // 手掌与手指缩放倍率
-    armScale: 1.0, // 手臂粗细缩放倍率
-    leftArmOriginX: -0.34, // 左臂起始点 X (m)
-    leftArmOriginY: -0.22, // 左臂起始点 Y (m)
-    leftArmOriginZ: 0.14, // 左臂起始点 Z (m)
-    rightArmOriginX: 0.16, // 右臂起始点 X (m)
-    rightArmOriginY: -0.22, // 右臂起始点 Y (m)
+    handScale: 1.35, // 手掌与手指缩放倍率
+    armScale: 1.25, // 手臂粗细缩放倍率
+    leftArmOriginX: -0.27, // 左臂起始点 X (m)
+    leftArmOriginY: -0.13, // 左臂起始点 Y (m)
+    leftArmOriginZ: 0.23, // 左臂起始点 Z (m)
+    rightArmOriginX: 0.29, // 右臂起始点 X (m)
+    rightArmOriginY: -0.03, // 右臂起始点 Y (m)
     rightArmOriginZ: 0.42, // 右臂起始点 Z (m)
     kickX: 0, // 枪身后座位移 X (m)
     kickY: 0, // 枪身后座位移 Y (m)
     kickZ: 0.0432, // 枪身后座位移 Z (m)
-    viewmodelKickXMult: 0.143, // 位移 X 独立倍率
-    viewmodelKickYMult: 0.143, // 位移 Y 独立倍率
-    viewmodelKickZMult: 0.438, // 位移 Z 独立倍率
-    randomKickX: 0.0027, // 位移随机范围 X (m/发，±)
-    randomKickY: 0.0032, // 位移随机范围 Y (m/发，±)
+    viewmodelKickXMult: 0.067, // 位移 X 独立倍率
+    viewmodelKickYMult: 0.067, // 位移 Y 独立倍率
+    viewmodelKickZMult: 0.4, // 位移 Z 独立倍率
+    randomKickX: 0.0004, // 位移随机范围 X (m/发，±)
+    randomKickY: 0.0017, // 位移随机范围 Y (m/发，±)
     randomKickZ: 0.0036, // 位移随机范围 Z (m/发，±)
-    kickPitch: 0.0701, // 枪体俯仰后座 (rad，向上)
+    kickPitch: 0.11, // 枪体俯仰后座 (rad，向上)
     kickYaw: 0.0162, // 枪体偏航后座 (rad，随机左右)
     kickRoll: 0.0263, // 枪体滚转后座 (rad，随机左右)
-    viewmodelRecoilMult: 0.2, // 其余后坐力倍率（旋转与随机漂移）
+    viewmodelRecoilMult: 0.1, // 其余后坐力倍率（旋转与随机漂移）
     randomPitch: 0.0025, // 俯仰随机扰动范围 (rad/发，累积不回归)
     randomYaw: 0.0012, // 偏航随机扰动范围 (rad/发)
     randomRoll: 0.0017, // 滚转随机扰动范围 (rad/发)
@@ -416,9 +416,9 @@ const DEFAULT_CONFIG = {
     envelopeApproachPosF1A: 1, // 位移 倒数逼近 增长系数 a
     envelopeApproachPosF1B: 0, // 位移 倒数逼近 起始倍率 b
     envelopeApproachPosF1C: 1, // 位移 倒数逼近 增长幅度 c
-    envelopeApproachPosF2A: 10.844, // 位移 指数逼近 增长系数 a
+    envelopeApproachPosF2A: 16.838, // 位移 指数逼近 增长系数 a
     envelopeApproachPosF2B: 0.328, // 位移 指数逼近 起始倍率 b
-    envelopeApproachPosF2C: 1.77, // 位移 指数逼近 增长幅度 c
+    envelopeApproachPosF2C: 1.023, // 位移 指数逼近 增长幅度 c
     envelopeApproachRotF1A: 10, // 旋转 倒数逼近 增长系数 a
     envelopeApproachRotF1B: 0.2, // 旋转 倒数逼近 起始倍率 b
     envelopeApproachRotF1C: 5, // 旋转 倒数逼近 增长幅度 c
@@ -430,19 +430,19 @@ const DEFAULT_CONFIG = {
     approachFastRatio: 0.3, // 快速段结束时的剩余比例（相对本次衰减起始 x）
     approachFastSpeedMult: 3, // 快速段速度倍率（相对 decayTime 基准）
     approachSlowSpeedMult: 0.5, // 慢速段速度倍率（相对 decayTime 基准）
-    recenterDelay: 2000, // 停火后开始单段 drift 回正的延迟 (ms)
+    recenterDelay: 0, // 停火后开始单段 drift 回正的延迟 (ms)
     twoStageRecovery: true, // 启用枪模二段回正（总开关）
     twoStageRecoveryPos: true, // 位移二段回正（受总开关约束）
     twoStageRecoveryRot: true, // 旋转二段回正（受总开关约束）
     vmPosTailMode: "fastTimer", // 位移尾段起点：fastEnd / fastTimer / fastRatio
     vmPosTailTimer: 140, // 位移 fastTimer 计时 (ms)
     vmPosTailRatio: 0.844, // 位移 fastRatio：当前值 / 本发峰值
-    vmPosTailSpeed: 0.16, // 位移尾段固定速度 (m/s)
+    vmPosTailSpeed: 0.2, // 位移尾段固定速度 (m/s)
     vmRotTailMode: "fastTimer", // 旋转尾段起点：fastEnd / fastTimer / fastRatio
     vmRotTailTimer: 60, // 旋转 fastTimer 计时 (ms)
     vmRotTailRatio: 0.195, // 旋转 fastRatio：当前值 / 本发峰值
     vmRotTailSpeed: 1.06, // 旋转尾段固定速度 (rad/s)
-    adsKickScale: 0.5, // ADS 时枪模扰动保留比例（瞄具回中，仅留微小扰动）
+    adsKickScale: 0.63, // ADS 时枪模扰动保留比例（瞄具回中，仅留微小扰动）
     swayAmount: 0.0024, // 甩枪惯性幅度
     swayRotAmount: 0.003, // 甩枪时枪模的偏转角幅度（带动机瞄在画面内偏转）
     swayMax: 0.04, // 甩枪最大偏移
@@ -451,18 +451,18 @@ const DEFAULT_CONFIG = {
     bobLength: 3, // 步频长度（周期倍率，越大摆动越慢）
     pivotPitchX: 0, // 俯仰（X 轴）旋转中心 ΔX（m，0 = 护木轴）
     pivotPitchY: -0.035, // 俯仰（X 轴）旋转中心 ΔY（m）
-    pivotPitchZ: 0.38, // 俯仰（X 轴）旋转中心 ΔZ（m）
+    pivotPitchZ: 0.47, // 俯仰（X 轴）旋转中心 ΔZ（m）
     pivotYawX: 0, // 偏航（Y 轴）旋转中心 ΔX（m）
     pivotYawY: 0.04, // 偏航（Y 轴）旋转中心 ΔY（m）
     pivotYawZ: 0.3, // 偏航（Y 轴）旋转中心 ΔZ（m）
     pivotRollX: 0, // 滚转（Z 轴）旋转中心 ΔX（m）
     pivotRollY: 0.055, // 滚转（Z 轴）旋转中心 ΔY（m）
-    pivotRollZ: -0.015, // 滚转（Z 轴）旋转中心 ΔZ（m）
+    pivotRollZ: -0.095, // 滚转（Z 轴）旋转中心 ΔZ（m）
     showPivot: false, // 显示三个后坐力旋转中心（开启时枪体半透明）
     sightHeight: 0.07, // 瞄准镜基准高度（枪模局部 y；原生镜片中心 0.0605）
     sightOffsetY: 0, // 瞄准镜 Y 偏移 (m)
     sightOffsetZ: -0.018, // 瞄准镜 Z 偏移 (m)
-    viewmodelFov: 87, // 独立枪模 FOV（不受世界相机 FOV 影响）
+    viewmodelFov: 68, // 独立枪模 FOV（不受世界相机 FOV 影响）
     fovPunch: 0.5 // 开火瞬间 FOV 扩张度数
   },
   audio: {
@@ -483,47 +483,47 @@ const DEFAULT_CONFIG = {
     boltFoleyVolume: 1, // 枪机 Foley 音量倍率 0-2
     boltFoleyDelayMs: 14, // 枪机 Foley 延迟 (ms)
     hitEnabled: true, // 普通命中音开关
-    hitVolume: 1, // 普通命中音音量倍率 0-1
+    hitVolume: 0.45, // 普通命中音音量倍率 0-1
     headshotEnabled: true, // 爆头音开关
     headshotVolume: 1, // 爆头音音量倍率 0-1
     surfaceImpactEnabled: true, // 表面材质弹着音开关
-    surfaceImpactVolume: 0.85, // 材质弹着总音量倍率 0-2
-    impactMetalVolume: 1.0, // 钢靶金属弹着总音量 0-2
-    impactMetalVol1: 1.0, // 钢靶音效 #1 音量 0-2
-    impactMetalVol2: 1.0, // 钢靶音效 #2 音量 0-2
-    impactMetalVol3: 1.0, // 钢靶音效 #3 音量 0-2
-    impactMetalVol4: 1.0, // 钢靶音效 #4 音量 0-2
-    impactConcreteVolume: 1.0, // 墙面/地面混凝土弹着总音量 0-2
-    impactConcreteVol1: 1.0, // 混凝土音效 #1 音量 0-2
-    impactConcreteVol2: 1.0, // 混凝土音效 #2 音量 0-2
-    impactConcreteVol3: 1.0, // 混凝土音效 #3 音量 0-2
-    ricochetVolume: 1.0, // 大角度跳弹音效音量 0-2
+    surfaceImpactVolume: 1, // 材质弹着总音量倍率 0-2
+    impactMetalVolume: 2, // 钢靶金属弹着总音量 0-2
+    impactMetalVol1: 1, // 钢靶音效 #1 音量 0-2
+    impactMetalVol2: 1, // 钢靶音效 #2 音量 0-2
+    impactMetalVol3: 1, // 钢靶音效 #3 音量 0-2
+    impactMetalVol4: 1, // 钢靶音效 #4 音量 0-2
+    impactConcreteVolume: 0.45, // 墙面/地面混凝土弹着总音量 0-2
+    impactConcreteVol1: 1, // 混凝土音效 #1 音量 0-2
+    impactConcreteVol2: 0.8, // 混凝土音效 #2 音量 0-2
+    impactConcreteVol3: 0, // 混凝土音效 #3 音量 0-2
+    ricochetVolume: 0.5, // 大角度跳弹音效音量 0-2
     impactDistanceDelay: true, // 弹着声速延迟开关
     hitComboPitch: true // 连中音高递增开关
   },
   impact: {
     particlesEnabled: true, // 受击粒子开关
-    particleScale: 1, // 受击粒子强度倍率 0.2-2.5
-    particleDirLerp: 0.45, // 粒子迸发方向混合：0=纯法线，1=纯子弹入射反射角
+    particleScale: 1.25, // 受击粒子强度倍率 0.2-2.5
+    particleDirLerp: 1, // 粒子迸发方向混合：0=纯法线，1=纯子弹入射反射角
     tracerEnabled: true, // 子弹曳光开关
-    tracerEveryN: 1, // 每 N 发出现曳光 1-5
-    tracerSpeed: 200, // 曳光飞行速度 (m/s)
-    tracerLength: 7, // 曳光长度 (m)
-    tracerWidth: 0.028, // 曳光基准宽度 (m)
-    tracerDistScale: 1.2, // 远距宽度补偿倍率
-    tracerOpacity: 0.95, // 曳光不透明度 0.1-1.0
-    tracerFadeMs: 35, // 命中后余晖衰减时长 (ms)
+    tracerEveryN: 5, // 每 N 发出现曳光 1-5
+    tracerSpeed: 600, // 曳光飞行速度 (m/s)
+    tracerLength: 30, // 曳光长度 (m)
+    tracerWidth: 0.022, // 曳光基准宽度 (m)
+    tracerDistScale: 1.5, // 远距宽度补偿倍率
+    tracerOpacity: 0.9, // 曳光不透明度 0.1-1.0
+    tracerFadeMs: 150, // 命中后余晖衰减时长 (ms)
     trailEnabled: true, // 全部子弹尾迹开关（独立于曳光）
-    trailWidth: 0.014, // 尾迹基准宽度 (m)
-    trailOpacity: 0.35, // 尾迹不透明度 0.05-1.0
-    trailFadeMs: 220, // 尾迹消散时长 (ms)
+    trailWidth: 0.022, // 尾迹基准宽度 (m)
+    trailOpacity: 0.55, // 尾迹不透明度 0.05-1.0
+    trailFadeMs: 310, // 尾迹消散时长 (ms)
     ricochetEnabled: true, // 大角度入射跳弹开关
     ricochetMinAngle: 60, // 跳弹最小入射角 (°)，与法线夹角 >= 此值触发跳弹
-    targetBodyWidth: 1.0, // 靶子躯干宽度倍率
-    targetBodyHeight: 1.0, // 靶子躯干高度倍率
-    targetHeadSize: 1.0, // 靶子头部尺寸倍率
+    targetBodyWidth: 0.85, // 靶子躯干宽度倍率
+    targetBodyHeight: 0.8, // 靶子躯干高度倍率
+    targetHeadSize: 0.85, // 靶子头部尺寸倍率
     movingTargetSlowMult: 0.25, // 移动靶命中后减速倍率 (0=刹停, 1=不减速)
-    movingTargetSlowMs: 650 // 移动靶命中后 lingering 减速持续时长 (ms)
+    movingTargetSlowMs: 300 // 移动靶命中后 lingering 减速持续时长 (ms)
   }
 };
 /* ---------------- 手感预设 ---------------- */
@@ -559,6 +559,8 @@ function buildFactoryPresets() {
           "hipFov": 100,
           "adsFov": 50,
           "adsLerpSpeed": 9,
+          "adsFastSpeedMult": 2,
+          "adsSlowSpeedMult": 0.8,
           "adsMode": "hold",
           "holoBulletFollow": 0,
           "centerOffsetPitchRatio": 1,
@@ -649,6 +651,13 @@ function buildFactoryPresets() {
           "viewmodelPosY": 0,
           "viewmodelPosZ": 0,
           "viewmodelAdsPosZ": 0,
+          "handScale": 1,
+          "armScale": 1,
+          "leftArmOriginX": -0.34,
+          "leftArmOriginY": -0.22,
+          "leftArmOriginZ": 0.14,
+          "rightArmOriginX": 0.16,
+          "rightArmOriginY": -0.22,
           "kickZ": 0.07,
           "viewmodelKickXMult": 1,
           "viewmodelKickYMult": 1,
@@ -715,16 +724,47 @@ function buildFactoryPresets() {
           "tailDelayMs": 0,
           "subPunchVolume": 1,
           "subPunchDelayMs": 0,
-          "boltFoleyDelayMs": 24
+          "boltFoleyDelayMs": 24,
+          "hitVolume": 1,
+          "surfaceImpactVolume": 0.85,
+          "impactMetalVolume": 1,
+          "impactConcreteVolume": 1,
+          "impactConcreteVol2": 1,
+          "impactConcreteVol3": 1,
+          "ricochetVolume": 1
+        },
+        "impact": {
+          "particleScale": 1,
+          "particleDirLerp": 0.45,
+          "tracerEveryN": 1,
+          "tracerSpeed": 200,
+          "tracerLength": 7,
+          "tracerWidth": 0.028,
+          "tracerDistScale": 1.2,
+          "tracerOpacity": 0.95,
+          "tracerFadeMs": 35,
+          "trailWidth": 0.014,
+          "trailOpacity": 0.35,
+          "trailFadeMs": 220,
+          "targetBodyWidth": 1,
+          "targetBodyHeight": 1,
+          "targetHeadSize": 1,
+          "movingTargetSlowMs": 650
         }
       }
     ),
     // AR (COD): overrides relative to AR (JE)
     'AR (COD)': make(
       {
+        "move": {
+          "standHeight": 1.7,
+          "strafeTiltMax": 0.02
+        },
         "aim": {
           "hipFov": 105,
           "adsFov": 45,
+          "adsFastSpeedMult": 2,
+          "adsSlowSpeedMult": 0.8,
           "holoFollowsBullet": false,
           "centerOffsetPitchRatio": 1,
           "centerOffsetRollRatio": 1,
@@ -826,6 +866,13 @@ function buildFactoryPresets() {
           "viewmodelPosY": 0,
           "viewmodelPosZ": 0,
           "viewmodelAdsPosZ": 0,
+          "handScale": 1,
+          "armScale": 1,
+          "leftArmOriginX": -0.34,
+          "leftArmOriginY": -0.22,
+          "leftArmOriginZ": 0.14,
+          "rightArmOriginX": 0.16,
+          "rightArmOriginY": -0.22,
           "kickZ": 0.055,
           "viewmodelKickXMult": 1,
           "viewmodelKickYMult": 1,
@@ -889,7 +936,32 @@ function buildFactoryPresets() {
           "tailDelayMs": 0,
           "subPunchVolume": 1,
           "subPunchDelayMs": 0,
-          "boltFoleyDelayMs": 24
+          "boltFoleyDelayMs": 24,
+          "hitVolume": 1,
+          "surfaceImpactVolume": 0.85,
+          "impactMetalVolume": 1,
+          "impactConcreteVolume": 1,
+          "impactConcreteVol2": 1,
+          "impactConcreteVol3": 1,
+          "ricochetVolume": 1
+        },
+        "impact": {
+          "particleScale": 1,
+          "particleDirLerp": 0.45,
+          "tracerEveryN": 1,
+          "tracerSpeed": 200,
+          "tracerLength": 7,
+          "tracerWidth": 0.028,
+          "tracerDistScale": 1.2,
+          "tracerOpacity": 0.95,
+          "tracerFadeMs": 35,
+          "trailWidth": 0.014,
+          "trailOpacity": 0.35,
+          "trailFadeMs": 220,
+          "targetBodyWidth": 1,
+          "targetBodyHeight": 1,
+          "targetHeadSize": 1,
+          "movingTargetSlowMs": 650
         }
       }
     ),
@@ -902,6 +974,7 @@ function buildFactoryPresets() {
           "adsSpeedMult": 0.75,
           "accel": 80,
           "friction": 10,
+          "standHeight": 1.7,
           "strafeTiltMax": 0.025
         },
         "aim": {
@@ -909,6 +982,8 @@ function buildFactoryPresets() {
           "hipFov": 110,
           "adsFov": 56,
           "adsLerpSpeed": 13,
+          "adsFastSpeedMult": 2,
+          "adsSlowSpeedMult": 0.8,
           "adsMode": "hold",
           "holoFollowsBullet": false,
           "centerOffsetPitchRatio": 1,
@@ -932,6 +1007,7 @@ function buildFactoryPresets() {
         },
         "recoil": {
           "rpm": 1080,
+          "firstShotMult": 1.3,
           "verticalKick": 0.011,
           "verticalRandom": 0,
           "horizontalRange": 0.003,
@@ -998,6 +1074,13 @@ function buildFactoryPresets() {
           "viewmodelPosY": 0,
           "viewmodelPosZ": 0,
           "viewmodelAdsPosZ": 0,
+          "handScale": 1,
+          "armScale": 1,
+          "leftArmOriginX": -0.34,
+          "leftArmOriginY": -0.22,
+          "leftArmOriginZ": 0.14,
+          "rightArmOriginX": 0.16,
+          "rightArmOriginY": -0.22,
           "kickZ": 0.04,
           "viewmodelKickXMult": 1,
           "viewmodelKickYMult": 1,
@@ -1063,7 +1146,32 @@ function buildFactoryPresets() {
           "tailDelayMs": 0,
           "subPunchVolume": 1,
           "subPunchDelayMs": 0,
-          "boltFoleyDelayMs": 24
+          "boltFoleyDelayMs": 24,
+          "hitVolume": 1,
+          "surfaceImpactVolume": 0.85,
+          "impactMetalVolume": 1,
+          "impactConcreteVolume": 1,
+          "impactConcreteVol2": 1,
+          "impactConcreteVol3": 1,
+          "ricochetVolume": 1
+        },
+        "impact": {
+          "particleScale": 1,
+          "particleDirLerp": 0.45,
+          "tracerEveryN": 1,
+          "tracerSpeed": 200,
+          "tracerLength": 7,
+          "tracerWidth": 0.028,
+          "tracerDistScale": 1.2,
+          "tracerOpacity": 0.95,
+          "tracerFadeMs": 35,
+          "trailWidth": 0.014,
+          "trailOpacity": 0.35,
+          "trailFadeMs": 220,
+          "targetBodyWidth": 1,
+          "targetBodyHeight": 1,
+          "targetHeadSize": 1,
+          "movingTargetSlowMs": 650
         }
       }
     ),
@@ -1076,13 +1184,16 @@ function buildFactoryPresets() {
           "adsSpeedMult": 1,
           "accel": 95,
           "friction": 10.5,
-          "standHeight": 1.68
+          "standHeight": 1.68,
+          "strafeTiltMax": 0.02
         },
         "aim": {
           "hipSensitivity": 0.0012,
           "hipFov": 90,
           "adsFov": 60,
           "adsLerpSpeed": 11,
+          "adsFastSpeedMult": 2,
+          "adsSlowSpeedMult": 0.8,
           "adsMode": "hold",
           "holoFollowsBullet": false,
           "centerOffsetPitchRatio": 1,
@@ -1106,7 +1217,6 @@ function buildFactoryPresets() {
         },
         "recoil": {
           "rpm": 570,
-          "firstShotMult": 1,
           "verticalKick": 0.007,
           "verticalRandom": 0.002,
           "horizontalRange": 0.003,
@@ -1143,6 +1253,13 @@ function buildFactoryPresets() {
           "viewmodelPosY": 0,
           "viewmodelPosZ": 0,
           "viewmodelAdsPosZ": 0,
+          "handScale": 1,
+          "armScale": 1,
+          "leftArmOriginX": -0.34,
+          "leftArmOriginY": -0.22,
+          "leftArmOriginZ": 0.14,
+          "rightArmOriginX": 0.16,
+          "rightArmOriginY": -0.22,
           "kickZ": 0.06,
           "viewmodelKickXMult": 1,
           "viewmodelKickYMult": 1,
@@ -1208,7 +1325,32 @@ function buildFactoryPresets() {
           "tailDelayMs": 0,
           "subPunchVolume": 1,
           "subPunchDelayMs": 0,
-          "boltFoleyDelayMs": 24
+          "boltFoleyDelayMs": 24,
+          "hitVolume": 1,
+          "surfaceImpactVolume": 0.85,
+          "impactMetalVolume": 1,
+          "impactConcreteVolume": 1,
+          "impactConcreteVol2": 1,
+          "impactConcreteVol3": 1,
+          "ricochetVolume": 1
+        },
+        "impact": {
+          "particleScale": 1,
+          "particleDirLerp": 0.45,
+          "tracerEveryN": 1,
+          "tracerSpeed": 200,
+          "tracerLength": 7,
+          "tracerWidth": 0.028,
+          "tracerDistScale": 1.2,
+          "tracerOpacity": 0.95,
+          "tracerFadeMs": 35,
+          "trailWidth": 0.014,
+          "trailOpacity": 0.35,
+          "trailFadeMs": 220,
+          "targetBodyWidth": 1,
+          "targetBodyHeight": 1,
+          "targetHeadSize": 1,
+          "movingTargetSlowMs": 650
         }
       }
     ),
@@ -1227,6 +1369,8 @@ function buildFactoryPresets() {
           "hipFov": 90,
           "adsFov": 75,
           "adsLerpSpeed": 30,
+          "adsFastSpeedMult": 2,
+          "adsSlowSpeedMult": 0.8,
           "adsMode": "hold",
           "holoFollowsBullet": false,
           "centerOffsetPitchRatio": 1,
@@ -1250,7 +1394,6 @@ function buildFactoryPresets() {
         },
         "recoil": {
           "rpm": 95.4,
-          "firstShotMult": 1,
           "verticalKick": 0.06,
           "verticalRandom": 0.01,
           "horizontalRange": 0.04,
@@ -1319,6 +1462,13 @@ function buildFactoryPresets() {
           "viewmodelPosY": 0,
           "viewmodelPosZ": 0,
           "viewmodelAdsPosZ": 0,
+          "handScale": 1,
+          "armScale": 1,
+          "leftArmOriginX": -0.34,
+          "leftArmOriginY": -0.22,
+          "leftArmOriginZ": 0.14,
+          "rightArmOriginX": 0.16,
+          "rightArmOriginY": -0.22,
           "kickZ": 0.055,
           "viewmodelKickXMult": 1,
           "viewmodelKickYMult": 1,
@@ -1385,7 +1535,32 @@ function buildFactoryPresets() {
           "tailDelayMs": 0,
           "subPunchVolume": 1,
           "subPunchDelayMs": 0,
-          "boltFoleyDelayMs": 24
+          "boltFoleyDelayMs": 24,
+          "hitVolume": 1,
+          "surfaceImpactVolume": 0.85,
+          "impactMetalVolume": 1,
+          "impactConcreteVolume": 1,
+          "impactConcreteVol2": 1,
+          "impactConcreteVol3": 1,
+          "ricochetVolume": 1
+        },
+        "impact": {
+          "particleScale": 1,
+          "particleDirLerp": 0.45,
+          "tracerEveryN": 1,
+          "tracerSpeed": 200,
+          "tracerLength": 7,
+          "tracerWidth": 0.028,
+          "tracerDistScale": 1.2,
+          "tracerOpacity": 0.95,
+          "tracerFadeMs": 35,
+          "trailWidth": 0.014,
+          "trailOpacity": 0.35,
+          "trailFadeMs": 220,
+          "targetBodyWidth": 1,
+          "targetBodyHeight": 1,
+          "targetHeadSize": 1,
+          "movingTargetSlowMs": 650
         }
       }
     ),
