@@ -593,32 +593,32 @@ const DEFAULT_CONFIG = {
     tracerEveryN: 5, // 每 N 发出现曳光 1-5
     tracerSpeed: 890, // 曳光飞行速度 (m/s)
     tracerLength: 24, // 曳光长度 (m)
-    tracerWidth: 0.022, // 曳光基准宽度 (m)
+    tracerWidth: 0.028, // 曳光基准宽度 (m)
     tracerDistScale: 1, // 远距宽度补偿倍率
     tracerOpacity: 1, // 曳光不透明度 0.1-1.0
-    tracerColor: "#d30d0d", // 曳光颜色
+    tracerColor: "#da1010", // 曳光颜色
     tracerBrightness: 10, // 曳光亮度倍率 0.1-10.0
-    tracerHaloMult: 1.4, // 曳光外层红晕宽度倍率 1.0-6.0
-    tracerFadeMs: 310, // 命中后余晖衰减时长 (ms)
+    tracerHaloMult: 1.2, // 曳光外层红晕宽度倍率 1.0-6.0
+    tracerFadeMs: 600, // 命中后余晖衰减时长 (ms)
     bloomEnabled: true, // 后处理泛光开关
-    bloomStrength: 0.45, // 泛光强度
+    bloomStrength: 0.4, // 泛光强度
     bloomRadius: 0, // 泛光半径
-    bloomThreshold: 1.35, // 泛光阈值 (仅 HDR 自发光溢出)
+    bloomThreshold: 0.9, // 泛光阈值 (仅 HDR 自发光溢出)
     trailEnabled: true, // 全部子弹尾迹开关（独立于曳光）
-    trailInstant: true, // 尾迹瞬间渲染开关 (true=瞬间全段, false=按速度飞行)
+    trailInstant: false, // 尾迹瞬间渲染开关 (true=瞬间全段, false=按速度飞行)
     trailSpeed: 770, // 尾迹飞行速度 (m/s)
-    trailWidth: 0.014, // 尾迹基准宽度 (m)
-    trailOpacity: 0.45, // 尾迹不透明度 0.05-1.0
-    trailFadeMs: 300, // 尾迹消散时长 (ms)
+    trailWidth: 0.016, // 尾迹基准宽度 (m)
+    trailOpacity: 0.25, // 尾迹不透明度 0.05-1.0
+    trailFadeMs: 420, // 尾迹消散时长 (ms)
     bulletEnabled: true, // 非曳光弹体条带开关（仅在非曳光发时生效）
     bulletInstant: false, // 弹体瞬间渲染开关
     bulletSpeed: 870, // 弹体飞行速度 (m/s)
-    bulletLength: 8, // 弹体条带长度 (m, 0=无限长度)
-    bulletWidth: 0.012, // 弹体基准宽度 (m)
+    bulletLength: 13, // 弹体条带长度 (m, 0=无限长度)
+    bulletWidth: 0.02, // 弹体基准宽度 (m)
     bulletDistScale: 1, // 弹体远距宽度补偿倍率
-    bulletOpacity: 0.75, // 弹体不透明度 0.05-1.0
+    bulletOpacity: 1, // 弹体不透明度 0.05-1.0
     bulletBrightness: 1.4, // 弹体亮度倍率 0.1-10.0
-    bulletFadeMs: 325, // 弹体命中余晖 (ms)
+    bulletFadeMs: 600, // 弹体命中余晖 (ms)
     ricochetEnabled: true, // 大角度入射跳弹开关
     ricochetMinAngle: 60, // 跳弹最小入射角 (°)，与法线夹角 >= 此值触发跳弹
     targetBodyWidth: 0.85, // 靶子躯干宽度倍率
@@ -861,19 +861,22 @@ function buildFactoryPresets() {
           "tracerEveryN": 1,
           "tracerSpeed": 200,
           "tracerLength": 7,
-          "tracerWidth": 0.028,
           "tracerDistScale": 1.2,
           "tracerOpacity": 0.95,
           "tracerColor": "#ff4040",
           "tracerBrightness": 1,
           "tracerHaloMult": 2.8,
           "tracerFadeMs": 35,
+          "bloomStrength": 0.45,
           "bloomRadius": 0.55,
           "bloomThreshold": 0.95,
+          "trailInstant": true,
           "trailSpeed": 600,
+          "trailWidth": 0.014,
           "trailOpacity": 0.35,
           "trailFadeMs": 220,
           "bulletSpeed": 800,
+          "bulletLength": 8,
           "bulletWidth": 0.016,
           "bulletOpacity": 0.85,
           "bulletBrightness": 1.5,
@@ -1106,19 +1109,22 @@ function buildFactoryPresets() {
           "tracerEveryN": 1,
           "tracerSpeed": 200,
           "tracerLength": 7,
-          "tracerWidth": 0.028,
           "tracerDistScale": 1.2,
           "tracerOpacity": 0.95,
           "tracerColor": "#ff4040",
           "tracerBrightness": 1,
           "tracerHaloMult": 2.8,
           "tracerFadeMs": 35,
+          "bloomStrength": 0.45,
           "bloomRadius": 0.55,
           "bloomThreshold": 0.95,
+          "trailInstant": true,
           "trailSpeed": 600,
+          "trailWidth": 0.014,
           "trailOpacity": 0.35,
           "trailFadeMs": 220,
           "bulletSpeed": 800,
+          "bulletLength": 8,
           "bulletWidth": 0.016,
           "bulletOpacity": 0.85,
           "bulletBrightness": 1.5,
@@ -1346,19 +1352,22 @@ function buildFactoryPresets() {
           "tracerEveryN": 1,
           "tracerSpeed": 200,
           "tracerLength": 7,
-          "tracerWidth": 0.028,
           "tracerDistScale": 1.2,
           "tracerOpacity": 0.95,
           "tracerColor": "#ff4040",
           "tracerBrightness": 1,
           "tracerHaloMult": 2.8,
           "tracerFadeMs": 35,
+          "bloomStrength": 0.45,
           "bloomRadius": 0.55,
           "bloomThreshold": 0.95,
+          "trailInstant": true,
           "trailSpeed": 600,
+          "trailWidth": 0.014,
           "trailOpacity": 0.35,
           "trailFadeMs": 220,
           "bulletSpeed": 800,
+          "bulletLength": 8,
           "bulletWidth": 0.016,
           "bulletOpacity": 0.85,
           "bulletBrightness": 1.5,
@@ -1556,19 +1565,22 @@ function buildFactoryPresets() {
           "tracerEveryN": 1,
           "tracerSpeed": 200,
           "tracerLength": 7,
-          "tracerWidth": 0.028,
           "tracerDistScale": 1.2,
           "tracerOpacity": 0.95,
           "tracerColor": "#ff4040",
           "tracerBrightness": 1,
           "tracerHaloMult": 2.8,
           "tracerFadeMs": 35,
+          "bloomStrength": 0.45,
           "bloomRadius": 0.55,
           "bloomThreshold": 0.95,
+          "trailInstant": true,
           "trailSpeed": 600,
+          "trailWidth": 0.014,
           "trailOpacity": 0.35,
           "trailFadeMs": 220,
           "bulletSpeed": 800,
+          "bulletLength": 8,
           "bulletWidth": 0.016,
           "bulletOpacity": 0.85,
           "bulletBrightness": 1.5,
@@ -1796,19 +1808,22 @@ function buildFactoryPresets() {
           "tracerEveryN": 1,
           "tracerSpeed": 200,
           "tracerLength": 7,
-          "tracerWidth": 0.028,
           "tracerDistScale": 1.2,
           "tracerOpacity": 0.95,
           "tracerColor": "#ff4040",
           "tracerBrightness": 1,
           "tracerHaloMult": 2.8,
           "tracerFadeMs": 35,
+          "bloomStrength": 0.45,
           "bloomRadius": 0.55,
           "bloomThreshold": 0.95,
+          "trailInstant": true,
           "trailSpeed": 600,
+          "trailWidth": 0.014,
           "trailOpacity": 0.35,
           "trailFadeMs": 220,
           "bulletSpeed": 800,
+          "bulletLength": 8,
           "bulletWidth": 0.016,
           "bulletOpacity": 0.85,
           "bulletBrightness": 1.5,
