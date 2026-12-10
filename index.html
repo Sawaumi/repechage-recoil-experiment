@@ -199,6 +199,63 @@
   .im-actions button.primary:hover { background: #276795; }
 
   .lil-gui.root { z-index: 30; }
+
+  /* ---------- gui search ---------- */
+  .gui-search-wrap {
+    position: sticky; top: 0; z-index: 5;
+    display: flex; align-items: center; gap: 4px;
+    padding: 5px 8px;
+    background: #1f1f1f;
+    border-bottom: 1px solid rgba(255, 255, 255, .1);
+  }
+  .gui-search-input {
+    flex: 1; min-width: 0;
+    padding: 4px 7px; border-radius: 3px;
+    border: 1px solid rgba(255, 255, 255, .18);
+    background: #141414; color: #e8eef5;
+    font-size: 11px; outline: none;
+  }
+  .gui-search-input:focus { border-color: #6ab0f3; }
+  .gui-search-clear {
+    padding: 2px 6px; border: none; border-radius: 3px;
+    background: rgba(255, 255, 255, .1); color: #ccc;
+    font-size: 11px; cursor: pointer; display: none;
+  }
+  .gui-search-clear:hover { background: rgba(255, 255, 255, .2); color: #fff; }
+  .gui-search-results {
+    position: absolute; left: 0; right: 0; top: 100%; z-index: 10;
+    max-height: 240px; overflow-y: auto;
+    background: #181c22;
+    border-bottom: 1px solid rgba(110, 175, 240, .4);
+    box-shadow: 0 8px 20px rgba(0, 0, 0, .55);
+    display: none;
+  }
+  .gui-search-item {
+    padding: 6px 10px; cursor: pointer;
+    border-bottom: 1px solid rgba(255, 255, 255, .05);
+    display: flex; flex-direction: column; gap: 2px;
+  }
+  .gui-search-item:hover, .gui-search-item.active {
+    background: rgba(90, 160, 235, .22);
+  }
+  .gui-search-item .gs-name { font-size: 11.5px; color: #eef5fc; }
+  .gui-search-item .gs-meta {
+    font-size: 10px; color: #8ab4dc;
+    font-family: ui-monospace, Consolas, monospace;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .gui-search-empty {
+    padding: 8px 10px; font-size: 11px; color: rgba(200, 215, 230, .55);
+  }
+  @keyframes guiHitPulse {
+    0% { background-color: rgba(90, 175, 255, .45); }
+    100% { background-color: transparent; }
+  }
+  .lil-gui .controller.gui-search-hit {
+    animation: guiHitPulse 1.6s ease-out;
+    outline: 1px solid rgba(110, 185, 255, .7);
+    outline-offset: -1px;
+  }
 </style>
 <script type="importmap">
 {
@@ -463,7 +520,14 @@ const DEFAULT_CONFIG = {
     sightOffsetY: 0, // 瞄准镜 Y 偏移 (m)
     sightOffsetZ: -0.018, // 瞄准镜 Z 偏移 (m)
     viewmodelFov: 68, // 独立枪模 FOV（不受世界相机 FOV 影响）
-    fovPunch: 0.5 // 开火瞬间 FOV 扩张度数
+    fovPunch: 0.5, // 开火瞬间 FOV 扩张度数
+    barrelHeatColorLow: '#3d0600', // 枪管初热颜色（暗红）
+    barrelHeatColorMid: '#c81e04', // 枪管中热颜色（红）
+    barrelHeatColorHigh: '#ff7b1c', // 枪管高热颜色（亮橙）
+    barrelHeatIntensity: 1.0, // 枪管红热自发光强度
+    barrelHeatPerShot: 0.045, // 每发开火升温速率
+    barrelHeatCoolRate: 1.0, // 枪管降温速率倍率
+    barrelHeatCenter: 0.48 // 枪管升温中心位置 (0=护木后段, 1=枪口)
   },
   audio: {
     soundPack: "snake_556", // 音效包：snake_556 (Snake 5.56 方案A) / sonniss_hk416 (Pole Position HK416)
@@ -524,6 +588,10 @@ const DEFAULT_CONFIG = {
     targetHeadSize: 0.85, // 靶子头部尺寸倍率
     movingTargetSlowMult: 0.6, // 移动靶命中后减速倍率 (0=刹停, 1=不减速)
     movingTargetSlowMs: 200 // 移动靶命中后 lingering 减速持续时长 (ms)
+  },
+  ui: {
+    panelSide: 'right', // 调参面板位置: 'right' | 'left'
+    debugCorner: 'bottom-left' // Debug 信息位置: 'bottom-left' | 'bottom-right' | 'top-left' | 'top-right'
   }
 };
 /* ---------------- 手感预设 ---------------- */
@@ -2285,7 +2353,7 @@ const gunVisual = new THREE.Group();
 gunVisual.name = 'GunVisualRoot';
 gun.add(gunVisual);
 
-const sightY = 0.0605;                                  // GLB 镜片中心原生高度（枪模局部 y）
+let sightY = 0.0605;                                  // GLB 镜片中心原生高度（枪模局部 y）
 const GLB_SIGHT_Z = 0.046;                              // GLB 镜片/分化原生 z
 const RAIL_TOP_Y = 0.0321;                              // GLB 上机匣导轨顶面高度
 const HOLO_DOT_BASE = new THREE.Vector3(0, sightY, -60); // 全息中心红点的基准局部位置
@@ -2508,6 +2576,25 @@ function setupGunModel(gltf) {
     obj.layers.set(VIEWMODEL_LAYER);
     if (obj.isLight) obj.layers.enable(0);
   });
+
+  // 自动适配新 GLB 的全息瞄具原生高度与垂直握把位置
+  if (modelReticle) {
+    gunModel.updateMatrixWorld(true);
+    const reticleCenter = new THREE.Box3().setFromObject(modelReticle).getCenter(new THREE.Vector3());
+    if (Number.isFinite(reticleCenter.y) && reticleCenter.y > 0.02) {
+      sightY = reticleCenter.y;
+    }
+  }
+  const fgObj = gunModel.getObjectByName('Vertical_Foregrip');
+  if (fgObj) {
+    gunModel.updateMatrixWorld(true);
+    const fgCenter = new THREE.Box3().setFromObject(fgObj).getCenter(new THREE.Vector3());
+    if (Number.isFinite(fgCenter.z)) {
+      FOREGRIP_ANCHOR.z = fgCenter.z;
+      if (leftHandGripGroup) leftHandGripGroup.position.copy(FOREGRIP_ANCHOR);
+      if (typeof updateArmGeometry === 'function') updateArmGeometry();
+    }
+  }
 
   collectGunMaterials();
   setupBoltAssembly();
@@ -2742,49 +2829,64 @@ muzzleLight = new THREE.PointLight(0xffe4ad, 0, 9, 2);
 muzzleLight.position.set(0, 0.018, -0.535);
 gunVisual.add(muzzleLight);
 
-// 枪管 / A2 消焰器连发积热微弱热辉
-function makeHeatGlowTexture() {
-  const c = document.createElement('canvas');
-  c.width = 64;
-  c.height = 128;
-  const ctx = c.getContext('2d');
-  // 旋转后 y=0 对齐枪口尖端 (-0.504)，y=128 对齐准星后缘 (-0.356)
-  const g = ctx.createLinearGradient(0, 0, 0, 128);
-  g.addColorStop(0.0, 'rgba(255, 255, 255, 0.92)');
-  g.addColorStop(0.32, 'rgba(255, 255, 255, 0.85)');
-  g.addColorStop(0.62, 'rgba(255, 255, 255, 0.48)');
-  g.addColorStop(0.88, 'rgba(255, 255, 255, 0.14)');
-  g.addColorStop(1.0, 'rgba(255, 255, 255, 0)');
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, 64, 128);
-
-  // A2 鸟笼开槽的横向暗纹遮罩，增加消焰器散热纹理细节
-  ctx.fillStyle = 'rgba(0, 0, 0, 0.25)';
-  for (let i = 0; i < 6; i++) {
-    ctx.fillRect(i * 10 + 3, 6, 4, 24);
-  }
-
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
-}
-
-heatGlowMat = new THREE.MeshBasicMaterial({
-  map: makeHeatGlowTexture(),
-  color: 0x8a0800,
+// 枪管 / A2 消焰器连发积热热辉（覆盖整根枪管含护木内部分，从枪管中部先升温再向枪口与前端扩散）
+heatGlowMat = new THREE.ShaderMaterial({
+  uniforms: {
+    uHeat: { value: 0 },
+    uColorLow: { value: new THREE.Color(0x3d0600) },
+    uColorMid: { value: new THREE.Color(0xc81e04) },
+    uColorHigh: { value: new THREE.Color(0xff7b1c) },
+    uIntensity: { value: 1.0 },
+    uCenter: { value: 0.48 }
+  },
+  vertexShader: `
+    varying vec2 vUv;
+    void main() {
+      vUv = uv;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    }
+  `,
+  fragmentShader: `
+    uniform float uHeat;
+    uniform vec3 uColorLow;
+    uniform vec3 uColorMid;
+    uniform vec3 uColorHigh;
+    uniform float uIntensity;
+    uniform float uCenter;
+    varying vec2 vUv;
+    void main() {
+      // vUv.y: 0.0 = 护木后段/机匣 (-0.100), 1.0 = 枪口尖端 (-0.504)
+      // 先从枪管中部 (uCenter) 开始升温，再向枪口前端与护木内扩散
+      float midDist = abs(vUv.y - uCenter);
+      float localHeat = clamp((uHeat - midDist * 0.55) / 0.45, 0.0, 1.0);
+      // 护木最末段与枪口端略作柔化衰减
+      float edgeFade = smoothstep(0.0, 0.08, vUv.y) * (1.0 - smoothstep(0.95, 1.0, vUv.y) * 0.25);
+      // A2 消焰器开槽微弱暗纹
+      float slotMask = 1.0;
+      if (vUv.y > 0.88) {
+        float slot = fract(vUv.x * 6.0);
+        if (slot > 0.3 && slot < 0.7) slotMask = 0.75;
+      }
+      float alpha = pow(localHeat, 1.4) * 0.85 * edgeFade * slotMask * clamp(uIntensity, 0.0, 3.0);
+      vec3 col = localHeat < 0.5
+        ? mix(uColorLow, uColorMid, localHeat * 2.0)
+        : mix(uColorMid, uColorHigh, (localHeat - 0.5) * 2.0);
+      col *= uIntensity;
+      gl_FragColor = vec4(col, alpha);
+    }
+  `,
   transparent: true,
-  opacity: 0,
   blending: THREE.AdditiveBlending,
   depthWrite: false,
   side: THREE.DoubleSide,
   toneMapped: false
 });
 heatGlowMesh = new THREE.Mesh(
-  new THREE.CylinderGeometry(0.0114, 0.0114, 0.148, 18, 1, true),
+  new THREE.CylinderGeometry(0.0114, 0.0114, 0.404, 18, 1, true),
   heatGlowMat
 );
 heatGlowMesh.rotation.x = -Math.PI / 2;
-heatGlowMesh.position.set(0, 0, -0.430);
+heatGlowMesh.position.set(0, 0, -0.302);
 heatGlowMesh.renderOrder = 2;
 heatGlowMesh.visible = false;
 heatGlowMesh.userData.isVfx = true;
@@ -4551,21 +4653,22 @@ function updateBolt(dt) {
 }
 
 function updateBarrelHeat(dt) {
-  barrelHeat = Math.max(0, barrelHeat - (0.045 + 0.14 * barrelHeat) * dt);
+  const coolRate = CONFIG.viewmodel.barrelHeatCoolRate ?? 1.0;
+  barrelHeat = Math.max(0, barrelHeat - (0.045 + 0.14 * barrelHeat) * coolRate * dt);
 
   if (heatGlowMesh && heatGlowMat) {
-    if (barrelHeat > 0.22) {
-      const ht = (barrelHeat - 0.22) / 0.78;
+    if (barrelHeat > 0.12) {
+      const ht = (barrelHeat - 0.12) / 0.88;
       heatGlowMesh.visible = true;
-      heatGlowMat.opacity = Math.pow(ht, 1.6) * 0.72;
-      if (ht < 0.5) {
-        heatGlowMat.color.lerpColors(HEAT_COLOR_DARK, HEAT_COLOR_MID, ht * 2);
-      } else {
-        heatGlowMat.color.lerpColors(HEAT_COLOR_MID, HEAT_COLOR_HOT, (ht - 0.5) * 2);
-      }
+      heatGlowMat.uniforms.uHeat.value = ht;
+      heatGlowMat.uniforms.uColorLow.value.set(CONFIG.viewmodel.barrelHeatColorLow || '#3d0600');
+      heatGlowMat.uniforms.uColorMid.value.set(CONFIG.viewmodel.barrelHeatColorMid || '#c81e04');
+      heatGlowMat.uniforms.uColorHigh.value.set(CONFIG.viewmodel.barrelHeatColorHigh || '#ff7b1c');
+      heatGlowMat.uniforms.uIntensity.value = CONFIG.viewmodel.barrelHeatIntensity ?? 1.0;
+      heatGlowMat.uniforms.uCenter.value = CONFIG.viewmodel.barrelHeatCenter ?? 0.48;
     } else {
       heatGlowMesh.visible = false;
-      heatGlowMat.opacity = 0;
+      heatGlowMat.uniforms.uHeat.value = 0;
     }
   }
 
@@ -5957,6 +6060,45 @@ gui.add(presetState, 'preset', PRESET_LABELS)
   .name('手感预设 (Preset)')
   .onChange(switchPreset);
 
+function applyPanelSide() {
+  const side = CONFIG.ui?.panelSide === 'left' ? 'left' : 'right';
+  if (side === 'left') {
+    gui.domElement.style.right = 'auto';
+    gui.domElement.style.left = '15px';
+  } else {
+    gui.domElement.style.left = 'auto';
+    gui.domElement.style.right = '15px';
+  }
+}
+
+function applyDebugCorner() {
+  const corner = CONFIG.ui?.debugCorner || 'bottom-left';
+  const s = approachDebugEl.style;
+  s.left = 'auto';
+  s.right = 'auto';
+  s.top = 'auto';
+  s.bottom = 'auto';
+  if (corner === 'bottom-right') {
+    s.right = '16px';
+    s.bottom = '78px';
+  } else if (corner === 'top-left') {
+    s.left = '16px';
+    s.top = '16px';
+  } else if (corner === 'top-right') {
+    s.right = '16px';
+    s.top = '16px';
+  } else {
+    s.left = '16px';
+    s.bottom = '78px';
+  }
+}
+
+const fUi = gui.addFolder('UI (界面与调试)');
+fUi.add(CONFIG.ui, 'panelSide', ['right', 'left']).name('面板位置 (Panel Side)').onChange(applyPanelSide);
+fUi.add(CONFIG.ui, 'debugCorner', ['bottom-left', 'bottom-right', 'top-left', 'top-right']).name('Debug 位置 (Debug Corner)').onChange(applyDebugCorner);
+applyPanelSide();
+applyDebugCorner();
+
 const fRecoil = gui.addFolder('Recoil (压枪博弈)');
 const recoilEnabledController = fRecoil.add(CONFIG.recoil, 'enabled').name('启用视角后坐');
 const rpmController = fRecoil.add(CONFIG.recoil, 'rpm', 0.1, 1200, 0.05).name('射速 (RPM)');
@@ -5994,6 +6136,13 @@ setupCurveEditor(fCurve);
 
 const fViewmodel = gui.addFolder('Viewmodel (枪模弹簧与反馈)');
 const vmRecoilEnabledController = fViewmodel.add(CONFIG.viewmodel, 'recoilEnabled').name('启用枪模后坐');
+fViewmodel.addColor(CONFIG.viewmodel, 'barrelHeatColorLow').name('枪管初热颜色 (暗红)');
+fViewmodel.addColor(CONFIG.viewmodel, 'barrelHeatColorMid').name('枪管中热颜色 (红)');
+fViewmodel.addColor(CONFIG.viewmodel, 'barrelHeatColorHigh').name('枪管高热颜色 (亮橙)');
+fViewmodel.add(CONFIG.viewmodel, 'barrelHeatIntensity', 0.0, 3.0, 0.05).name('枪管红热强度');
+fViewmodel.add(CONFIG.viewmodel, 'barrelHeatPerShot', 0.005, 0.2, 0.005).name('每发升温速率');
+fViewmodel.add(CONFIG.viewmodel, 'barrelHeatCoolRate', 0.1, 5.0, 0.05).name('枪管降温速率');
+fViewmodel.add(CONFIG.viewmodel, 'barrelHeatCenter', 0.0, 1.0, 0.01).name('枪管升温中心位置');
 fViewmodel.add(CONFIG.viewmodel, 'accumulateRecoil').name('累计枪模后坐');
 const fVmPos = fViewmodel.addFolder('Viewmodel 位置 (腰射)');
 fVmPos.add(CONFIG.viewmodel, 'viewmodelPosX', -0.5, 0.5, 0.001).name('腰射位置 X (m)');
@@ -6452,6 +6601,142 @@ gui.add(actions, 'copy').name('复制当前参数 (Copy Config JSON)');
 gui.add(actions, 'exportAll').name('导出全部预设 (Export All Presets)');
 gui.add(actions, 'downloadAll').name('下载全部预设 (Download All Presets)');
 gui.add(actions, 'importAll').name('导入全部预设 (Import All Presets)');
+
+function setupGuiSearch(rootGui) {
+  const wrap = document.createElement('div');
+  wrap.className = 'gui-search-wrap';
+  wrap.innerHTML =
+    '<input class="gui-search-input" type="text" placeholder="搜索参数 (中文名 / 变量名)..." />' +
+    '<button class="gui-search-clear" type="button" title="清空">×</button>' +
+    '<div class="gui-search-results"></div>';
+
+  const childrenEl = rootGui.domElement.querySelector('.children');
+  if (childrenEl) rootGui.domElement.insertBefore(wrap, childrenEl);
+  else rootGui.domElement.appendChild(wrap);
+
+  const input = wrap.querySelector('.gui-search-input');
+  const clearBtn = wrap.querySelector('.gui-search-clear');
+  const resultsEl = wrap.querySelector('.gui-search-results');
+
+  ['keydown', 'keyup', 'keypress', 'pointerdown', 'mousedown', 'click'].forEach((ev) => {
+    wrap.addEventListener(ev, (e) => e.stopPropagation());
+  });
+
+  function fuzzyScore(text, query) {
+    const t = text.toLowerCase();
+    const q = query.toLowerCase();
+    const idx = t.indexOf(q);
+    if (idx !== -1) return 1000 - idx;
+    let qi = 0;
+    let score = 0;
+    let streak = 0;
+    for (let i = 0; i < t.length && qi < q.length; i++) {
+      if (t[i] === q[qi]) {
+        qi++;
+        streak++;
+        score += 10 + streak * 2;
+      } else {
+        streak = 0;
+      }
+    }
+    return qi === q.length ? score : -1;
+  }
+
+  function getFolderPath(ctrl) {
+    const parts = [];
+    let p = ctrl.parent;
+    while (p && p !== rootGui) {
+      if (p._title) parts.unshift(p._title);
+      p = p.parent;
+    }
+    return parts.join(' > ');
+  }
+
+  function locateController(ctrl) {
+    let p = ctrl.parent;
+    while (p && p !== rootGui) {
+      p.open();
+      p = p.parent;
+    }
+    ctrl.domElement.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    ctrl.domElement.classList.remove('gui-search-hit');
+    void ctrl.domElement.offsetWidth;
+    ctrl.domElement.classList.add('gui-search-hit');
+    setTimeout(() => ctrl.domElement.classList.remove('gui-search-hit'), 1700);
+    resultsEl.style.display = 'none';
+  }
+
+  function renderResults() {
+    const q = input.value.trim();
+    clearBtn.style.display = q ? 'inline-block' : 'none';
+    if (!q) {
+      resultsEl.style.display = 'none';
+      resultsEl.innerHTML = '';
+      return;
+    }
+    const ctrls = rootGui.controllersRecursive();
+    const matches = [];
+    for (const c of ctrls) {
+      const name = String(c._name || '');
+      const prop = String(c.property || '');
+      const s1 = fuzzyScore(name, q);
+      const s2 = fuzzyScore(prop, q);
+      const score = Math.max(s1, s2);
+      if (score >= 0) {
+        matches.push({ ctrl: c, name, prop, path: getFolderPath(c), score });
+      }
+    }
+    matches.sort((a, b) => b.score - a.score);
+    const top = matches.slice(0, 20);
+    resultsEl.innerHTML = '';
+    if (top.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'gui-search-empty';
+      empty.textContent = '无匹配参数';
+      resultsEl.appendChild(empty);
+    } else {
+      top.forEach((m, i) => {
+        const item = document.createElement('div');
+        item.className = 'gui-search-item' + (i === 0 ? ' active' : '');
+        const nameEl = document.createElement('div');
+        nameEl.className = 'gs-name';
+        nameEl.textContent = m.name;
+        const metaEl = document.createElement('div');
+        metaEl.className = 'gs-meta';
+        metaEl.textContent = m.path ? `${m.prop} · ${m.path}` : m.prop;
+        item.appendChild(nameEl);
+        item.appendChild(metaEl);
+        item.addEventListener('click', () => locateController(m.ctrl));
+        resultsEl.appendChild(item);
+      });
+    }
+    resultsEl.style.display = 'block';
+  }
+
+  input.addEventListener('input', renderResults);
+  input.addEventListener('focus', () => {
+    if (input.value.trim()) renderResults();
+  });
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      const first = resultsEl.querySelector('.gui-search-item');
+      if (first) first.click();
+    } else if (e.key === 'Escape') {
+      resultsEl.style.display = 'none';
+      input.blur();
+    }
+  });
+  clearBtn.addEventListener('click', () => {
+    input.value = '';
+    renderResults();
+    input.focus();
+  });
+  document.addEventListener('pointerdown', (e) => {
+    if (!wrap.contains(e.target)) resultsEl.style.display = 'none';
+  });
+}
+
+setupGuiSearch(gui);
 
 document.getElementById('im-read').addEventListener('click', async () => {
   const text = (await readClipboardText()).trim();
@@ -7464,7 +7749,7 @@ function fireShot() {
     muzzleFlashGroup.scale.setScalar(flashScale);
     muzzleFlashGroup.visible = true;
   }
-  barrelHeat = Math.min(1, barrelHeat + 0.045);
+  barrelHeat = Math.min(1, barrelHeat + (CONFIG.viewmodel.barrelHeatPerShot ?? 0.045));
   boltCycling = true;
   boltCycleTime = 0;
   dustCoverTarget = -Math.PI * 0.58;

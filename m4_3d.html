@@ -145,6 +145,7 @@
             <span>⬇️</span> 俯视图
           </button>
         </div>
+
       </section>
 
       <!-- 1.5 XPS2 全息镜结构微调 -->
@@ -193,6 +194,7 @@
           </div>
           <input type="range" id="slider-holo-aperture" min="0.75" max="1.25" step="0.01" value="1.00" />
         </div>
+
       </section>
 
       <!-- 2. 渲染模式 -->
@@ -204,6 +206,7 @@
           <button data-mode="wire" class="btn-mode px-2 py-1.5 rounded-lg border border-slate-700/80 bg-slate-800/50 text-xs transition">纯线框</button>
           <button data-mode="clay" class="btn-mode px-2 py-1.5 rounded-lg border border-slate-700/80 bg-slate-800/50 text-xs transition">灰白泥模</button>
         </div>
+
       </section>
 
       <!-- 3. 配件显隐 -->
@@ -226,11 +229,20 @@
             <input type="checkbox" id="chk-stock" checked class="accent-sky-400 rounded" />
             <span>伸缩枪托</span>
           </label>
+          <label class="flex items-center gap-2 cursor-pointer">
+            <input type="checkbox" id="chk-fsb" checked class="accent-sky-400 rounded" />
+            <span>前照门</span>
+          </label>
+          <label class="flex items-center gap-2 cursor-pointer">
+            <input type="checkbox" id="chk-sling" checked class="accent-sky-400 rounded" />
+            <span>挂钩</span>
+          </label>
           <label class="flex items-center gap-2 cursor-pointer col-span-2">
             <input type="checkbox" id="chk-guides" checked class="accent-sky-400 rounded" />
             <span>尺寸标尺与远方靶标</span>
           </label>
         </div>
+
       </section>
 
       <!-- 4. 参数滑块 -->
@@ -243,6 +255,66 @@
             <span id="val-stock" class="font-mono-tech text-sky-400">100%</span>
           </div>
           <input type="range" id="slider-stock" min="0" max="100" value="100" />
+        </div>
+
+        <div class="pt-1 border-t border-slate-700/50 space-y-2">
+          <div class="text-[11px] font-medium text-slate-400">护木 M-LOK 镂空与枪管调节</div>
+          <div class="space-y-1">
+            <div class="flex justify-between text-xs">
+              <span class="text-slate-300">护木总长度</span>
+              <span id="val-hg-total-len" class="font-mono-tech text-sky-400">260 mm</span>
+            </div>
+            <input type="range" id="slider-hg-total-len" min="0.140" max="0.360" step="0.005" value="0.260" />
+          </div>
+          <div class="space-y-1">
+            <div class="flex justify-between text-xs">
+              <span class="text-slate-300">枪管长度</span>
+              <span id="val-barrel-len" class="font-mono-tech text-sky-400">502 mm</span>
+            </div>
+            <input type="range" id="slider-barrel-len" min="0.350" max="0.650" step="0.005" value="0.502" />
+          </div>
+          <div class="space-y-1">
+            <div class="flex justify-between text-xs">
+              <span class="text-slate-300">垂直握把位置</span>
+              <span id="val-foregrip-z" class="font-mono-tech text-sky-400">-205 mm</span>
+            </div>
+            <input type="range" id="slider-foregrip-z" min="-0.350" max="-0.130" step="0.005" value="-0.205" />
+          </div>
+          <div class="space-y-1">
+            <div class="flex justify-between text-xs">
+              <span class="text-slate-300">M-LOK 槽数</span>
+              <span id="val-hg-slots" class="font-mono-tech text-sky-400">5</span>
+            </div>
+            <input type="range" id="slider-hg-slots" min="2" max="9" step="1" value="5" />
+          </div>
+          <div class="space-y-1">
+            <div class="flex justify-between text-xs">
+              <span class="text-slate-300">开槽长度比</span>
+              <span id="val-hg-len" class="font-mono-tech text-sky-400">0.72</span>
+            </div>
+            <input type="range" id="slider-hg-len" min="0.30" max="0.85" step="0.05" value="0.72" />
+          </div>
+          <div class="space-y-1">
+            <div class="flex justify-between text-xs">
+              <span class="text-slate-300">开槽宽度比</span>
+              <span id="val-hg-width" class="font-mono-tech text-sky-400">0.56</span>
+            </div>
+            <input type="range" id="slider-hg-width" min="0.25" max="0.75" step="0.05" value="0.56" />
+          </div>
+          <div class="space-y-1">
+            <div class="flex justify-between text-xs">
+              <span class="text-slate-300">开槽圆角</span>
+              <span id="val-hg-radius" class="font-mono-tech text-sky-400">0.35</span>
+            </div>
+            <input type="range" id="slider-hg-radius" min="0.05" max="0.50" step="0.05" value="0.35" />
+          </div>
+          <div class="space-y-1">
+            <div class="flex justify-between text-xs">
+              <span class="text-slate-300">两端留空长度</span>
+              <span id="val-hg-collar" class="font-mono-tech text-sky-400">14 mm</span>
+            </div>
+            <input type="range" id="slider-hg-collar" min="0.004" max="0.040" step="0.002" value="0.014" />
+          </div>
         </div>
 
         <div class="space-y-1">
@@ -273,6 +345,7 @@
             <input type="range" id="slider-ads-y" min="-10" max="10" step="0.5" value="0" />
           </div>
         </div>
+
       </section>
 
       <!-- 5. 导出模型 -->
@@ -290,6 +363,7 @@
             <span>🚀</span> 导出 .GLB
           </button>
         </div>
+
       </section>
     </div>
   </aside>
@@ -1031,34 +1105,153 @@
     {
       // Delta Ring 锥形护木锁环
       addPart(handguardGroup, new THREE.CylinderGeometry(0.0235, 0.0265, 0.022, 22), materials.steel, [0, 0, -0.103], [Math.PI / 2, 0, 0]);
-      // 护木主体八角形筒身（带 45° 对角散热通孔）
-      addPart(handguardGroup, new THREE.CylinderGeometry(0.0225, 0.0225, 0.176, 8), materials.receiver, [0, 0, -0.203], [Math.PI / 2, Math.PI / 8, 0]);
+      // 护木主体：八角形 M-LOK 镂空结构（八面均带圆角长条 M-LOK 挖孔，四面导轨通过垫脚架空连接）
+      const handguardMlokGroup = new THREE.Group();
+      handguardMlokGroup.name = 'Handguard_MLOK';
+      handguardGroup.add(handguardMlokGroup);
 
-      // 45° 对角散热通风槽（每条斜边 9 组）
-      const ventGeo = new THREE.BoxGeometry(0.0055, 0.0045, 0.010);
-      for (const sx of [-1, 1]) {
-        for (const sy of [-1, 1]) {
-          for (let i = 0; i < 9; i++) {
-            addPart(handguardGroup, ventGeo, materials.rubber,
-              [sx * 0.0165, sy * 0.0165, -0.128 - i * 0.0185], [0, 0, sx * sy * (Math.PI / 4)]);
-          }
+      const handguardRailsGroup = new THREE.Group();
+      handguardRailsGroup.name = 'Handguard_Rails';
+      handguardGroup.add(handguardRailsGroup);
+
+      const hgCapMesh = addPart(handguardGroup, new THREE.CylinderGeometry(0.0255, 0.0255, 0.005, 22), materials.steel, [0, 0, -0.378], [Math.PI / 2, 0, 0]);
+
+      function makeRoundedSlotHole(cx, cy, w, h, radiusRatio = 0.35) {
+        const r = Math.min(w, h) * radiusRatio;
+        const hw = w / 2;
+        const hh = h / 2;
+        const path = new THREE.Path();
+        path.moveTo(cx - hw + r, cy - hh);
+        path.lineTo(cx + hw - r, cy - hh);
+        path.quadraticCurveTo(cx + hw, cy - hh, cx + hw, cy - hh + r);
+        path.lineTo(cx + hw, cy + hh - r);
+        path.quadraticCurveTo(cx + hw, cy + hh, cx + hw - r, cy + hh);
+        path.lineTo(cx - hw + r, cy + hh);
+        path.quadraticCurveTo(cx - hw, cy + hh, cx - hw, cy + hh - r);
+        path.lineTo(cx - hw, cy - hh + r);
+        path.quadraticCurveTo(cx - hw, cy - hh, cx - hw + r, cy - hh);
+        return path;
+      }
+
+      function rebuildHandguardMlok(totalLen = 0.260, slots = 5, lenRatio = 0.72, widthRatio = 0.56, radiusRatio = 0.35, collarLen = 0.014) {
+        while (handguardMlokGroup.children.length > 0) {
+          const child = handguardMlokGroup.children[0];
+          handguardMlokGroup.remove(child);
+          if (child.geometry) child.geometry.dispose();
         }
+        while (handguardRailsGroup.children.length > 0) {
+          handguardRailsGroup.remove(handguardRailsGroup.children[0]);
+        }
+
+        const zStart = -0.115;
+        const zCenter = zStart - totalLen / 2;
+        const usableLen = Math.max(0.02, totalLen - collarLen * 2);
+        const apothem = 0.0205;
+        const wallT = 0.0024;
+        const faceW = 2 * (apothem + wallT) * Math.tan(Math.PI / 8) + 0.0008;
+
+        const pitch = usableLen / slots;
+        const slotL = pitch * lenRatio;
+        const slotW = faceW * widthRatio;
+
+        // 八面均带圆角 M-LOK 挖孔的面片几何体
+        const slottedShape = new THREE.Shape();
+        slottedShape.moveTo(-totalLen / 2, -faceW / 2);
+        slottedShape.lineTo(totalLen / 2, -faceW / 2);
+        slottedShape.lineTo(totalLen / 2, faceW / 2);
+        slottedShape.lineTo(-totalLen / 2, faceW / 2);
+        slottedShape.closePath();
+        for (let s = 0; s < slots; s++) {
+          const cx = -usableLen / 2 + (s + 0.5) * pitch;
+          slottedShape.holes.push(makeRoundedSlotHole(cx, 0, slotL, slotW, radiusRatio));
+        }
+        const slottedGeo = new THREE.ExtrudeGeometry(slottedShape, {
+          depth: wallT,
+          bevelEnabled: false,
+          curveSegments: 6
+        });
+        slottedGeo.rotateY(Math.PI / 2);
+
+        for (let i = 0; i < 8; i++) {
+          const ang = (i * Math.PI) / 4;
+          const panel = new THREE.Mesh(slottedGeo, materials.receiver);
+          const wrap = new THREE.Group();
+          wrap.rotation.z = ang;
+          panel.position.set(apothem, 0, zCenter);
+          wrap.add(panel);
+          handguardMlokGroup.add(wrap);
+        }
+
+        // 四面皮卡汀尼导轨（通过垫脚架空连接，不直接贴合护木本体）
+        const railAngles = [0, Math.PI, Math.PI / 2, -Math.PI / 2];
+        const railZStart = zStart - 0.004;
+        const railZEnd = zStart - totalLen + 0.004;
+        const footGeo = new THREE.BoxGeometry(0.011, 0.0052, 0.012);
+        const footCount = 3;
+        for (const ang of railAngles) {
+          const rWrap = new THREE.Group();
+          rWrap.rotation.z = ang;
+          const rInner = new THREE.Group();
+          rInner.position.set(0, 0.0272, 0);
+          buildPicatinnyRail(rInner, railZStart, railZEnd, 0.0212, 0.0032, 0.0048, materials.receiver);
+          rWrap.add(rInner);
+
+          // 导轨垫脚（前、中、后）
+          for (let f = 0; f < footCount; f++) {
+            const fz = THREE.MathUtils.lerp(railZStart - 0.010, railZEnd + 0.010, f / (footCount - 1));
+            const foot = new THREE.Mesh(footGeo, materials.steel);
+            foot.position.set(0, 0.0246, fz);
+            rWrap.add(foot);
+          }
+          handguardRailsGroup.add(rWrap);
+        }
+
+        hgCapMesh.position.z = zStart - totalLen - 0.003;
       }
 
-      // 四面标准皮卡汀尼导轨（上、下、左、右，顶面严格齐平 RAIL_TOP_Y = 0.032）
-      const railAngles = [0, Math.PI, Math.PI / 2, -Math.PI / 2];
-      for (const ang of railAngles) {
-        const rWrap = new THREE.Group();
-        rWrap.rotation.z = ang;
-        const rInner = new THREE.Group();
-        rInner.position.set(0, 0.024, 0);
-        buildPicatinnyRail(rInner, -0.116, -0.290, 0.0212, 0.0032, 0.0048, materials.receiver);
-        rWrap.add(rInner);
-        handguardGroup.add(rWrap);
-      }
+      rebuildHandguardMlok(0.260, 5, 0.72, 0.56, 0.35, 0.014);
 
-      // 前端圆盘形金属护木限位盖 (Front Handguard Cap)
-      addPart(handguardGroup, new THREE.CylinderGeometry(0.0255, 0.0255, 0.005, 22), materials.steel, [0, 0, -0.294], [Math.PI / 2, 0, 0]);
+      const elHgTotalLen = document.getElementById('slider-hg-total-len');
+      const elBarrelLen = document.getElementById('slider-barrel-len');
+      const elHgSlots = document.getElementById('slider-hg-slots');
+      const elHgLen = document.getElementById('slider-hg-len');
+      const elHgWidth = document.getElementById('slider-hg-width');
+      const elHgRadius = document.getElementById('slider-hg-radius');
+      const elHgCollar = document.getElementById('slider-hg-collar');
+
+      const updateHgMlok = () => {
+        const totalLen = parseFloat(elHgTotalLen.value);
+        const slots = parseInt(elHgSlots.value, 10);
+        const lenRatio = parseFloat(elHgLen.value);
+        const widthRatio = parseFloat(elHgWidth.value);
+        const radiusRatio = parseFloat(elHgRadius.value);
+        const collarLen = parseFloat(elHgCollar.value);
+        document.getElementById('val-hg-total-len').textContent = `${Math.round(totalLen * 1000)} mm`;
+        document.getElementById('val-hg-slots').textContent = String(slots);
+        document.getElementById('val-hg-len').textContent = lenRatio.toFixed(2);
+        document.getElementById('val-hg-width').textContent = widthRatio.toFixed(2);
+        document.getElementById('val-hg-radius').textContent = radiusRatio.toFixed(2);
+        document.getElementById('val-hg-collar').textContent = `${Math.round(collarLen * 1000)} mm`;
+        rebuildHandguardMlok(totalLen, slots, lenRatio, widthRatio, radiusRatio, collarLen);
+      };
+      [elHgTotalLen, elHgSlots, elHgLen, elHgWidth, elHgRadius, elHgCollar].forEach((el) => {
+        el.addEventListener('input', updateHgMlok);
+      });
+
+      elBarrelLen.addEventListener('input', () => {
+        const bLen = parseFloat(elBarrelLen.value);
+        document.getElementById('val-barrel-len').textContent = `${Math.round(bLen * 1000)} mm`;
+        const s = bLen / 0.502;
+        barrelGroup.scale.z = s;
+        barrelGroup.position.z = -0.092 * (1 - s);
+      });
+
+      const elForegripZ = document.getElementById('slider-foregrip-z');
+      elForegripZ.addEventListener('input', () => {
+        const z = parseFloat(elForegripZ.value);
+        document.getElementById('val-foregrip-z').textContent = `${Math.round(z * 1000)} mm`;
+        foregripGroup.position.z = z + 0.205;
+      });
     }
 
     // -------------------------------------------------------------------------
@@ -1125,7 +1318,7 @@
 
       // 刺刀座 (Bayonet Lug) 与前背带环 (Front Sling Swivel)
       addPart(fsbGroup, new THREE.BoxGeometry(0.012, 0.011, 0.016), materials.steel, [0, -0.016, -0.336]);
-      addPart(fsbGroup, new THREE.TorusGeometry(0.011, 0.0022, 8, 16), materials.steel, [0, -0.022, -0.305], [0, Math.PI / 2, 0]);
+      const frontSlingMesh = addPart(fsbGroup, new THREE.TorusGeometry(0.011, 0.0022, 8, 16), materials.steel, [0, -0.022, -0.305], [0, Math.PI / 2, 0]);
 
       // 不锈钢导气管 (Gas Tube，贯穿护木内部连接至上机匣)
       addPart(fsbGroup, new THREE.CylinderGeometry(0.0024, 0.0024, 0.228, 10), materials.accentMetal, [0, 0.0155, -0.205], [Math.PI / 2, 0, 0]);
@@ -1135,8 +1328,8 @@
     // 3.9 M203 缩径枪管 & A2 鸟笼消焰器 (枪口末端 Z = -0.502，总长严格对齐 840 mm)
     // -------------------------------------------------------------------------
     {
-      // 内隐藏段枪管
-      addPart(barrelGroup, new THREE.CylinderGeometry(0.0096, 0.0115, 0.210, 16), materials.steel, [0, 0, -0.197], [Math.PI / 2, 0, 0]);
+      // 内隐藏段枪管（向后深入上机匣 -0.072，向前无缝连接至 -0.344）
+      addPart(barrelGroup, new THREE.CylinderGeometry(0.0096, 0.0115, 0.272, 16), materials.steel, [0, 0, -0.208], [Math.PI / 2, 0, 0]);
       // 外露前段枪管（含经典 M203 榴弹发射器缩径切槽）
       addPart(barrelGroup, new THREE.CylinderGeometry(0.0092, 0.0092, 0.036, 18), materials.steel, [0, 0, -0.362], [Math.PI / 2, 0, 0]);
       addPart(barrelGroup, new THREE.CylinderGeometry(0.0074, 0.0074, 0.022, 18), materials.steel, [0, 0, -0.391], [Math.PI / 2, 0, 0]); // M203 缩径槽
@@ -2018,6 +2211,14 @@
     });
     document.getElementById('chk-stock').addEventListener('change', (e) => {
       stockGroup.visible = e.target.checked;
+      updateGeometryStats();
+    });
+    document.getElementById('chk-fsb').addEventListener('change', (e) => {
+      fsbGroup.visible = e.target.checked;
+      updateGeometryStats();
+    });
+    document.getElementById('chk-sling').addEventListener('change', (e) => {
+      frontSlingMesh.visible = e.target.checked;
       updateGeometryStats();
     });
     document.getElementById('chk-guides').addEventListener('change', (e) => {
