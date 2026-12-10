@@ -317,6 +317,10 @@
 <script type="module">
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { GUI } from 'lil-gui';
 
 /* =====================================================================
@@ -437,12 +441,18 @@ const DEFAULT_CONFIG = {
     showHands: true, // 显示第一人称双手（左手握垂直握把，右手握扳机握把）
     handScale: 1.35, // 手掌与手指缩放倍率
     armScale: 1.25, // 手臂粗细缩放倍率
-    leftArmOriginX: -0.27, // 左臂起始点 X (m)
-    leftArmOriginY: -0.13, // 左臂起始点 Y (m)
-    leftArmOriginZ: 0.23, // 左臂起始点 Z (m)
+    leftArmOriginX: -0.32, // 左臂起始点 X (m)
+    leftArmOriginY: -0.1, // 左臂起始点 Y (m)
+    leftArmOriginZ: 0.58, // 左臂起始点 Z (m)
+    leftHandOffsetX: -0.004, // 左手位置偏移 X (m)
+    leftHandOffsetY: 0.01, // 左手位置偏移 Y (m)
+    leftHandOffsetZ: -0.122, // 左手位置偏移 Z (m)
     rightArmOriginX: 0.29, // 右臂起始点 X (m)
     rightArmOriginY: -0.03, // 右臂起始点 Y (m)
     rightArmOriginZ: 0.42, // 右臂起始点 Z (m)
+    rightHandOffsetX: 0, // 右手位置偏移 X (m)
+    rightHandOffsetY: 0, // 右手位置偏移 Y (m)
+    rightHandOffsetZ: 0, // 右手位置偏移 Z (m)
     kickX: 0, // 枪身后座位移 X (m)
     kickY: 0, // 枪身后座位移 Y (m)
     kickZ: 0.0432, // 枪身后座位移 Z (m)
@@ -460,12 +470,12 @@ const DEFAULT_CONFIG = {
     randomYaw: 0.0012, // 偏航随机扰动范围 (rad/发)
     randomRoll: 0.0017, // 滚转随机扰动范围 (rad/发)
     kickTime: 70, // 旋转后座上升（到达峰值）用时 (ms)
-    returnTime: 150, // 旋转后座回归零位用时 (ms)
+    returnTime: 220, // 旋转后座回归零位用时 (ms)
     kickTimePos: 40, // 位移后座上升（到达峰值）用时 (ms)
-    returnTimePos: 300, // 位移后座回归零位用时 (ms)
+    returnTimePos: 290, // 位移后座回归零位用时 (ms)
     envelopeRetargetRatio: 1, // 开火时旧包络终点移到新包络时长的比例 (0-3，>1 = 向前延长)
-    envelopeRetargetPos: false, // 位移：开火时重绘旧包络终点
-    envelopeRetargetRot: false, // 旋转：开火时重绘旧包络终点
+    envelopeRetargetPos: true, // 位移：开火时重绘旧包络终点
+    envelopeRetargetRot: true, // 旋转：开火时重绘旧包络终点
     envelopeApproachPos: true, // 位移：启用包络逼近
     envelopeApproachRot: true, // 旋转：启用包络逼近
     envelopeApproachFuncPos: "指数逼近", // 位移逼近函数
@@ -473,15 +483,15 @@ const DEFAULT_CONFIG = {
     envelopeApproachPosF1A: 1, // 位移 倒数逼近 增长系数 a
     envelopeApproachPosF1B: 0, // 位移 倒数逼近 起始倍率 b
     envelopeApproachPosF1C: 1, // 位移 倒数逼近 增长幅度 c
-    envelopeApproachPosF2A: 16.838, // 位移 指数逼近 增长系数 a
+    envelopeApproachPosF2A: 4.785, // 位移 指数逼近 增长系数 a
     envelopeApproachPosF2B: 0.328, // 位移 指数逼近 起始倍率 b
-    envelopeApproachPosF2C: 1.023, // 位移 指数逼近 增长幅度 c
+    envelopeApproachPosF2C: 1.648, // 位移 指数逼近 增长幅度 c
     envelopeApproachRotF1A: 10, // 旋转 倒数逼近 增长系数 a
     envelopeApproachRotF1B: 0.2, // 旋转 倒数逼近 起始倍率 b
     envelopeApproachRotF1C: 5, // 旋转 倒数逼近 增长幅度 c
-    envelopeApproachRotF2A: 11.98, // 旋转 指数逼近 增长系数 a
+    envelopeApproachRotF2A: 5.405, // 旋转 指数逼近 增长系数 a
     envelopeApproachRotF2B: 0.238, // 旋转 指数逼近 起始倍率 b
-    envelopeApproachRotF2C: 1.32, // 旋转 指数逼近 增长幅度 c
+    envelopeApproachRotF2C: 1.107, // 旋转 指数逼近 增长幅度 c
     envelopeApproachDecayTime: 400, // 停火后 x 线性降到 0 的用时 (ms)
     approachTwoStage: false, // 包络逼近 x 二段回正（关闭 = 按 decayTime 线性）
     approachFastRatio: 0.3, // 快速段结束时的剩余比例（相对本次衰减起始 x）
@@ -492,15 +502,15 @@ const DEFAULT_CONFIG = {
     twoStageRecoveryPos: true, // 位移二段回正（受总开关约束）
     twoStageRecoveryRot: true, // 旋转二段回正（受总开关约束）
     vmPosTailMode: "fastTimer", // 位移尾段起点：fastEnd / fastTimer / fastRatio
-    vmPosTailTimer: 140, // 位移 fastTimer 计时 (ms)
+    vmPosTailTimer: 90, // 位移 fastTimer 计时 (ms)
     vmPosTailRatio: 0.844, // 位移 fastRatio：当前值 / 本发峰值
     vmPosTailSpeed: 0.2, // 位移尾段固定速度 (m/s)
     vmRotTailMode: "fastTimer", // 旋转尾段起点：fastEnd / fastTimer / fastRatio
     vmRotTailTimer: 60, // 旋转 fastTimer 计时 (ms)
     vmRotTailRatio: 0.195, // 旋转 fastRatio：当前值 / 本发峰值
     vmRotTailSpeed: 1.06, // 旋转尾段固定速度 (rad/s)
-    adsKickScale: 0.63, // ADS 时枪模扰动保留比例（瞄具回中，仅留微小扰动）
-    swayAmount: 0.0006, // 甩枪惯性幅度
+    adsKickScale: 0.46, // ADS 时枪模扰动保留比例（瞄具回中，仅留微小扰动）
+    swayAmount: 0.0002, // 甩枪惯性幅度
     swayRotAmount: 0.0006, // 甩枪时枪模的偏转角幅度（带动机瞄在画面内偏转）
     swayMax: 0.04, // 甩枪最大偏移
     bobFreq: 10, // 步频晃动频率
@@ -521,13 +531,22 @@ const DEFAULT_CONFIG = {
     sightOffsetZ: -0.018, // 瞄准镜 Z 偏移 (m)
     viewmodelFov: 68, // 独立枪模 FOV（不受世界相机 FOV 影响）
     fovPunch: 0.5, // 开火瞬间 FOV 扩张度数
-    barrelHeatColorLow: '#3d0600', // 枪管初热颜色（暗红）
-    barrelHeatColorMid: '#c81e04', // 枪管中热颜色（红）
-    barrelHeatColorHigh: '#ff7b1c', // 枪管高热颜色（亮橙）
-    barrelHeatIntensity: 1.0, // 枪管红热自发光强度
-    barrelHeatPerShot: 0.045, // 每发开火升温速率
-    barrelHeatCoolRate: 1.0, // 枪管降温速率倍率
-    barrelHeatCenter: 0.48 // 枪管升温中心位置 (0=护木后段, 1=枪口)
+    barrelHeatColorLow: "#130401", // 枪管初热颜色（暗红）
+    barrelHeatColorMid: "#3c0801", // 枪管中热颜色（红）
+    barrelHeatColorHigh: "#85050b", // 枪管高热颜色（亮橙）
+    barrelHeatIntensity: 1.15, // 枪管红热自发光强度
+    barrelHeatPerShot: 0.015, // 每发开火升温速率
+    barrelHeatCoolRate: 0.3, // 枪管降温速率倍率
+    barrelHeatCenter: 0.04, // 枪管升温中心位置 (0=护木后段, 1=枪管前端)
+    barrelHeatGrad: 0.7, // 枪管位置渐变硬度 (0=整体同时渐变, 越大中心与边缘反差越硬)
+    brakeHeatColorLow: "#180401", // 止退器初热颜色（暗红）
+    brakeHeatColorMid: "#440a03", // 止退器中热颜色（红）
+    brakeHeatColorHigh: "#800000", // 止退器高热颜色（亮橙）
+    brakeHeatIntensity: 1.15, // 止退器红热自发光强度
+    brakeHeatPerShot: 0.015, // 止退器每发升温速率
+    brakeHeatCoolRate: 0.25, // 止退器降温速率倍率
+    brakeHeatCenter: 1, // 止退器升温中心位置 (0=后端, 1=前端)
+    brakeHeatGrad: 0.05 // 止退器位置渐变硬度 (0=整体同时无硬性过渡渐变, 越大越集中/硬)
   },
   audio: {
     soundPack: "snake_556", // 音效包：snake_556 (Snake 5.56 方案A) / sonniss_hk416 (Pole Position HK416)
@@ -570,17 +589,36 @@ const DEFAULT_CONFIG = {
     particleScale: 1.25, // 受击粒子强度倍率 0.2-2.5
     particleDirLerp: 1, // 粒子迸发方向混合：0=纯法线，1=纯子弹入射反射角
     tracerEnabled: true, // 子弹曳光开关
+    tracerInstant: false, // 曳光瞬间渲染开关 (false=按速度飞行, true=像 trail 一样瞬间渲染全段)
     tracerEveryN: 5, // 每 N 发出现曳光 1-5
-    tracerSpeed: 600, // 曳光飞行速度 (m/s)
-    tracerLength: 30, // 曳光长度 (m)
+    tracerSpeed: 890, // 曳光飞行速度 (m/s)
+    tracerLength: 24, // 曳光长度 (m)
     tracerWidth: 0.022, // 曳光基准宽度 (m)
-    tracerDistScale: 1.5, // 远距宽度补偿倍率
-    tracerOpacity: 0.9, // 曳光不透明度 0.1-1.0
-    tracerFadeMs: 150, // 命中后余晖衰减时长 (ms)
+    tracerDistScale: 1, // 远距宽度补偿倍率
+    tracerOpacity: 1, // 曳光不透明度 0.1-1.0
+    tracerColor: "#d30d0d", // 曳光颜色
+    tracerBrightness: 10, // 曳光亮度倍率 0.1-10.0
+    tracerHaloMult: 1.4, // 曳光外层红晕宽度倍率 1.0-6.0
+    tracerFadeMs: 310, // 命中后余晖衰减时长 (ms)
+    bloomEnabled: true, // 后处理泛光开关
+    bloomStrength: 0.45, // 泛光强度
+    bloomRadius: 0, // 泛光半径
+    bloomThreshold: 1.35, // 泛光阈值 (仅 HDR 自发光溢出)
     trailEnabled: true, // 全部子弹尾迹开关（独立于曳光）
-    trailWidth: 0.022, // 尾迹基准宽度 (m)
-    trailOpacity: 0.55, // 尾迹不透明度 0.05-1.0
-    trailFadeMs: 310, // 尾迹消散时长 (ms)
+    trailInstant: true, // 尾迹瞬间渲染开关 (true=瞬间全段, false=按速度飞行)
+    trailSpeed: 770, // 尾迹飞行速度 (m/s)
+    trailWidth: 0.014, // 尾迹基准宽度 (m)
+    trailOpacity: 0.45, // 尾迹不透明度 0.05-1.0
+    trailFadeMs: 300, // 尾迹消散时长 (ms)
+    bulletEnabled: true, // 非曳光弹体条带开关（仅在非曳光发时生效）
+    bulletInstant: false, // 弹体瞬间渲染开关
+    bulletSpeed: 870, // 弹体飞行速度 (m/s)
+    bulletLength: 8, // 弹体条带长度 (m, 0=无限长度)
+    bulletWidth: 0.012, // 弹体基准宽度 (m)
+    bulletDistScale: 1, // 弹体远距宽度补偿倍率
+    bulletOpacity: 0.75, // 弹体不透明度 0.05-1.0
+    bulletBrightness: 1.4, // 弹体亮度倍率 0.1-10.0
+    bulletFadeMs: 325, // 弹体命中余晖 (ms)
     ricochetEnabled: true, // 大角度入射跳弹开关
     ricochetMinAngle: 60, // 跳弹最小入射角 (°)，与法线夹角 >= 此值触发跳弹
     targetBodyWidth: 0.85, // 靶子躯干宽度倍率
@@ -590,8 +628,8 @@ const DEFAULT_CONFIG = {
     movingTargetSlowMs: 200 // 移动靶命中后 lingering 减速持续时长 (ms)
   },
   ui: {
-    panelSide: 'right', // 调参面板位置: 'right' | 'left'
-    debugCorner: 'bottom-left' // Debug 信息位置: 'bottom-left' | 'bottom-right' | 'top-left' | 'top-right'
+    panelSide: "left", // 调参面板位置: 'right' | 'left'
+    debugCorner: "bottom-left" // Debug 信息位置: 'bottom-left' | 'bottom-right' | 'top-left' | 'top-right'
   }
 };
 /* ---------------- 手感预设 ---------------- */
@@ -724,6 +762,9 @@ function buildFactoryPresets() {
           "leftArmOriginX": -0.34,
           "leftArmOriginY": -0.22,
           "leftArmOriginZ": 0.14,
+          "leftHandOffsetX": 0,
+          "leftHandOffsetY": 0,
+          "leftHandOffsetZ": 0,
           "rightArmOriginX": 0.16,
           "rightArmOriginY": -0.22,
           "kickZ": 0.07,
@@ -745,8 +786,6 @@ function buildFactoryPresets() {
           "kickTimePos": 35,
           "returnTimePos": 190,
           "envelopeRetargetRatio": 0.5,
-          "envelopeRetargetPos": true,
-          "envelopeRetargetRot": true,
           "envelopeApproachPos": false,
           "envelopeApproachRot": false,
           "envelopeApproachFuncPos": "倒数逼近",
@@ -783,7 +822,22 @@ function buildFactoryPresets() {
           "sightHeight": 0.145,
           "sightOffsetZ": 0,
           "viewmodelFov": 90,
-          "fovPunch": 0.8
+          "fovPunch": 0.8,
+          "barrelHeatColorLow": "#3d0600",
+          "barrelHeatColorMid": "#c81e04",
+          "barrelHeatColorHigh": "#ff7b1c",
+          "barrelHeatIntensity": 1,
+          "barrelHeatPerShot": 0.045,
+          "barrelHeatCoolRate": 1,
+          "barrelHeatCenter": 0.48,
+          "barrelHeatGrad": 0.75,
+          "brakeHeatColorLow": "#4a0800",
+          "brakeHeatColorMid": "#e02805",
+          "brakeHeatColorHigh": "#ff9a2e",
+          "brakeHeatPerShot": 0.06,
+          "brakeHeatCoolRate": 1.25,
+          "brakeHeatCenter": 0.5,
+          "brakeHeatGrad": 0
         },
         "audio": {
           "soundPack": "sonniss_hk416",
@@ -810,15 +864,28 @@ function buildFactoryPresets() {
           "tracerWidth": 0.028,
           "tracerDistScale": 1.2,
           "tracerOpacity": 0.95,
+          "tracerColor": "#ff4040",
+          "tracerBrightness": 1,
+          "tracerHaloMult": 2.8,
           "tracerFadeMs": 35,
-          "trailWidth": 0.014,
+          "bloomRadius": 0.55,
+          "bloomThreshold": 0.95,
+          "trailSpeed": 600,
           "trailOpacity": 0.35,
           "trailFadeMs": 220,
+          "bulletSpeed": 800,
+          "bulletWidth": 0.016,
+          "bulletOpacity": 0.85,
+          "bulletBrightness": 1.5,
+          "bulletFadeMs": 45,
           "targetBodyWidth": 1,
           "targetBodyHeight": 1,
           "targetHeadSize": 1,
           "movingTargetSlowMult": 0.25,
           "movingTargetSlowMs": 650
+        },
+        "ui": {
+          "panelSide": "right"
         }
       }
     ),
@@ -940,6 +1007,9 @@ function buildFactoryPresets() {
           "leftArmOriginX": -0.34,
           "leftArmOriginY": -0.22,
           "leftArmOriginZ": 0.14,
+          "leftHandOffsetX": 0,
+          "leftHandOffsetY": 0,
+          "leftHandOffsetZ": 0,
           "rightArmOriginX": 0.16,
           "rightArmOriginY": -0.22,
           "kickZ": 0.055,
@@ -961,8 +1031,6 @@ function buildFactoryPresets() {
           "kickTimePos": 30,
           "returnTimePos": 160,
           "envelopeRetargetRatio": 0.5,
-          "envelopeRetargetPos": true,
-          "envelopeRetargetRot": true,
           "envelopeApproachPos": false,
           "envelopeApproachRot": false,
           "envelopeApproachFuncPos": "倒数逼近",
@@ -999,7 +1067,22 @@ function buildFactoryPresets() {
           "sightHeight": 0.145,
           "sightOffsetZ": 0,
           "viewmodelFov": 90,
-          "fovPunch": 0.6
+          "fovPunch": 0.6,
+          "barrelHeatColorLow": "#3d0600",
+          "barrelHeatColorMid": "#c81e04",
+          "barrelHeatColorHigh": "#ff7b1c",
+          "barrelHeatIntensity": 1,
+          "barrelHeatPerShot": 0.045,
+          "barrelHeatCoolRate": 1,
+          "barrelHeatCenter": 0.48,
+          "barrelHeatGrad": 0.75,
+          "brakeHeatColorLow": "#4a0800",
+          "brakeHeatColorMid": "#e02805",
+          "brakeHeatColorHigh": "#ff9a2e",
+          "brakeHeatPerShot": 0.06,
+          "brakeHeatCoolRate": 1.25,
+          "brakeHeatCenter": 0.5,
+          "brakeHeatGrad": 0
         },
         "audio": {
           "soundPack": "sonniss_hk416",
@@ -1026,15 +1109,28 @@ function buildFactoryPresets() {
           "tracerWidth": 0.028,
           "tracerDistScale": 1.2,
           "tracerOpacity": 0.95,
+          "tracerColor": "#ff4040",
+          "tracerBrightness": 1,
+          "tracerHaloMult": 2.8,
           "tracerFadeMs": 35,
-          "trailWidth": 0.014,
+          "bloomRadius": 0.55,
+          "bloomThreshold": 0.95,
+          "trailSpeed": 600,
           "trailOpacity": 0.35,
           "trailFadeMs": 220,
+          "bulletSpeed": 800,
+          "bulletWidth": 0.016,
+          "bulletOpacity": 0.85,
+          "bulletBrightness": 1.5,
+          "bulletFadeMs": 45,
           "targetBodyWidth": 1,
           "targetBodyHeight": 1,
           "targetHeadSize": 1,
           "movingTargetSlowMult": 0.25,
           "movingTargetSlowMs": 650
+        },
+        "ui": {
+          "panelSide": "right"
         }
       }
     ),
@@ -1152,6 +1248,9 @@ function buildFactoryPresets() {
           "leftArmOriginX": -0.34,
           "leftArmOriginY": -0.22,
           "leftArmOriginZ": 0.14,
+          "leftHandOffsetX": 0,
+          "leftHandOffsetY": 0,
+          "leftHandOffsetZ": 0,
           "rightArmOriginX": 0.16,
           "rightArmOriginY": -0.22,
           "kickZ": 0.04,
@@ -1173,8 +1272,6 @@ function buildFactoryPresets() {
           "kickTimePos": 24,
           "returnTimePos": 130,
           "envelopeRetargetRatio": 0.5,
-          "envelopeRetargetPos": true,
-          "envelopeRetargetRot": true,
           "envelopeApproachPos": false,
           "envelopeApproachRot": false,
           "envelopeApproachFuncPos": "倒数逼近",
@@ -1210,7 +1307,22 @@ function buildFactoryPresets() {
           "pivotRollZ": 0,
           "sightHeight": 0.145,
           "sightOffsetZ": 0,
-          "viewmodelFov": 90
+          "viewmodelFov": 90,
+          "barrelHeatColorLow": "#3d0600",
+          "barrelHeatColorMid": "#c81e04",
+          "barrelHeatColorHigh": "#ff7b1c",
+          "barrelHeatIntensity": 1,
+          "barrelHeatPerShot": 0.045,
+          "barrelHeatCoolRate": 1,
+          "barrelHeatCenter": 0.48,
+          "barrelHeatGrad": 0.75,
+          "brakeHeatColorLow": "#4a0800",
+          "brakeHeatColorMid": "#e02805",
+          "brakeHeatColorHigh": "#ff9a2e",
+          "brakeHeatPerShot": 0.06,
+          "brakeHeatCoolRate": 1.25,
+          "brakeHeatCenter": 0.5,
+          "brakeHeatGrad": 0
         },
         "audio": {
           "soundPack": "sonniss_hk416",
@@ -1237,15 +1349,28 @@ function buildFactoryPresets() {
           "tracerWidth": 0.028,
           "tracerDistScale": 1.2,
           "tracerOpacity": 0.95,
+          "tracerColor": "#ff4040",
+          "tracerBrightness": 1,
+          "tracerHaloMult": 2.8,
           "tracerFadeMs": 35,
-          "trailWidth": 0.014,
+          "bloomRadius": 0.55,
+          "bloomThreshold": 0.95,
+          "trailSpeed": 600,
           "trailOpacity": 0.35,
           "trailFadeMs": 220,
+          "bulletSpeed": 800,
+          "bulletWidth": 0.016,
+          "bulletOpacity": 0.85,
+          "bulletBrightness": 1.5,
+          "bulletFadeMs": 45,
           "targetBodyWidth": 1,
           "targetBodyHeight": 1,
           "targetHeadSize": 1,
           "movingTargetSlowMult": 0.25,
           "movingTargetSlowMs": 650
+        },
+        "ui": {
+          "panelSide": "right"
         }
       }
     ),
@@ -1332,6 +1457,9 @@ function buildFactoryPresets() {
           "leftArmOriginX": -0.34,
           "leftArmOriginY": -0.22,
           "leftArmOriginZ": 0.14,
+          "leftHandOffsetX": 0,
+          "leftHandOffsetY": 0,
+          "leftHandOffsetZ": 0,
           "rightArmOriginX": 0.16,
           "rightArmOriginY": -0.22,
           "kickZ": 0.06,
@@ -1349,11 +1477,10 @@ function buildFactoryPresets() {
           "randomYaw": 0.004,
           "randomRoll": 0.003,
           "kickTime": 28,
+          "returnTime": 150,
           "kickTimePos": 28,
           "returnTimePos": 150,
           "envelopeRetargetRatio": 0.5,
-          "envelopeRetargetPos": true,
-          "envelopeRetargetRot": true,
           "envelopeApproachPos": false,
           "envelopeApproachRot": false,
           "envelopeApproachFuncPos": "倒数逼近",
@@ -1390,7 +1517,22 @@ function buildFactoryPresets() {
           "sightHeight": 0.145,
           "sightOffsetZ": 0,
           "viewmodelFov": 90,
-          "fovPunch": 0.65
+          "fovPunch": 0.65,
+          "barrelHeatColorLow": "#3d0600",
+          "barrelHeatColorMid": "#c81e04",
+          "barrelHeatColorHigh": "#ff7b1c",
+          "barrelHeatIntensity": 1,
+          "barrelHeatPerShot": 0.045,
+          "barrelHeatCoolRate": 1,
+          "barrelHeatCenter": 0.48,
+          "barrelHeatGrad": 0.75,
+          "brakeHeatColorLow": "#4a0800",
+          "brakeHeatColorMid": "#e02805",
+          "brakeHeatColorHigh": "#ff9a2e",
+          "brakeHeatPerShot": 0.06,
+          "brakeHeatCoolRate": 1.25,
+          "brakeHeatCenter": 0.5,
+          "brakeHeatGrad": 0
         },
         "audio": {
           "soundPack": "sonniss_hk416",
@@ -1417,15 +1559,28 @@ function buildFactoryPresets() {
           "tracerWidth": 0.028,
           "tracerDistScale": 1.2,
           "tracerOpacity": 0.95,
+          "tracerColor": "#ff4040",
+          "tracerBrightness": 1,
+          "tracerHaloMult": 2.8,
           "tracerFadeMs": 35,
-          "trailWidth": 0.014,
+          "bloomRadius": 0.55,
+          "bloomThreshold": 0.95,
+          "trailSpeed": 600,
           "trailOpacity": 0.35,
           "trailFadeMs": 220,
+          "bulletSpeed": 800,
+          "bulletWidth": 0.016,
+          "bulletOpacity": 0.85,
+          "bulletBrightness": 1.5,
+          "bulletFadeMs": 45,
           "targetBodyWidth": 1,
           "targetBodyHeight": 1,
           "targetHeadSize": 1,
           "movingTargetSlowMult": 0.25,
           "movingTargetSlowMs": 650
+        },
+        "ui": {
+          "panelSide": "right"
         }
       }
     ),
@@ -1542,6 +1697,9 @@ function buildFactoryPresets() {
           "leftArmOriginX": -0.34,
           "leftArmOriginY": -0.22,
           "leftArmOriginZ": 0.14,
+          "leftHandOffsetX": 0,
+          "leftHandOffsetY": 0,
+          "leftHandOffsetZ": 0,
           "rightArmOriginX": 0.16,
           "rightArmOriginY": -0.22,
           "kickZ": 0.055,
@@ -1563,8 +1721,6 @@ function buildFactoryPresets() {
           "kickTimePos": 30,
           "returnTimePos": 260,
           "envelopeRetargetRatio": 0.5,
-          "envelopeRetargetPos": true,
-          "envelopeRetargetRot": true,
           "envelopeApproachPos": false,
           "envelopeApproachRot": false,
           "envelopeApproachFuncPos": "倒数逼近",
@@ -1601,7 +1757,22 @@ function buildFactoryPresets() {
           "sightHeight": 0.145,
           "sightOffsetZ": 0,
           "viewmodelFov": 90,
-          "fovPunch": 1.7
+          "fovPunch": 1.7,
+          "barrelHeatColorLow": "#3d0600",
+          "barrelHeatColorMid": "#c81e04",
+          "barrelHeatColorHigh": "#ff7b1c",
+          "barrelHeatIntensity": 1,
+          "barrelHeatPerShot": 0.045,
+          "barrelHeatCoolRate": 1,
+          "barrelHeatCenter": 0.48,
+          "barrelHeatGrad": 0.75,
+          "brakeHeatColorLow": "#4a0800",
+          "brakeHeatColorMid": "#e02805",
+          "brakeHeatColorHigh": "#ff9a2e",
+          "brakeHeatPerShot": 0.06,
+          "brakeHeatCoolRate": 1.25,
+          "brakeHeatCenter": 0.5,
+          "brakeHeatGrad": 0
         },
         "audio": {
           "soundPack": "sonniss_hk416",
@@ -1628,15 +1799,28 @@ function buildFactoryPresets() {
           "tracerWidth": 0.028,
           "tracerDistScale": 1.2,
           "tracerOpacity": 0.95,
+          "tracerColor": "#ff4040",
+          "tracerBrightness": 1,
+          "tracerHaloMult": 2.8,
           "tracerFadeMs": 35,
-          "trailWidth": 0.014,
+          "bloomRadius": 0.55,
+          "bloomThreshold": 0.95,
+          "trailSpeed": 600,
           "trailOpacity": 0.35,
           "trailFadeMs": 220,
+          "bulletSpeed": 800,
+          "bulletWidth": 0.016,
+          "bulletOpacity": 0.85,
+          "bulletBrightness": 1.5,
+          "bulletFadeMs": 45,
           "targetBodyWidth": 1,
           "targetBodyHeight": 1,
           "targetHeadSize": 1,
           "movingTargetSlowMult": 0.25,
           "movingTargetSlowMs": 650
+        },
+        "ui": {
+          "panelSide": "right"
         }
       }
     ),
@@ -1833,7 +2017,9 @@ const camera = new THREE.PerspectiveCamera(
   200
 );
 const VIEWMODEL_LAYER = 1;
+const TRACER_LAYER = 2;
 camera.layers.set(0);
+camera.layers.enable(TRACER_LAYER);
 
 const yawObject = new THREE.Object3D();      // 水平旋转 + 玩家世界坐标
 const pitchObject = new THREE.Object3D();    // 俯仰
@@ -2258,22 +2444,23 @@ function makeDecalTexture(kind) {
     ctx.arc(cx, cy, 11.5, 0, Math.PI * 2);
     ctx.fill();
   } else {
-    // 靶标头部：深黑弹孔 + 醒目橙红灼痕与亮金金属崩边（保留爆头辨识度）
-    const glow = ctx.createRadialGradient(cx, cy, 6, cx, cy, 54);
-    glow.addColorStop(0, 'rgba(16, 8, 8, 0.96)');
-    glow.addColorStop(0.34, 'rgba(220, 42, 24, 0.82)');
-    glow.addColorStop(0.65, 'rgba(180, 28, 18, 0.28)');
-    glow.addColorStop(1, 'rgba(140, 16, 12, 0)');
+    // 靶标头部：深黑弹孔 + 暗红发热钢板灼痕（模拟钢板被击中后局部发红发热）
+    const glow = ctx.createRadialGradient(cx, cy, 7, cx, cy, 56);
+    glow.addColorStop(0, 'rgba(10, 5, 5, 0.98)');
+    glow.addColorStop(0.28, 'rgba(155, 18, 10, 0.92)');
+    glow.addColorStop(0.52, 'rgba(112, 12, 6, 0.62)');
+    glow.addColorStop(0.78, 'rgba(65, 6, 4, 0.24)');
+    glow.addColorStop(1, 'rgba(40, 4, 2, 0)');
     ctx.fillStyle = glow;
     ctx.fillRect(0, 0, 128, 128);
 
-    ctx.strokeStyle = 'rgba(255, 198, 110, 0.92)';
-    ctx.lineWidth = 2.8;
+    ctx.strokeStyle = 'rgba(185, 42, 16, 0.78)';
+    ctx.lineWidth = 2.4;
     ctx.beginPath();
-    ctx.arc(cx, cy, 15.5, 0, Math.PI * 2);
+    ctx.arc(cx, cy, 14.5, 0, Math.PI * 2);
     ctx.stroke();
 
-    ctx.fillStyle = 'rgba(12, 8, 8, 0.98)';
+    ctx.fillStyle = 'rgba(10, 6, 6, 0.98)';
     ctx.beginPath();
     ctx.arc(cx, cy, 11, 0, Math.PI * 2);
     ctx.fill();
@@ -2353,11 +2540,11 @@ const gunVisual = new THREE.Group();
 gunVisual.name = 'GunVisualRoot';
 gun.add(gunVisual);
 
-let sightY = 0.0605;                                  // GLB 镜片中心原生高度（枪模局部 y）
+let sightY = 0.06345;                                  // GLB 镜片中心原生高度（枪模局部 y）
 const GLB_SIGHT_Z = 0.046;                              // GLB 镜片/分化原生 z
 const RAIL_TOP_Y = 0.0321;                              // GLB 上机匣导轨顶面高度
 const HOLO_DOT_BASE = new THREE.Vector3(0, sightY, -60); // 全息中心红点的基准局部位置
-const MUZZLE_LOCAL = new THREE.Vector3(0, 0, -0.503);   // GLB 枪口局部位置
+const MUZZLE_LOCAL = new THREE.Vector3(0, 0, -0.599);   // GLB 枪口局部位置
 const EJECT_PORT_LOCAL = new THREE.Vector3(0.0162, 0.003, -0.012); // GLB 抛壳窗局部位置
 const hipPos = new THREE.Vector3(0.22, -0.145, -0.45);
 const adsPos = new THREE.Vector3(0.0, -sightY, -0.32);  // adsPos.y = -sightY，开镜时镜窗对到画面中心
@@ -2384,8 +2571,11 @@ let muzzleLightPeak = 28;
 const MUZZLE_COLOR_HOT = new THREE.Color(0xffe4ad);
 const MUZZLE_COLOR_COOL = new THREE.Color(0xff6a1a);
 let barrelHeat = 0;
+let brakeHeat = 0;
 let heatGlowMat = null;
 let heatGlowMesh = null;
+let brakeHeatMat = null;
+let brakeHeatMesh = null;
 const HEAT_COLOR_DARK = new THREE.Color(0x8a0800);
 const HEAT_COLOR_MID = new THREE.Color(0xff3b08);
 const HEAT_COLOR_HOT = new THREE.Color(0xff7b1c);
@@ -2577,22 +2767,23 @@ function setupGunModel(gltf) {
     if (obj.isLight) obj.layers.enable(0);
   });
 
-  // 自动适配新 GLB 的全息瞄具原生高度与垂直握把位置
+  // 自动适配新 GLB 的全息瞄具原生高度与垂直握把位置（必须转换回 gunModel 局部坐标）
+  gunModel.updateMatrixWorld(true);
   if (modelReticle) {
-    gunModel.updateMatrixWorld(true);
     const reticleCenter = new THREE.Box3().setFromObject(modelReticle).getCenter(new THREE.Vector3());
-    if (Number.isFinite(reticleCenter.y) && reticleCenter.y > 0.02) {
+    gunModel.worldToLocal(reticleCenter);
+    if (Number.isFinite(reticleCenter.y) && reticleCenter.y > 0.02 && reticleCenter.y < 0.25) {
       sightY = reticleCenter.y;
     }
   }
   const fgObj = gunModel.getObjectByName('Vertical_Foregrip');
   if (fgObj) {
-    gunModel.updateMatrixWorld(true);
     const fgCenter = new THREE.Box3().setFromObject(fgObj).getCenter(new THREE.Vector3());
-    if (Number.isFinite(fgCenter.z)) {
-      FOREGRIP_ANCHOR.z = fgCenter.z;
+    gunModel.worldToLocal(fgCenter);
+    if (Number.isFinite(fgCenter.z) && fgCenter.z < -0.05 && fgCenter.z > -0.55) {
+      FOREGRIP_ANCHOR.set(fgCenter.x, fgCenter.y, fgCenter.z);
       if (leftHandGripGroup) leftHandGripGroup.position.copy(FOREGRIP_ANCHOR);
-      if (typeof updateArmGeometry === 'function') updateArmGeometry();
+      if (typeof updateFpsHandsTransform === 'function') updateFpsHandsTransform();
     }
   }
 
@@ -2785,13 +2976,13 @@ gunVisual.add(muzzleFlashGroup);
 
 const makeFlashMat = (map) => new THREE.MeshBasicMaterial({
   map,
-  color: 0xffffff,
+  color: 0xffeed8,
   transparent: true,
   opacity: 0,
   blending: THREE.AdditiveBlending,
   depthWrite: false,
   side: THREE.DoubleSide,
-  toneMapped: false
+  toneMapped: true
 });
 
 const starMatA = makeFlashMat(muzzleStarTextures[0]);
@@ -2826,71 +3017,90 @@ for (let i = 0; i < 3; i++) {
 }
 
 muzzleLight = new THREE.PointLight(0xffe4ad, 0, 9, 2);
-muzzleLight.position.set(0, 0.018, -0.535);
+muzzleLight.position.set(0, 0.018, -0.630);
 gunVisual.add(muzzleLight);
 
-// 枪管 / A2 消焰器连发积热热辉（覆盖整根枪管含护木内部分，从枪管中部先升温再向枪口与前端扩散）
-heatGlowMat = new THREE.ShaderMaterial({
-  uniforms: {
-    uHeat: { value: 0 },
-    uColorLow: { value: new THREE.Color(0x3d0600) },
-    uColorMid: { value: new THREE.Color(0xc81e04) },
-    uColorHigh: { value: new THREE.Color(0xff7b1c) },
-    uIntensity: { value: 1.0 },
-    uCenter: { value: 0.48 }
-  },
-  vertexShader: `
-    varying vec2 vUv;
-    void main() {
-      vUv = uv;
-      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-    }
-  `,
-  fragmentShader: `
-    uniform float uHeat;
-    uniform vec3 uColorLow;
-    uniform vec3 uColorMid;
-    uniform vec3 uColorHigh;
-    uniform float uIntensity;
-    uniform float uCenter;
-    varying vec2 vUv;
-    void main() {
-      // vUv.y: 0.0 = 护木后段/机匣 (-0.100), 1.0 = 枪口尖端 (-0.504)
-      // 先从枪管中部 (uCenter) 开始升温，再向枪口前端与护木内扩散
-      float midDist = abs(vUv.y - uCenter);
-      float localHeat = clamp((uHeat - midDist * 0.55) / 0.45, 0.0, 1.0);
-      // 护木最末段与枪口端略作柔化衰减
-      float edgeFade = smoothstep(0.0, 0.08, vUv.y) * (1.0 - smoothstep(0.95, 1.0, vUv.y) * 0.25);
-      // A2 消焰器开槽微弱暗纹
-      float slotMask = 1.0;
-      if (vUv.y > 0.88) {
-        float slot = fract(vUv.x * 6.0);
-        if (slot > 0.3 && slot < 0.7) slotMask = 0.75;
+function makeHeatGlowShader(slotStart = 1.1, slotCount = 6.0, slotFade = 1.0, defaultGrad = 0.75) {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uHeat: { value: 0 },
+      uColorLow: { value: new THREE.Color(0x3d0600) },
+      uColorMid: { value: new THREE.Color(0xc81e04) },
+      uColorHigh: { value: new THREE.Color(0xff7b1c) },
+      uIntensity: { value: 1.0 },
+      uCenter: { value: 0.48 },
+      uGrad: { value: defaultGrad }
+    },
+    vertexShader: `
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
       }
-      float alpha = pow(localHeat, 1.4) * 0.85 * edgeFade * slotMask * clamp(uIntensity, 0.0, 3.0);
-      vec3 col = localHeat < 0.5
-        ? mix(uColorLow, uColorMid, localHeat * 2.0)
-        : mix(uColorMid, uColorHigh, (localHeat - 0.5) * 2.0);
-      col *= uIntensity;
-      gl_FragColor = vec4(col, alpha);
-    }
-  `,
-  transparent: true,
-  blending: THREE.AdditiveBlending,
-  depthWrite: false,
-  side: THREE.DoubleSide,
-  toneMapped: false
-});
+    `,
+    fragmentShader: `
+      uniform float uHeat;
+      uniform vec3 uColorLow;
+      uniform vec3 uColorMid;
+      uniform vec3 uColorHigh;
+      uniform float uIntensity;
+      uniform float uCenter;
+      uniform float uGrad;
+      varying vec2 vUv;
+      void main() {
+        float midDist = abs(vUv.y - uCenter);
+        float grad = clamp(uGrad, 0.0, 2.0);
+        float denom = max(0.08, 1.0 - min(grad, 1.8) * 0.48);
+        float localHeat = clamp((uHeat - midDist * grad * 0.75) / denom, 0.0, 1.0);
+        // grad=0 时两端无硬性过渡衰减，随 grad 增大逐步引入柔和边缘衰减
+        float fadeAmt = clamp(grad * 1.5, 0.0, 1.0);
+        float edgeFade = mix(1.0, smoothstep(0.0, 0.08, vUv.y) * (1.0 - smoothstep(0.95, 1.0, vUv.y) * 0.25), fadeAmt);
+        float slotMask = 1.0;
+        if (vUv.y > ${slotStart.toFixed(2)}) {
+          float slot = fract(vUv.x * ${slotCount.toFixed(1)});
+          if (slot > 0.3 && slot < 0.7) slotMask = ${slotFade.toFixed(2)};
+        }
+        float alpha = pow(localHeat, 1.4) * 0.85 * edgeFade * slotMask * clamp(uIntensity, 0.0, 3.0);
+        vec3 col = localHeat < 0.5
+          ? mix(uColorLow, uColorMid, localHeat * 2.0)
+          : mix(uColorMid, uColorHigh, (localHeat - 0.5) * 2.0);
+        col *= uIntensity;
+        gl_FragColor = vec4(col, alpha);
+      }
+    `,
+    transparent: true,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    toneMapped: false
+  });
+}
+
+// 枪管连发积热热辉（覆盖 -0.100 ~ -0.540 枪管段，不含止退器）
+heatGlowMat = makeHeatGlowShader(1.1, 6.0, 1.0, 0.75);
 heatGlowMesh = new THREE.Mesh(
-  new THREE.CylinderGeometry(0.0114, 0.0114, 0.404, 18, 1, true),
+  new THREE.CylinderGeometry(0.0116, 0.0116, 0.440, 18, 1, true),
   heatGlowMat
 );
 heatGlowMesh.rotation.x = -Math.PI / 2;
-heatGlowMesh.position.set(0, 0, -0.302);
+heatGlowMesh.position.set(0, 0, -0.320);
 heatGlowMesh.renderOrder = 2;
 heatGlowMesh.visible = false;
 heatGlowMesh.userData.isVfx = true;
 gunVisual.add(heatGlowMesh);
+
+// 枪口止退器独立连发积热热辉（覆盖 -0.540 ~ -0.599 止退器段，默认整体同时平滑渐变）
+brakeHeatMat = makeHeatGlowShader(0.15, 4.0, 0.65, 0.0);
+brakeHeatMesh = new THREE.Mesh(
+  new THREE.CylinderGeometry(0.0126, 0.0126, 0.060, 18, 1, true),
+  brakeHeatMat
+);
+brakeHeatMesh.rotation.x = -Math.PI / 2;
+brakeHeatMesh.position.set(0, 0, -0.5695);
+brakeHeatMesh.renderOrder = 2;
+brakeHeatMesh.visible = false;
+brakeHeatMesh.userData.isVfx = true;
+gunVisual.add(brakeHeatMesh);
 
 // 枪机往复与防尘盖装配（优先使用 GLB 节点，否则在抛壳窗外侧生成活动组件）
 function setupBoltAssembly() {
@@ -3206,14 +3416,34 @@ function updateFpsHandsTransform() {
 
   const hScale = THREE.MathUtils.clamp(CONFIG.viewmodel.handScale ?? 1.0, 0.5, 2.0);
   const aScale = THREE.MathUtils.clamp(CONFIG.viewmodel.armScale ?? 1.0, 0.5, 2.0);
-  if (leftHandGripGroup) leftHandGripGroup.scale.setScalar(hScale);
-  if (rightHandGripGroup) rightHandGripGroup.scale.setScalar(hScale);
+  const lOffX = CONFIG.viewmodel.leftHandOffsetX ?? 0;
+  const lOffY = CONFIG.viewmodel.leftHandOffsetY ?? 0;
+  const lOffZ = CONFIG.viewmodel.leftHandOffsetZ ?? 0;
+  if (leftHandGripGroup) {
+    leftHandGripGroup.scale.setScalar(hScale);
+    leftHandGripGroup.position.set(
+      FOREGRIP_ANCHOR.x + lOffX,
+      FOREGRIP_ANCHOR.y + lOffY,
+      FOREGRIP_ANCHOR.z + lOffZ
+    );
+  }
+  const rOffX = CONFIG.viewmodel.rightHandOffsetX ?? 0;
+  const rOffY = CONFIG.viewmodel.rightHandOffsetY ?? 0;
+  const rOffZ = CONFIG.viewmodel.rightHandOffsetZ ?? 0;
+  if (rightHandGripGroup) {
+    rightHandGripGroup.scale.setScalar(hScale);
+    rightHandGripGroup.position.set(
+      TRIGGER_GRIP_ANCHOR.x + rOffX,
+      TRIGGER_GRIP_ANCHOR.y + rOffY,
+      TRIGGER_GRIP_ANCHOR.z + rOffZ
+    );
+  }
 
   // 左臂：从左手掌后沿 -> 左手腕袖口 -> 可调左臂起始点
   _lWristStart.set(
-    FOREGRIP_ANCHOR.x - 0.028 * hScale,
-    FOREGRIP_ANCHOR.y - 0.008 * hScale,
-    FOREGRIP_ANCHOR.z + 0.034 * hScale
+    FOREGRIP_ANCHOR.x + lOffX - 0.028 * hScale,
+    FOREGRIP_ANCHOR.y + lOffY - 0.008 * hScale,
+    FOREGRIP_ANCHOR.z + lOffZ + 0.034 * hScale
   );
   _lArmOrigin.set(
     CONFIG.viewmodel.leftArmOriginX ?? -0.34,
@@ -3226,9 +3456,9 @@ function updateFpsHandsTransform() {
 
   // 右臂：从右手掌后沿 -> 右手腕袖口 -> 可调右臂起始点
   _rWristStart.set(
-    TRIGGER_GRIP_ANCHOR.x + 0.028 * hScale,
-    TRIGGER_GRIP_ANCHOR.y - 0.008 * hScale,
-    TRIGGER_GRIP_ANCHOR.z + 0.034 * hScale
+    TRIGGER_GRIP_ANCHOR.x + rOffX + 0.028 * hScale,
+    TRIGGER_GRIP_ANCHOR.y + rOffY - 0.008 * hScale,
+    TRIGGER_GRIP_ANCHOR.z + rOffZ + 0.034 * hScale
   );
   _rArmOrigin.set(
     CONFIG.viewmodel.rightArmOriginX ?? 0.16,
@@ -4001,14 +4231,16 @@ function makeTracerTexture() {
   const ctx = c.getContext('2d');
 
   // 横向：深红自发光外晕 -> 亮红 -> 炽热红白核心（在黑夜场景下高对比度自发光）
+  // 横向：纯白亮度渐变，由材质 tracerColor 统一着色，支持任意调色
   const hGrad = ctx.createLinearGradient(0, 0, 64, 0);
-  hGrad.addColorStop(0.0, 'rgba(255,16,16,0.0)');
-  hGrad.addColorStop(0.18, 'rgba(255,28,28,0.78)');
-  hGrad.addColorStop(0.36, 'rgba(255,72,56,0.98)');
-  hGrad.addColorStop(0.5, 'rgba(255,225,215,1.0)');
-  hGrad.addColorStop(0.64, 'rgba(255,72,56,0.98)');
-  hGrad.addColorStop(0.82, 'rgba(255,28,28,0.78)');
-  hGrad.addColorStop(1.0, 'rgba(255,16,16,0.0)');
+  hGrad.addColorStop(0.0, 'rgba(255,255,255,0.0)');
+  hGrad.addColorStop(0.12, 'rgba(255,255,255,0.68)');
+  hGrad.addColorStop(0.30, 'rgba(255,255,255,0.95)');
+  hGrad.addColorStop(0.42, 'rgba(255,255,255,1.0)');
+  hGrad.addColorStop(0.58, 'rgba(255,255,255,1.0)');
+  hGrad.addColorStop(0.70, 'rgba(255,255,255,0.95)');
+  hGrad.addColorStop(0.88, 'rgba(255,255,255,0.68)');
+  hGrad.addColorStop(1.0, 'rgba(255,255,255,0.0)');
   ctx.fillStyle = hGrad;
   ctx.fillRect(0, 0, 64, 128);
 
@@ -4030,6 +4262,37 @@ function makeTracerTexture() {
 
 const tracerTexture = makeTracerTexture();
 
+function makeTracerHaloTexture() {
+  const c = document.createElement('canvas');
+  c.width = 64;
+  c.height = 128;
+  const ctx = c.getContext('2d');
+
+  const hGrad = ctx.createLinearGradient(0, 0, 64, 0);
+  hGrad.addColorStop(0.0, 'rgba(255,255,255,0.0)');
+  hGrad.addColorStop(0.25, 'rgba(255,255,255,0.52)');
+  hGrad.addColorStop(0.5, 'rgba(255,255,255,0.92)');
+  hGrad.addColorStop(0.75, 'rgba(255,255,255,0.52)');
+  hGrad.addColorStop(1.0, 'rgba(255,255,255,0.0)');
+  ctx.fillStyle = hGrad;
+  ctx.fillRect(0, 0, 64, 128);
+
+  ctx.globalCompositeOperation = 'destination-in';
+  const vGrad = ctx.createLinearGradient(0, 0, 0, 128);
+  vGrad.addColorStop(0.0, 'rgba(255,255,255,0.0)');
+  vGrad.addColorStop(0.06, 'rgba(255,255,255,1.0)');
+  vGrad.addColorStop(0.5, 'rgba(255,255,255,0.82)');
+  vGrad.addColorStop(1.0, 'rgba(255,255,255,0.0)');
+  ctx.fillStyle = vGrad;
+  ctx.fillRect(0, 0, 64, 128);
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+const tracerHaloTexture = makeTracerHaloTexture();
+
 (function initTracers() {
   const geo = new THREE.PlaneGeometry(1, 1);
   for (let i = 0; i < 24; i++) {
@@ -4046,12 +4309,32 @@ const tracerTexture = makeTracerTexture();
     const mesh = new THREE.Mesh(geo, mat);
     mesh.visible = false;
     mesh.renderOrder = 3;
+    mesh.layers.set(TRACER_LAYER);
     scene.add(mesh);
+
+    const haloMat = new THREE.MeshBasicMaterial({
+      map: tracerHaloTexture,
+      color: 0xff2018,
+      transparent: true,
+      opacity: 0,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      toneMapped: false
+    });
+    const haloMesh = new THREE.Mesh(geo, haloMat);
+    haloMesh.visible = false;
+    haloMesh.renderOrder = 2;
+    haloMesh.layers.set(TRACER_LAYER);
+    scene.add(haloMesh);
+
     tracerPool.push({
       mesh,
+      haloMesh,
       active: false,
       age: 0,
       delay: 0,
+      instant: false,
       followMuzzle: true,
       speed: 200,
       length: 7,
@@ -4059,6 +4342,8 @@ const tracerTexture = makeTracerTexture();
       totalDist: 10,
       fadeSec: 0.035,
       opacity0: 0.95,
+      brightness: 1.0,
+      haloMult: 2.8,
       width: 0.028,
       distScale: 1.2,
       start: new THREE.Vector3(),
@@ -4099,29 +4384,47 @@ function spawnTracer(rayOrigin, rayDir, hitPoint) {
   tr.active = true;
   tr.age = 0;
   tr.delay = 0;
+  tr.instant = !!CONFIG.impact.tracerInstant;
   tr.followMuzzle = true;
-  tr.speed = THREE.MathUtils.clamp(CONFIG.impact.tracerSpeed ?? 200, 40, 600);
-  const cfgLen = THREE.MathUtils.clamp(CONFIG.impact.tracerLength ?? 7, 1, 30);
-  // 近距离时自动压缩有效拖尾长度，避免尾部滞留在枪口附近显得飞行缓慢
-  tr.length = Math.min(cfgLen, Math.max(0.8, totalDist * 0.72));
-  tr.initialLead = Math.min(totalDist * 0.45, Math.max(0.55, tr.length * 0.25));
+  tr.speed = THREE.MathUtils.clamp(CONFIG.impact.tracerSpeed ?? 200, 40, 1600);
+  const rawCfgLen = Number(CONFIG.impact.tracerLength ?? 7);
+  const infiniteLength = rawCfgLen <= 0;
+  const cfgLen = infiniteLength ? Infinity : THREE.MathUtils.clamp(rawCfgLen, 0.5, 300);
+  tr.infiniteLength = infiniteLength;
+  // 长度=0 时为无限长度（与尾迹一致，尾端锚定起点，前端飞抵落点后整体淡出）
+  tr.length = (tr.instant || infiniteLength) ? totalDist : Math.min(cfgLen, Math.max(0.8, totalDist * 0.72));
+  tr.initialLead = tr.instant
+    ? totalDist
+    : (infiniteLength ? Math.min(totalDist * 0.35, 0.65) : Math.min(totalDist * 0.45, Math.max(0.55, tr.length * 0.25)));
   tr.totalDist = totalDist;
-  tr.fadeSec = THREE.MathUtils.clamp((CONFIG.impact.tracerFadeMs ?? 35) / 1000, 0, 0.2);
+  const rawFadeSec = THREE.MathUtils.clamp((CONFIG.impact.tracerFadeMs ?? 35) / 1000, 0, 0.6);
+  tr.fadeSec = (tr.instant || infiniteLength) ? Math.max(0.055, rawFadeSec) : rawFadeSec;
   tr.opacity0 = THREE.MathUtils.clamp(CONFIG.impact.tracerOpacity ?? 0.95, 0.05, 1.0);
+  tr.colorHex = CONFIG.impact.tracerColor || '#ff4040';
+  tr.brightness = THREE.MathUtils.clamp(CONFIG.impact.tracerBrightness ?? 1.0, 0.1, 10.0);
+  tr.haloMult = THREE.MathUtils.clamp(CONFIG.impact.tracerHaloMult ?? 2.8, 1.0, 6.0);
+  tr.mesh.material.color.set(tr.colorHex).multiplyScalar(tr.brightness);
+  tr.haloMesh.material.color.set(tr.colorHex).multiplyScalar(tr.brightness);
   tr.width = THREE.MathUtils.clamp(CONFIG.impact.tracerWidth ?? 0.028, 0.006, 0.1) * THREE.MathUtils.lerp(1.0, 0.82, adsT);
   tr.distScale = THREE.MathUtils.clamp(CONFIG.impact.tracerDistScale ?? 1.2, 0, 3);
   tr.start.copy(_trStart);
   tr.end.copy(_trEnd);
   tr.mesh.visible = true;
+  tr.haloMesh.visible = true;
   updateSingleTracer(tr, _trCamPos.copy(rayOrigin));
 
   return {
-    arrivalSec: Math.max(0, (totalDist - tr.initialLead) / tr.speed),
+    arrivalSec: tr.instant ? 0 : Math.max(0, (totalDist - tr.initialLead) / tr.speed),
+    instant: tr.instant,
+    infiniteLength,
     speed: tr.speed,
     cfgLen,
     width: tr.width,
     distScale: tr.distScale,
     opacity0: tr.opacity0,
+    colorHex: tr.colorHex,
+    brightness: tr.brightness,
+    haloMult: tr.haloMult,
     fadeSec: tr.fadeSec
   };
 }
@@ -4134,51 +4437,116 @@ function spawnRicochetTracer(startPoint, endPoint, parentTracer, camPos) {
   const tr = acquirePoolItem(tracerPool);
   tr.active = true;
   tr.age = 0;
-  tr.delay = parentTracer.arrivalSec;
+  tr.delay = parentTracer.instant ? 0 : parentTracer.arrivalSec;
+  tr.instant = !!parentTracer.instant;
+  tr.infiniteLength = !!parentTracer.infiniteLength;
   tr.followMuzzle = false;
   tr.speed = parentTracer.speed;
-  tr.length = Math.min(parentTracer.cfgLen, Math.max(0.8, totalDist * 0.72));
-  tr.initialLead = Math.min(totalDist * 0.25, 0.35);
+  tr.length = (tr.instant || tr.infiniteLength) ? totalDist : Math.min(parentTracer.cfgLen, Math.max(0.8, totalDist * 0.72));
+  tr.initialLead = tr.instant
+    ? totalDist
+    : (tr.infiniteLength ? Math.min(totalDist * 0.35, 0.65) : Math.min(totalDist * 0.25, 0.35));
   tr.totalDist = totalDist;
   tr.fadeSec = parentTracer.fadeSec;
   tr.opacity0 = parentTracer.opacity0;
+  tr.colorHex = parentTracer.colorHex || '#ff4040';
+  tr.brightness = parentTracer.brightness ?? 1.0;
+  tr.haloMult = parentTracer.haloMult ?? 2.8;
+  tr.mesh.material.color.set(tr.colorHex).multiplyScalar(tr.brightness);
+  tr.haloMesh.material.color.set(tr.colorHex).multiplyScalar(tr.brightness);
   tr.width = parentTracer.width;
   tr.distScale = parentTracer.distScale;
   tr.start.copy(startPoint);
   tr.end.copy(endPoint);
   if (tr.delay > 0) {
     tr.mesh.visible = false;
+    tr.haloMesh.visible = false;
   } else {
     tr.mesh.visible = true;
+    tr.haloMesh.visible = true;
     updateSingleTracer(tr, _trCamPos.copy(camPos));
   }
 }
 
 function updateSingleTracer(tr, camPos) {
+  if (tr.instant) {
+    const t = tr.age / Math.max(0.01, tr.fadeSec);
+    if (t >= 1) {
+      tr.active = false;
+      tr.mesh.visible = false;
+      tr.haloMesh.visible = false;
+      return;
+    }
+    _trAxis.subVectors(tr.end, tr.start);
+    const segLen = _trAxis.length();
+    if (segLen < 0.03) {
+      tr.active = false;
+      tr.mesh.visible = false;
+      tr.haloMesh.visible = false;
+      return;
+    }
+    _trAxis.multiplyScalar(1 / segLen);
+    _trMid.addVectors(tr.start, tr.end).multiplyScalar(0.5);
+    _trView.subVectors(camPos, _trMid);
+    const camDist = _trView.length();
+    if (camDist > 1e-6) _trView.multiplyScalar(1 / camDist);
+    else _trView.set(0, 0, 1);
+    _trRight.crossVectors(_trAxis, _trView);
+    if (_trRight.lengthSq() < 1e-6) _trRight.crossVectors(_trAxis, _impUp);
+    if (_trRight.lengthSq() < 1e-6) _trRight.set(1, 0, 0);
+    else _trRight.normalize();
+    _trNorm.crossVectors(_trRight, _trAxis).normalize();
+    _trBasis.makeBasis(_trRight, _trAxis, _trNorm);
+
+    const worldWidth = tr.width + camDist * 0.0028 * tr.distScale;
+    const fadeFactor = Math.max(0, 1 - t);
+    const curW = worldWidth * (0.65 + 0.35 * fadeFactor);
+    const vis = fadeFactor > 0.01;
+    tr.mesh.position.copy(_trMid);
+    tr.mesh.quaternion.setFromRotationMatrix(_trBasis);
+    tr.mesh.scale.set(curW, segLen, 1);
+    tr.mesh.material.opacity = Math.min(1, tr.opacity0 * fadeFactor * fadeFactor);
+    tr.mesh.visible = vis;
+    tr.haloMesh.position.copy(_trMid);
+    tr.haloMesh.quaternion.copy(tr.mesh.quaternion);
+    tr.haloMesh.scale.set(curW * (tr.haloMult || 2.8), segLen, 1);
+    tr.haloMesh.material.opacity = Math.min(1, tr.opacity0 * 0.52 * fadeFactor * fadeFactor);
+    tr.haloMesh.visible = vis;
+    return;
+  }
   const rawHead = tr.initialLead + tr.age * tr.speed;
   const headDist = Math.min(tr.totalDist, rawHead);
-  const rawTail = rawHead - tr.length;
-  const tailDist = Math.min(tr.totalDist, Math.max(0, rawTail));
+  const rawTail = tr.infiniteLength ? 0 : (rawHead - tr.length);
+  const tailDist = tr.infiniteLength ? 0 : Math.min(tr.totalDist, Math.max(0, rawTail));
 
   const postHitDist = Math.max(0, rawHead - tr.totalDist);
   const postHitSec = postHitDist / tr.speed;
 
-  // 尾部已完全进入落点且余晖结束 -> 回收
-  if (tailDist >= tr.totalDist - 0.02) {
+  // 无限长度模式下，前端抵达落点且余晖结束 -> 回收；常规模式下尾部进入落点且余晖结束 -> 回收
+  if (tr.infiniteLength) {
+    if (postHitSec >= tr.fadeSec) {
+      tr.active = false;
+      tr.mesh.visible = false;
+      tr.haloMesh.visible = false;
+      return;
+    }
+  } else if (tailDist >= tr.totalDist - 0.02) {
     if (tr.fadeSec <= 0 || postHitSec >= tr.fadeSec) {
       tr.active = false;
       tr.mesh.visible = false;
+      tr.haloMesh.visible = false;
       return;
     }
   }
 
-  // 若开启余晖且尾部已追上落点，保留末端一小段余晖平滑淡出
-  const drawTailDist = Math.min(tailDist, Math.max(0, tr.totalDist - 0.35));
+  // 若开启余晖且尾部已追上落点，保留末端一小段余晖平滑淡出；无限长度始终从起点延伸
+  const drawTailDist = tr.infiniteLength ? 0 : Math.min(tailDist, Math.max(0, tr.totalDist - 0.35));
   const headT = headDist / tr.totalDist;
-  const tailT = (tailDist >= tr.totalDist - 0.02 ? drawTailDist : tailDist) / tr.totalDist;
+  const tailT = (tr.infiniteLength ? 0 : (tailDist >= tr.totalDist - 0.02 ? drawTailDist : tailDist)) / tr.totalDist;
 
   if (headT <= tailT + 0.001) {
     tr.mesh.visible = false;
+    tr.haloMesh.visible = false;
     return;
   }
 
@@ -4188,6 +4556,7 @@ function updateSingleTracer(tr, camPos) {
   const segLen = _trAxis.length();
   if (segLen < 0.03) {
     tr.mesh.visible = false;
+    tr.haloMesh.visible = false;
     return;
   }
   _trAxis.multiplyScalar(1 / segLen);
@@ -4214,16 +4583,22 @@ function updateSingleTracer(tr, camPos) {
     fadeFactor = 0;
   }
 
+  const curW = worldWidth * (0.65 + 0.35 * fadeFactor);
+  const vis = fadeFactor > 0.01;
   tr.mesh.position.copy(_trMid);
   tr.mesh.quaternion.setFromRotationMatrix(_trBasis);
-  tr.mesh.scale.set(worldWidth * (0.65 + 0.35 * fadeFactor), segLen, 1);
-  tr.mesh.material.opacity = Math.min(1, tr.opacity0 * fadeFactor);
-  tr.mesh.visible = fadeFactor > 0.01;
+  tr.mesh.scale.set(curW, segLen, 1);
+  tr.mesh.material.opacity = Math.min(1, tr.opacity0 * fadeFactor * fadeFactor);
+  tr.mesh.visible = vis;
+  tr.haloMesh.position.copy(_trMid);
+  tr.haloMesh.quaternion.copy(tr.mesh.quaternion);
+  tr.haloMesh.scale.set(curW * (tr.haloMult || 2.8), segLen, 1);
+  tr.haloMesh.material.opacity = Math.min(1, tr.opacity0 * 0.52 * fadeFactor * fadeFactor);
+  tr.haloMesh.visible = vis;
 }
 
 function updateTracers(dt) {
   camera.getWorldPosition(_trCamPos);
-  getMuzzleTracerStart(_trStart, _trCamPos);
   for (const tr of tracerPool) {
     if (!tr.active) continue;
     if (tr.delay > 0) {
@@ -4234,8 +4609,7 @@ function updateTracers(dt) {
     } else {
       tr.age += dt;
     }
-    // 仅从枪口射出的首段曳光同步枪口起点；跳弹二段保持反弹点不变
-    if (tr.followMuzzle) tr.start.copy(_trStart);
+    // 起点在开火瞬间锁定为当时世界空间枪口位置，不随后续枪口/视角移动而拖拽
     updateSingleTracer(tr, _trCamPos);
   }
 }
@@ -4297,6 +4671,11 @@ const bulletTrailTexture = makeBulletTrailTexture();
       mesh,
       active: false,
       age: 0,
+      delay: 0,
+      instant: true,
+      speed: 600,
+      initialLead: 0.45,
+      totalDist: 10,
       fadeSec: 0.22,
       opacity0: 0.35,
       width: 0.014,
@@ -4306,49 +4685,70 @@ const bulletTrailTexture = makeBulletTrailTexture();
   }
 })();
 
-function spawnBulletTrailSegment(startPoint, endPoint) {
-  if (!CONFIG.impact.trailEnabled) return;
-  if (startPoint.distanceTo(endPoint) < 0.25) return;
+function spawnBulletTrailSegment(startPoint, endPoint, delaySec = 0) {
+  if (!CONFIG.impact.trailEnabled) return null;
+  const totalDist = startPoint.distanceTo(endPoint);
+  if (totalDist < 0.25) return null;
 
   const bt = acquirePoolItem(bulletTrailPool);
   bt.active = true;
   bt.age = 0;
+  bt.delay = Math.max(0, delaySec);
+  bt.instant = CONFIG.impact.trailInstant !== false;
+  bt.speed = THREE.MathUtils.clamp(CONFIG.impact.trailSpeed ?? 600, 40, 1600);
+  bt.totalDist = totalDist;
+  bt.initialLead = bt.instant ? totalDist : Math.min(totalDist * 0.35, 0.65);
   bt.fadeSec = THREE.MathUtils.clamp((CONFIG.impact.trailFadeMs ?? 220) / 1000, 0.03, 1.5);
   bt.opacity0 = THREE.MathUtils.clamp(CONFIG.impact.trailOpacity ?? 0.35, 0.02, 1.0);
   bt.width = THREE.MathUtils.clamp(CONFIG.impact.trailWidth ?? 0.014, 0.003, 0.06);
   bt.start.copy(startPoint);
   bt.end.copy(endPoint);
-  bt.mesh.visible = true;
 
-  camera.getWorldPosition(_trCamPos);
-  updateSingleBulletTrail(bt, _trCamPos);
+  if (bt.delay > 0) {
+    bt.mesh.visible = false;
+  } else {
+    bt.mesh.visible = true;
+    camera.getWorldPosition(_trCamPos);
+    updateSingleBulletTrail(bt, _trCamPos);
+  }
+
+  return {
+    arrivalSec: bt.instant ? 0 : Math.max(0, (totalDist - bt.initialLead) / bt.speed)
+  };
 }
 
 function spawnBulletTrail(rayOrigin, rayDir, hitPoint) {
-  if (!CONFIG.impact.trailEnabled) return;
+  if (!CONFIG.impact.trailEnabled) return null;
   getMuzzleTracerStart(_trStart, rayOrigin);
   _trEnd.copy(hitPoint);
-  spawnBulletTrailSegment(_trStart, _trEnd);
+  return spawnBulletTrailSegment(_trStart, _trEnd, 0);
 }
 
 function updateSingleBulletTrail(bt, camPos) {
-  const t = bt.age / bt.fadeSec;
+  const flightSec = bt.instant ? 0 : Math.max(0, (bt.totalDist - bt.initialLead) / bt.speed);
+  const postHitSec = Math.max(0, bt.age - flightSec);
+  const t = postHitSec / bt.fadeSec;
   if (t >= 1) {
     bt.active = false;
     bt.mesh.visible = false;
     return;
   }
 
-  _trAxis.subVectors(bt.end, bt.start);
+  const headDist = bt.instant
+    ? bt.totalDist
+    : Math.min(bt.totalDist, bt.initialLead + bt.age * bt.speed);
+  const headT = THREE.MathUtils.clamp(headDist / bt.totalDist, 0, 1);
+
+  _trCurEnd.lerpVectors(bt.start, bt.end, headT);
+  _trAxis.subVectors(_trCurEnd, bt.start);
   const segLen = _trAxis.length();
   if (segLen < 1e-4) {
-    bt.active = false;
     bt.mesh.visible = false;
     return;
   }
   _trAxis.divideScalar(segLen);
 
-  _trMid.addVectors(bt.start, bt.end).multiplyScalar(0.5);
+  _trMid.addVectors(bt.start, _trCurEnd).multiplyScalar(0.5);
   _trView.subVectors(camPos, _trMid);
   const viewDist = _trView.length();
   if (viewDist > 1e-5) _trView.divideScalar(viewDist);
@@ -4378,8 +4778,263 @@ function updateBulletTrails(dt) {
   camera.getWorldPosition(_trCamPos);
   for (const bt of bulletTrailPool) {
     if (!bt.active) continue;
-    bt.age += dt;
+    if (bt.delay > 0) {
+      bt.delay -= dt;
+      if (bt.delay > 0) continue;
+      bt.age = -bt.delay;
+      bt.delay = 0;
+    } else {
+      bt.age += dt;
+    }
     updateSingleBulletTrail(bt, _trCamPos);
+  }
+}
+
+/* ---------------- 独立非曳光弹体条带（仅在非曳光发时生效） ---------------- */
+const bulletPool = [];
+
+function makeBulletStreakTexture() {
+  const c = document.createElement('canvas');
+  c.width = 64;
+  c.height = 128;
+  const ctx = c.getContext('2d');
+
+  // 横向：暖白/淡金金属弹头前进条带（与红色曳光、灰白尾迹区分）
+  const hGrad = ctx.createLinearGradient(0, 0, 64, 0);
+  hGrad.addColorStop(0.0, 'rgba(255,210,140,0.0)');
+  hGrad.addColorStop(0.22, 'rgba(255,222,165,0.65)');
+  hGrad.addColorStop(0.42, 'rgba(255,248,232,1.0)');
+  hGrad.addColorStop(0.58, 'rgba(255,248,232,1.0)');
+  hGrad.addColorStop(0.78, 'rgba(255,222,165,0.65)');
+  hGrad.addColorStop(1.0, 'rgba(255,210,140,0.0)');
+  ctx.fillStyle = hGrad;
+  ctx.fillRect(0, 0, 64, 128);
+
+  ctx.globalCompositeOperation = 'destination-in';
+  const vGrad = ctx.createLinearGradient(0, 0, 0, 128);
+  vGrad.addColorStop(0.0, 'rgba(255,255,255,0.0)');
+  vGrad.addColorStop(0.06, 'rgba(255,255,255,1.0)');
+  vGrad.addColorStop(0.4, 'rgba(255,255,255,0.88)');
+  vGrad.addColorStop(1.0, 'rgba(255,255,255,0.0)');
+  ctx.fillStyle = vGrad;
+  ctx.fillRect(0, 0, 64, 128);
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+const bulletStreakTexture = makeBulletStreakTexture();
+
+(function initBullets() {
+  const geo = new THREE.PlaneGeometry(1, 1);
+  for (let i = 0; i < 24; i++) {
+    const mat = new THREE.MeshBasicMaterial({
+      map: bulletStreakTexture,
+      color: 0xffe8c2,
+      transparent: true,
+      opacity: 0,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      toneMapped: false
+    });
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.visible = false;
+    mesh.renderOrder = 3;
+    scene.add(mesh);
+    bulletPool.push({
+      mesh,
+      active: false,
+      age: 0,
+      delay: 0,
+      instant: false,
+      infiniteLength: false,
+      speed: 800,
+      length: 8,
+      initialLead: 0.45,
+      totalDist: 10,
+      fadeSec: 0.045,
+      opacity0: 0.85,
+      brightness: 1.5,
+      width: 0.016,
+      distScale: 1.0,
+      start: new THREE.Vector3(),
+      end: new THREE.Vector3()
+    });
+  }
+})();
+
+function spawnBullet(rayOrigin, rayDir, hitPoint) {
+  if (!CONFIG.impact.bulletEnabled) return null;
+  getMuzzleTracerStart(_trStart, rayOrigin);
+  _trEnd.copy(hitPoint);
+  const totalDist = _trStart.distanceTo(_trEnd);
+  if (totalDist < 0.25) return null;
+
+  const b = acquirePoolItem(bulletPool);
+  b.active = true;
+  b.age = 0;
+  b.delay = 0;
+  b.instant = !!CONFIG.impact.bulletInstant;
+  b.speed = THREE.MathUtils.clamp(CONFIG.impact.bulletSpeed ?? 800, 40, 1600);
+  const rawCfgLen = Number(CONFIG.impact.bulletLength ?? 8);
+  const infiniteLength = rawCfgLen <= 0;
+  const cfgLen = infiniteLength ? Infinity : THREE.MathUtils.clamp(rawCfgLen, 0.5, 300);
+  b.infiniteLength = infiniteLength;
+  b.length = (b.instant || infiniteLength) ? totalDist : Math.min(cfgLen, Math.max(0.8, totalDist * 0.72));
+  b.initialLead = b.instant
+    ? totalDist
+    : (infiniteLength ? Math.min(totalDist * 0.35, 0.65) : Math.min(totalDist * 0.45, Math.max(0.55, b.length * 0.25)));
+  b.totalDist = totalDist;
+  const rawFadeSec = THREE.MathUtils.clamp((CONFIG.impact.bulletFadeMs ?? 45) / 1000, 0, 0.6);
+  b.fadeSec = (b.instant || infiniteLength) ? Math.max(0.055, rawFadeSec) : rawFadeSec;
+  b.opacity0 = THREE.MathUtils.clamp(CONFIG.impact.bulletOpacity ?? 0.85, 0.05, 1.0);
+  b.brightness = THREE.MathUtils.clamp(CONFIG.impact.bulletBrightness ?? 1.5, 0.1, 10.0);
+  b.mesh.material.color.setHex(0xffe8c2).multiplyScalar(b.brightness);
+  b.width = THREE.MathUtils.clamp(CONFIG.impact.bulletWidth ?? 0.016, 0.004, 0.1) * THREE.MathUtils.lerp(1.0, 0.82, adsT);
+  b.distScale = THREE.MathUtils.clamp(CONFIG.impact.bulletDistScale ?? 1.0, 0, 3);
+  b.start.copy(_trStart);
+  b.end.copy(_trEnd);
+  b.mesh.visible = true;
+  updateSingleBullet(b, _trCamPos.copy(rayOrigin));
+
+  return {
+    arrivalSec: b.instant ? 0 : Math.max(0, (totalDist - b.initialLead) / b.speed),
+    instant: b.instant,
+    infiniteLength,
+    speed: b.speed,
+    cfgLen,
+    width: b.width,
+    distScale: b.distScale,
+    opacity0: b.opacity0,
+    brightness: b.brightness,
+    fadeSec: b.fadeSec
+  };
+}
+
+function spawnRicochetBullet(startPoint, endPoint, parentBullet, camPos) {
+  if (!parentBullet) return;
+  const totalDist = startPoint.distanceTo(endPoint);
+  if (totalDist < 0.25) return;
+
+  const b = acquirePoolItem(bulletPool);
+  b.active = true;
+  b.age = 0;
+  b.delay = parentBullet.instant ? 0 : parentBullet.arrivalSec;
+  b.instant = !!parentBullet.instant;
+  b.infiniteLength = !!parentBullet.infiniteLength;
+  b.speed = parentBullet.speed;
+  b.length = (b.instant || b.infiniteLength) ? totalDist : Math.min(parentBullet.cfgLen, Math.max(0.8, totalDist * 0.72));
+  b.initialLead = b.instant
+    ? totalDist
+    : (b.infiniteLength ? Math.min(totalDist * 0.35, 0.65) : Math.min(totalDist * 0.25, 0.35));
+  b.totalDist = totalDist;
+  b.fadeSec = parentBullet.fadeSec;
+  b.opacity0 = parentBullet.opacity0;
+  b.brightness = parentBullet.brightness ?? 1.5;
+  b.mesh.material.color.setHex(0xffe8c2).multiplyScalar(b.brightness);
+  b.width = parentBullet.width;
+  b.distScale = parentBullet.distScale;
+  b.start.copy(startPoint);
+  b.end.copy(endPoint);
+  if (b.delay > 0) {
+    b.mesh.visible = false;
+  } else {
+    b.mesh.visible = true;
+    updateSingleBullet(b, _trCamPos.copy(camPos));
+  }
+}
+
+function updateSingleBullet(b, camPos) {
+  let tailT = 0;
+  let headT = 1;
+  let fadeFactor = 1;
+
+  if (b.instant) {
+    const t = b.age / Math.max(0.01, b.fadeSec);
+    if (t >= 1) {
+      b.active = false;
+      b.mesh.visible = false;
+      return;
+    }
+    fadeFactor = Math.max(0, 1 - t);
+  } else {
+    const rawHead = b.initialLead + b.age * b.speed;
+    const headDist = Math.min(b.totalDist, rawHead);
+    const rawTail = b.infiniteLength ? 0 : (rawHead - b.length);
+    const tailDist = b.infiniteLength ? 0 : Math.min(b.totalDist, Math.max(0, rawTail));
+    const postHitSec = Math.max(0, rawHead - b.totalDist) / b.speed;
+
+    if (b.infiniteLength) {
+      if (postHitSec >= b.fadeSec) {
+        b.active = false;
+        b.mesh.visible = false;
+        return;
+      }
+    } else if (tailDist >= b.totalDist - 0.02) {
+      if (b.fadeSec <= 0 || postHitSec >= b.fadeSec) {
+        b.active = false;
+        b.mesh.visible = false;
+        return;
+      }
+    }
+
+    const drawTailDist = b.infiniteLength ? 0 : Math.min(tailDist, Math.max(0, b.totalDist - 0.35));
+    headT = headDist / b.totalDist;
+    tailT = (b.infiniteLength ? 0 : (tailDist >= b.totalDist - 0.02 ? drawTailDist : tailDist)) / b.totalDist;
+    if (postHitSec > 0 && b.fadeSec > 0) fadeFactor = Math.max(0, 1 - postHitSec / b.fadeSec);
+    else if (!b.infiniteLength && tailDist >= b.totalDist - 0.02) fadeFactor = 0;
+  }
+
+  if (headT <= tailT + 0.001) {
+    b.mesh.visible = false;
+    return;
+  }
+
+  _trCurStart.lerpVectors(b.start, b.end, tailT);
+  _trCurEnd.lerpVectors(b.start, b.end, headT);
+  _trAxis.subVectors(_trCurEnd, _trCurStart);
+  const segLen = _trAxis.length();
+  if (segLen < 0.03) {
+    b.mesh.visible = false;
+    return;
+  }
+  _trAxis.multiplyScalar(1 / segLen);
+  _trMid.addVectors(_trCurStart, _trCurEnd).multiplyScalar(0.5);
+
+  _trView.subVectors(camPos, _trMid);
+  const camDist = _trView.length();
+  if (camDist > 1e-6) _trView.multiplyScalar(1 / camDist);
+  else _trView.set(0, 0, 1);
+  _trRight.crossVectors(_trAxis, _trView);
+  if (_trRight.lengthSq() < 1e-6) _trRight.crossVectors(_trAxis, _impUp);
+  if (_trRight.lengthSq() < 1e-6) _trRight.set(1, 0, 0);
+  else _trRight.normalize();
+  _trNorm.crossVectors(_trRight, _trAxis).normalize();
+  _trBasis.makeBasis(_trRight, _trAxis, _trNorm);
+
+  const worldWidth = b.width + camDist * 0.0022 * b.distScale;
+  b.mesh.position.copy(_trMid);
+  b.mesh.quaternion.setFromRotationMatrix(_trBasis);
+  b.mesh.scale.set(worldWidth * (0.65 + 0.35 * fadeFactor), segLen, 1);
+  b.mesh.material.opacity = Math.min(1, b.opacity0 * fadeFactor * fadeFactor);
+  b.mesh.visible = fadeFactor > 0.01;
+}
+
+function updateBullets(dt) {
+  camera.getWorldPosition(_trCamPos);
+  for (const b of bulletPool) {
+    if (!b.active) continue;
+    if (b.delay > 0) {
+      b.delay -= dt;
+      if (b.delay > 0) continue;
+      b.age = -b.delay;
+      b.delay = 0;
+    } else {
+      b.age += dt;
+    }
+    updateSingleBullet(b, _trCamPos);
   }
 }
 
@@ -4666,13 +5321,35 @@ function updateBarrelHeat(dt) {
       heatGlowMat.uniforms.uColorHigh.value.set(CONFIG.viewmodel.barrelHeatColorHigh || '#ff7b1c');
       heatGlowMat.uniforms.uIntensity.value = CONFIG.viewmodel.barrelHeatIntensity ?? 1.0;
       heatGlowMat.uniforms.uCenter.value = CONFIG.viewmodel.barrelHeatCenter ?? 0.48;
+      heatGlowMat.uniforms.uGrad.value = CONFIG.viewmodel.barrelHeatGrad ?? 0.75;
     } else {
       heatGlowMesh.visible = false;
       heatGlowMat.uniforms.uHeat.value = 0;
     }
   }
 
-  const heatFactor = barrelHeat > 0.20 ? (barrelHeat - 0.20) / 0.80 : 0;
+  const brakeCool = CONFIG.viewmodel.brakeHeatCoolRate ?? 1.25;
+  brakeHeat = Math.max(0, brakeHeat - (0.045 + 0.14 * brakeHeat) * brakeCool * dt);
+
+  if (brakeHeatMesh && brakeHeatMat) {
+    if (brakeHeat > 0.10) {
+      const bht = (brakeHeat - 0.10) / 0.90;
+      brakeHeatMesh.visible = true;
+      brakeHeatMat.uniforms.uHeat.value = bht;
+      brakeHeatMat.uniforms.uColorLow.value.set(CONFIG.viewmodel.brakeHeatColorLow || '#4a0800');
+      brakeHeatMat.uniforms.uColorMid.value.set(CONFIG.viewmodel.brakeHeatColorMid || '#e02805');
+      brakeHeatMat.uniforms.uColorHigh.value.set(CONFIG.viewmodel.brakeHeatColorHigh || '#ff9a2e');
+      brakeHeatMat.uniforms.uIntensity.value = CONFIG.viewmodel.brakeHeatIntensity ?? 1.15;
+      brakeHeatMat.uniforms.uCenter.value = CONFIG.viewmodel.brakeHeatCenter ?? 0.5;
+      brakeHeatMat.uniforms.uGrad.value = CONFIG.viewmodel.brakeHeatGrad ?? 0.0;
+    } else {
+      brakeHeatMesh.visible = false;
+      brakeHeatMat.uniforms.uHeat.value = 0;
+    }
+  }
+
+  const peakHeat = Math.max(barrelHeat, brakeHeat);
+  const heatFactor = peakHeat > 0.20 ? (peakHeat - 0.20) / 0.80 : 0;
   for (const m of miragePool) {
     if (heatFactor <= 0.001) {
       m.sprite.visible = false;
@@ -4681,7 +5358,7 @@ function updateBarrelHeat(dt) {
     m.age += dt;
     if (m.age >= m.life) {
       m.age %= m.life;
-      m.zLocal = -0.37 - Math.random() * 0.13;
+      m.zLocal = -0.37 - Math.random() * 0.22;
     }
     const t = m.age / m.life;
     _vfxLocalTmp.set(
@@ -6143,6 +6820,17 @@ fViewmodel.add(CONFIG.viewmodel, 'barrelHeatIntensity', 0.0, 3.0, 0.05).name('�
 fViewmodel.add(CONFIG.viewmodel, 'barrelHeatPerShot', 0.005, 0.2, 0.005).name('每发升温速率');
 fViewmodel.add(CONFIG.viewmodel, 'barrelHeatCoolRate', 0.1, 5.0, 0.05).name('枪管降温速率');
 fViewmodel.add(CONFIG.viewmodel, 'barrelHeatCenter', 0.0, 1.0, 0.01).name('枪管升温中心位置');
+fViewmodel.add(CONFIG.viewmodel, 'barrelHeatGrad', 0.0, 2.0, 0.05).name('枪管位置渐变硬度');
+const fBrakeHeat = fViewmodel.addFolder('枪口止退器发热');
+fBrakeHeat.addColor(CONFIG.viewmodel, 'brakeHeatColorLow').name('止退器初热颜色');
+fBrakeHeat.addColor(CONFIG.viewmodel, 'brakeHeatColorMid').name('止退器中热颜色');
+fBrakeHeat.addColor(CONFIG.viewmodel, 'brakeHeatColorHigh').name('止退器高热颜色');
+fBrakeHeat.add(CONFIG.viewmodel, 'brakeHeatIntensity', 0.0, 3.0, 0.05).name('止退器红热强度');
+fBrakeHeat.add(CONFIG.viewmodel, 'brakeHeatPerShot', 0.005, 0.2, 0.005).name('每发升温速率');
+fBrakeHeat.add(CONFIG.viewmodel, 'brakeHeatCoolRate', 0.1, 5.0, 0.05).name('止退器降温速率');
+fBrakeHeat.add(CONFIG.viewmodel, 'brakeHeatCenter', 0.0, 1.0, 0.01).name('止退器升温中心');
+fBrakeHeat.add(CONFIG.viewmodel, 'brakeHeatGrad', 0.0, 2.0, 0.05).name('止退器渐变硬度');
+fBrakeHeat.close();
 fViewmodel.add(CONFIG.viewmodel, 'accumulateRecoil').name('累计枪模后坐');
 const fVmPos = fViewmodel.addFolder('Viewmodel 位置 (腰射)');
 fVmPos.add(CONFIG.viewmodel, 'viewmodelPosX', -0.5, 0.5, 0.001).name('腰射位置 X (m)');
@@ -6167,9 +6855,15 @@ fVmHands.add(CONFIG.viewmodel, 'armScale', 0.5, 2.0, 0.05).name('手臂粗细倍
 fVmHands.add(CONFIG.viewmodel, 'leftArmOriginX', -0.8, 0.2, 0.01).name('左臂起点 X (m)');
 fVmHands.add(CONFIG.viewmodel, 'leftArmOriginY', -0.6, 0.2, 0.01).name('左臂起点 Y (m)');
 fVmHands.add(CONFIG.viewmodel, 'leftArmOriginZ', -0.3, 0.8, 0.01).name('左臂起点 Z (m)');
+fVmHands.add(CONFIG.viewmodel, 'leftHandOffsetX', -0.15, 0.15, 0.002).name('左手位置 X (m)');
+fVmHands.add(CONFIG.viewmodel, 'leftHandOffsetY', -0.15, 0.15, 0.002).name('左手位置 Y (m)');
+fVmHands.add(CONFIG.viewmodel, 'leftHandOffsetZ', -0.15, 0.15, 0.002).name('左手位置 Z (m)');
 fVmHands.add(CONFIG.viewmodel, 'rightArmOriginX', -0.2, 0.8, 0.01).name('右臂起点 X (m)');
 fVmHands.add(CONFIG.viewmodel, 'rightArmOriginY', -0.6, 0.2, 0.01).name('右臂起点 Y (m)');
 fVmHands.add(CONFIG.viewmodel, 'rightArmOriginZ', -0.2, 0.9, 0.01).name('右臂起点 Z (m)');
+fVmHands.add(CONFIG.viewmodel, 'rightHandOffsetX', -0.15, 0.15, 0.002).name('右手位置 X (m)');
+fVmHands.add(CONFIG.viewmodel, 'rightHandOffsetY', -0.15, 0.15, 0.002).name('右手位置 Y (m)');
+fVmHands.add(CONFIG.viewmodel, 'rightHandOffsetZ', -0.15, 0.15, 0.002).name('右手位置 Z (m)');
 fVmHands.close();
 const fVmKick = fViewmodel.addFolder('后座位移三轴');
 fVmKick.add(CONFIG.viewmodel, 'kickX', -0.15, 0.15, 0.0001).name('位移 X (m)');
@@ -6376,17 +7070,40 @@ fImpact.add(CONFIG.impact, 'particlesEnabled').name('受击粒子开关');
 fImpact.add(CONFIG.impact, 'particleScale', 0.2, 2.5, 0.05).name('受击粒子强度');
 fImpact.add(CONFIG.impact, 'particleDirLerp', 0, 1, 0.05).name('粒子方向混合 (0法线/1反射)');
 fImpact.add(CONFIG.impact, 'tracerEnabled').name('子弹曳光开关');
+fImpact.add(CONFIG.impact, 'tracerInstant').name('曳光瞬间渲染');
 fImpact.add(CONFIG.impact, 'tracerEveryN', 1, 5, 1).name('每 N 发曳光');
-fImpact.add(CONFIG.impact, 'tracerSpeed', 40, 600, 10).name('曳光速度 (m/s)');
-fImpact.add(CONFIG.impact, 'tracerLength', 1, 30, 0.5).name('曳光长度 (m)');
+fImpact.add(CONFIG.impact, 'tracerSpeed', 40, 1600, 10).name('曳光速度 (m/s)');
+fImpact.add(CONFIG.impact, 'tracerLength', 0, 300, 1).name('曳光长度 (m, 0=无限)');
 fImpact.add(CONFIG.impact, 'tracerWidth', 0.008, 0.08, 0.002).name('曳光宽度 (m)');
 fImpact.add(CONFIG.impact, 'tracerDistScale', 0, 3, 0.1).name('远距宽度补偿');
 fImpact.add(CONFIG.impact, 'tracerOpacity', 0.1, 1.0, 0.05).name('曳光不透明度');
-fImpact.add(CONFIG.impact, 'tracerFadeMs', 0, 150, 5).name('命中余晖 (ms)');
+fImpact.addColor(CONFIG.impact, 'tracerColor').name('曳光颜色');
+fImpact.add(CONFIG.impact, 'tracerBrightness', 0.1, 10.0, 0.1).name('曳光亮度倍率');
+fImpact.add(CONFIG.impact, 'tracerHaloMult', 1.0, 6.0, 0.1).name('曳光外晕宽度倍率');
+fImpact.add(CONFIG.impact, 'tracerFadeMs', 0, 600, 5).name('命中余晖 (ms)');
+const fBloom = fImpact.addFolder('后处理泛光 (Bloom)');
+fBloom.add(CONFIG.impact, 'bloomEnabled').name('启用泛光');
+fBloom.add(CONFIG.impact, 'bloomStrength', 0.0, 2.0, 0.05).name('泛光强度');
+fBloom.add(CONFIG.impact, 'bloomRadius', 0.0, 1.5, 0.05).name('泛光半径');
+fBloom.add(CONFIG.impact, 'bloomThreshold', 0.5, 2.5, 0.05).name('泛光阈值');
+fBloom.close();
 fImpact.add(CONFIG.impact, 'trailEnabled').name('子弹尾迹开关');
+fImpact.add(CONFIG.impact, 'trailInstant').name('尾迹瞬间渲染');
+fImpact.add(CONFIG.impact, 'trailSpeed', 40, 1600, 10).name('尾迹速度 (m/s)');
 fImpact.add(CONFIG.impact, 'trailWidth', 0.004, 0.05, 0.002).name('尾迹宽度 (m)');
 fImpact.add(CONFIG.impact, 'trailOpacity', 0.05, 1.0, 0.05).name('尾迹不透明度');
 fImpact.add(CONFIG.impact, 'trailFadeMs', 50, 600, 10).name('尾迹消散 (ms)');
+const fBulletEffect = fImpact.addFolder('非曳光弹体效果 (Bullet)');
+fBulletEffect.add(CONFIG.impact, 'bulletEnabled').name('非曳光弹体开关');
+fBulletEffect.add(CONFIG.impact, 'bulletInstant').name('弹体瞬间渲染');
+fBulletEffect.add(CONFIG.impact, 'bulletSpeed', 40, 1600, 10).name('弹体速度 (m/s)');
+fBulletEffect.add(CONFIG.impact, 'bulletLength', 0, 300, 1).name('弹体长度 (m, 0=无限)');
+fBulletEffect.add(CONFIG.impact, 'bulletWidth', 0.004, 0.08, 0.002).name('弹体宽度 (m)');
+fBulletEffect.add(CONFIG.impact, 'bulletDistScale', 0, 3, 0.1).name('远距宽度补偿');
+fBulletEffect.add(CONFIG.impact, 'bulletOpacity', 0.05, 1.0, 0.05).name('弹体不透明度');
+fBulletEffect.add(CONFIG.impact, 'bulletBrightness', 0.1, 10.0, 0.1).name('弹体亮度倍率');
+fBulletEffect.add(CONFIG.impact, 'bulletFadeMs', 0, 600, 5).name('弹体余晖 (ms)');
+fBulletEffect.close();
 fImpact.add(CONFIG.impact, 'ricochetEnabled').name('大角度跳弹开关');
 fImpact.add(CONFIG.impact, 'ricochetMinAngle', 30, 85, 1).name('跳弹最小入射角 (°)');
 const fTargets = fImpact.addFolder('靶标尺寸与移动靶减速');
@@ -7088,8 +7805,9 @@ const adsRayDir = new THREE.Vector3();
 
 function flashTarget(mesh) {
   const mat = mesh.material;
-  mat.emissive.setHex(0xffffff);
-  mat.emissiveIntensity = 1.6;
+  // 控制在 Bloom 阈值之下，保留清晰闪白反馈而不触发过曝泛光
+  mat.emissive.setHex(0xc8d2de);
+  mat.emissiveIntensity = 0.65;
   targetFlash.push({ mat: mat, until: performance.now() + 80 });
 }
 
@@ -7273,7 +7991,8 @@ function hitscan() {
   const hits = raycaster.intersectObjects(collidables, false);
   if (!hits.length) {
     _trEnd.copy(raycaster.ray.origin).addScaledVector(raycaster.ray.direction, 90);
-    spawnTracer(raycaster.ray.origin, raycaster.ray.direction, _trEnd);
+    const missTracer = spawnTracer(raycaster.ray.origin, raycaster.ray.direction, _trEnd);
+    if (!missTracer) spawnBullet(raycaster.ray.origin, raycaster.ray.direction, _trEnd);
     spawnBulletTrail(raycaster.ray.origin, raycaster.ray.direction, _trEnd);
     return;
   }
@@ -7285,7 +8004,8 @@ function hitscan() {
   if (normal.dot(raycaster.ray.direction) > 0) normal.negate();
 
   const tracerInfo = spawnTracer(raycaster.ray.origin, raycaster.ray.direction, hit.point);
-  spawnBulletTrail(raycaster.ray.origin, raycaster.ray.direction, hit.point);
+  const bulletInfo = !tracerInfo ? spawnBullet(raycaster.ray.origin, raycaster.ray.direction, hit.point) : null;
+  const trailInfo = spawnBulletTrail(raycaster.ray.origin, raycaster.ray.direction, hit.point);
   spawnHole(hit.point, normal, hit.object);
 
   const ud = hit.object.userData;
@@ -7320,9 +8040,11 @@ function hitscan() {
     if (ricHits.length) {
       const ricHit = ricHits[0];
       _ricEnd.copy(ricHit.point);
-      spawnBulletTrailSegment(hit.point, _ricEnd);
+      spawnBulletTrailSegment(hit.point, _ricEnd, trailInfo ? trailInfo.arrivalSec : 0);
       if (tracerInfo) {
         spawnRicochetTracer(hit.point, _ricEnd, tracerInfo, raycaster.ray.origin);
+      } else if (bulletInfo) {
+        spawnRicochetBullet(hit.point, _ricEnd, bulletInfo, raycaster.ray.origin);
       }
 
       const ricNormal = ricHit.face
@@ -7345,9 +8067,11 @@ function hitscan() {
       }
     } else {
       _ricEnd.copy(_ricOrigin).addScaledVector(_ricDir, 90);
-      spawnBulletTrailSegment(hit.point, _ricEnd);
+      spawnBulletTrailSegment(hit.point, _ricEnd, trailInfo ? trailInfo.arrivalSec : 0);
       if (tracerInfo) {
         spawnRicochetTracer(hit.point, _ricEnd, tracerInfo, raycaster.ray.origin);
+      } else if (bulletInfo) {
+        spawnRicochetBullet(hit.point, _ricEnd, bulletInfo, raycaster.ray.origin);
       }
     }
   }
@@ -7750,6 +8474,7 @@ function fireShot() {
     muzzleFlashGroup.visible = true;
   }
   barrelHeat = Math.min(1, barrelHeat + (CONFIG.viewmodel.barrelHeatPerShot ?? 0.045));
+  brakeHeat = Math.min(1, brakeHeat + (CONFIG.viewmodel.brakeHeatPerShot ?? 0.06));
   boltCycling = true;
   boltCycleTime = 0;
   dustCoverTarget = -Math.PI * 0.58;
@@ -8402,6 +9127,7 @@ function update(dt) {
   updateSmoke(dt);
   updateImpactVfx(dt);
   updateTracers(dt);
+  updateBullets(dt);
   updateBulletTrails(dt);
 
   /* ---- 12.11 靶标闪白恢复 ---- */
@@ -8437,6 +9163,108 @@ function update(dt) {
   updateImpactMarker();
 }
 
+const bloomRT = new THREE.WebGLRenderTarget(
+  Math.max(1, Math.floor(window.innerWidth * renderer.getPixelRatio())),
+  Math.max(1, Math.floor(window.innerHeight * renderer.getPixelRatio())),
+  { type: THREE.HalfFloatType, stencilBuffer: true }
+);
+const tracerBloomRT = new THREE.WebGLRenderTarget(
+  Math.max(1, Math.floor(window.innerWidth * renderer.getPixelRatio())),
+  Math.max(1, Math.floor(window.innerHeight * renderer.getPixelRatio())),
+  { type: THREE.HalfFloatType }
+);
+const bloomComposer = new EffectComposer(renderer, tracerBloomRT);
+bloomComposer.renderToScreen = false;
+const tracerOnlyRenderPass = {
+  enabled: true,
+  needsSwap: true,
+  clear: true,
+  renderToScreen: false,
+  setSize() {},
+  render(rend, writeBuffer) {
+    const bg = scene.background;
+    const fog = scene.fog;
+    scene.background = null;
+    scene.fog = null;
+    camera.layers.set(TRACER_LAYER);
+    rend.setRenderTarget(writeBuffer);
+    rend.setClearColor(0x000000, 1);
+    rend.clear(true, true, false);
+    rend.render(scene, camera);
+    camera.layers.enable(0);
+    camera.layers.enable(TRACER_LAYER);
+    scene.background = bg;
+    scene.fog = fog;
+  }
+};
+const bloomPass = new UnrealBloomPass(
+  new THREE.Vector2(window.innerWidth, window.innerHeight),
+  CONFIG.impact.bloomStrength ?? 0.45,
+  CONFIG.impact.bloomRadius ?? 0.55,
+  CONFIG.impact.bloomThreshold ?? 0.95
+);
+bloomComposer.addPass(tracerOnlyRenderPass);
+bloomComposer.addPass(bloomPass);
+
+const composer = new EffectComposer(renderer, bloomRT);
+const worldRenderPass = new RenderPass(scene, camera);
+const bloomCompositeCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+const bloomCompositeMat = new THREE.ShaderMaterial({
+  uniforms: { tBloom: { value: null } },
+  vertexShader: `
+    varying vec2 vUv;
+    void main() {
+      vUv = uv;
+      gl_Position = vec4(position.xy, 0.0, 1.0);
+    }
+  `,
+  fragmentShader: `
+    uniform sampler2D tBloom;
+    varying vec2 vUv;
+    void main() {
+      gl_FragColor = texture2D(tBloom, vUv);
+    }
+  `,
+  blending: THREE.AdditiveBlending,
+  depthTest: false,
+  depthWrite: false,
+  transparent: true
+});
+const bloomCompositeScene = new THREE.Scene();
+bloomCompositeScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), bloomCompositeMat));
+const tracerBloomCompositePass = {
+  enabled: true,
+  needsSwap: false,
+  clear: false,
+  renderToScreen: false,
+  setSize() {},
+  render(rend, _writeBuffer, readBuffer) {
+    bloomCompositeMat.uniforms.tBloom.value = bloomComposer.readBuffer.texture;
+    rend.setRenderTarget(this.renderToScreen ? null : readBuffer);
+    rend.render(bloomCompositeScene, bloomCompositeCam);
+  }
+};
+const viewmodelRenderPass = {
+  enabled: true,
+  needsSwap: false,
+  clear: false,
+  renderToScreen: false,
+  setSize() {},
+  render(rend, _writeBuffer, readBuffer) {
+    const bg = scene.background;
+    scene.background = null;
+    rend.setRenderTarget(this.renderToScreen ? null : readBuffer);
+    rend.clear(false, true, true);
+    rend.render(scene, viewmodelCamera);
+    scene.background = bg;
+  }
+};
+const outputPass = new OutputPass();
+composer.addPass(worldRenderPass);
+composer.addPass(tracerBloomCompositePass);
+composer.addPass(viewmodelRenderPass);
+composer.addPass(outputPass);
+
 let lastTime = performance.now();
 
 function animate(now) {
@@ -8445,7 +9273,16 @@ function animate(now) {
   lastTime = now;
   update(dt);
 
-  // Pass 1：世界（layer 0）
+  if (CONFIG.impact.bloomEnabled) {
+    bloomPass.strength = CONFIG.impact.bloomStrength ?? 0.45;
+    bloomPass.radius = CONFIG.impact.bloomRadius ?? 0.55;
+    bloomPass.threshold = CONFIG.impact.bloomThreshold ?? 0.95;
+    bloomComposer.render();
+    composer.render();
+    return;
+  }
+
+  // Pass 1：世界（layer 0 + 曳光）
   renderer.clear();
   renderer.render(scene, camera);
 
@@ -8463,6 +9300,9 @@ window.addEventListener('resize', () => {
   viewmodelCamera.aspect = camera.aspect;
   viewmodelCamera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
+  bloomComposer.setSize(window.innerWidth, window.innerHeight);
+  composer.setSize(window.innerWidth, window.innerHeight);
+  bloomPass.setSize(window.innerWidth, window.innerHeight);
 });
 
 scene.updateMatrixWorld(true);
