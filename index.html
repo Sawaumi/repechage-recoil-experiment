@@ -31,23 +31,66 @@
   #crosshair .left  { width: 9px; height: 2px; left: calc(-1 * var(--gap) - 9px); top: -1px; }
   #crosshair .right { width: 9px; height: 2px; left: var(--gap); top: -1px; }
 
-  /* ---------- hitmarker ---------- */
+  /* ---------- hitmarker (COD-style dynamic SVG) ---------- */
   #hitmarker {
     position: fixed; left: 50%; top: 50%; width: 0; height: 0;
-    opacity: 0; transition: opacity .09s ease-out;
-    filter: drop-shadow(0 0 3px rgba(0, 0, 0, .85));
+    opacity: 0; pointer-events: none; z-index: 15;
+    transform: translate(-50%, -50%);
   }
-  #hitmarker i {
-    position: absolute; left: -1px; top: -5px;
-    display: block; width: 2px; height: 10px;
-    background: #ffffff; border-radius: 1px;
+  #hitmarker svg {
+    position: absolute; left: -36px; top: -36px;
+    width: 72px; height: 72px; overflow: visible;
   }
-  #hitmarker i:nth-child(1) { transform: translate(-8px, -8px) rotate(-45deg); }
-  #hitmarker i:nth-child(2) { transform: translate(8px, -8px) rotate(45deg); }
-  #hitmarker i:nth-child(3) { transform: translate(-8px, 8px) rotate(45deg); }
-  #hitmarker i:nth-child(4) { transform: translate(8px, 8px) rotate(-45deg); }
-  #hitmarker.head { transform: scale(1.3); }
-  #hitmarker.head i { background: #ff3b3b; box-shadow: 0 0 7px rgba(255, 40, 40, .95); }
+  #hitmarker .hm-arm {
+    stroke: #ffffff; stroke-width: 2.2; stroke-linecap: round;
+    fill: none; paint-order: stroke;
+    filter: drop-shadow(0 0 1.5px rgba(0, 0, 0, .95));
+  }
+  #hitmarker .hm-head-arm {
+    stroke: #ff9d3b; stroke-width: 1.9; stroke-linecap: round;
+    fill: none; opacity: 0;
+    filter: drop-shadow(0 0 3px rgba(255, 110, 30, .9));
+  }
+  #hitmarker.armor .hm-arm {
+    stroke: #4fd1ff;
+    filter: drop-shadow(0 0 3px rgba(56, 182, 255, .9));
+  }
+  #hitmarker.head .hm-head-arm { opacity: 1; }
+  #hitmarker.kill .hm-arm {
+    stroke: #ff2e2e; stroke-width: 2.7;
+    filter: drop-shadow(0 0 5px rgba(255, 40, 40, .95));
+  }
+  #hitmarker.kill .hm-head-arm {
+    stroke: #ff3b3b;
+  }
+  #armor-break-badge {
+    position: fixed; left: 50%; top: 50%;
+    width: 18px; height: 18px;
+    margin: 12px 0 0 12px;
+    opacity: 0; pointer-events: none; z-index: 15;
+    transform: scale(0.7);
+    transition: opacity .08s ease-out, transform .14s cubic-bezier(.18,.89,.32,1.28);
+    filter: drop-shadow(0 0 4px rgba(56, 182, 255, .95));
+  }
+  #armor-break-badge.show {
+    opacity: 1; transform: scale(1.05);
+  }
+  #kill-vignette {
+    position: fixed; inset: 0; pointer-events: none; z-index: 13;
+    opacity: 0;
+    background: radial-gradient(circle at 50% 50%, rgba(255, 40, 40, 0) 56%, rgba(255, 38, 38, 0.28) 100%);
+  }
+  #kill-banner {
+    position: fixed; left: 50%; top: calc(50% + 92px);
+    transform: translate(-50%, 6px);
+    font: 600 11px/1.2 'Segoe UI', system-ui, sans-serif;
+    letter-spacing: 0.12em; text-transform: uppercase;
+    color: #f3f6fa; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
+    opacity: 0; pointer-events: none; z-index: 15;
+    white-space: nowrap;
+  }
+  #kill-banner .kb-tag { color: #ff4545; font-weight: 700; }
+  #kill-banner.armor-break .kb-tag { color: #4fd1ff; }
 
   /* ---------- predicted impact ---------- */
   #impact {
@@ -276,7 +319,26 @@
     <span class="ch left"></span>
     <span class="ch right"></span>
   </div>
-  <div id="hitmarker"><i></i><i></i><i></i><i></i></div>
+  <div id="hitmarker">
+  <svg viewBox="-36 -36 72 72">
+    <line class="hm-arm" id="hm-a1" x1="-5" y1="-5" x2="-12" y2="-12"/>
+    <line class="hm-arm" id="hm-a2" x1="5" y1="-5" x2="12" y2="-12"/>
+    <line class="hm-arm" id="hm-a3" x1="-5" y1="5" x2="-12" y2="12"/>
+    <line class="hm-arm" id="hm-a4" x1="5" y1="5" x2="12" y2="12"/>
+    <line class="hm-head-arm" id="hm-h1" x1="-10" y1="-10" x2="-17" y2="-17"/>
+    <line class="hm-head-arm" id="hm-h2" x1="10" y1="-10" x2="17" y2="-17"/>
+    <line class="hm-head-arm" id="hm-h3" x1="-10" y1="10" x2="-17" y2="17"/>
+    <line class="hm-head-arm" id="hm-h4" x1="10" y1="10" x2="17" y2="17"/>
+  </svg>
+</div>
+<div id="armor-break-badge">
+  <svg viewBox="0 0 24 24" fill="none" stroke="#4fd1ff" stroke-width="2" stroke-linejoin="round">
+    <path d="M12 2L4 5.5v6c0 5.2 3.4 9.5 8 10.8 4.6-1.3 8-5.6 8-10.8v-6L12 2z" fill="rgba(79,209,255,0.2)"/>
+    <path d="M13.5 5.5l-3 5.5h3.5l-2.5 6.5" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round"/>
+  </svg>
+</div>
+<div id="kill-vignette"></div>
+<div id="kill-banner"></div>
   <div id="impact"></div>
   <div id="center-cross">
     <svg viewBox="0 0 32 32" aria-hidden="true">
@@ -582,7 +644,14 @@ const DEFAULT_CONFIG = {
     impactConcreteVol3: 0, // 混凝土音效 #3 音量 0-2
     ricochetVolume: 0.5, // 大角度跳弹音效音量 0-2
     impactDistanceDelay: true, // 弹着声速延迟开关
-    hitComboPitch: true // 连中音高递增开关
+    hitComboPitch: true, // 连中音高递增开关
+    hitSoundStyle: "mw", // 命中音效风格: 'mw' | 'classic'
+    killConfirmEnabled: true, // 击杀确认音开关
+    killConfirmVolume: 0.9, // 击杀确认音量 0-1.5
+    armorSoundEnabled: true, // 护甲/破甲音开关
+    armorSoundVolume: 0.85, // 护甲/破甲音量 0-1.5
+    hitDuckingEnabled: true, // 命中时枪声微避让开关
+    hitDuckingAmount: 0.26 // 命中枪声微避让深度 0-0.6
   },
   impact: {
     particlesEnabled: true, // 受击粒子开关
@@ -649,7 +718,20 @@ const DEFAULT_CONFIG = {
     decalHeadSize: 0.11, // 钢靶头部命中点基准尺寸 (m)
     decalHeadOpacity: 1, // 钢靶头部命中点不透明度
     decalHeadScorch: 1.15, // 钢靶头部周围炭黑强度
-    decalHeadScorchRadius: 1 // 钢靶头部周围炭黑扩散半径
+    decalHeadScorchRadius: 1, // 钢靶头部周围炭黑扩散半径
+    hitmarkerEnabled: true, // 动态 Hitmarker 开关
+    hitmarkerScale: 1.0, // Hitmarker 尺寸倍率 0.6-1.8
+    hitmarkerKick: 1.0, // Hitmarker 弹射力度 0-2.0
+    targetCombatEnabled: true, // 靶标血量与击倒开关
+    targetMaxHp: 100, // 靶标血量 30-300
+    targetArmorPlates: 0, // 靶标护甲片数 0-3 (每片50)
+    targetBodyDamage: 30, // 躯干单发伤害 10-100
+    targetHeadMult: 1.7, // 爆头伤害倍率 1.0-3.0
+    targetRespawnMs: 1500, // 靶标倒地复位时间 (ms)
+    targetFlinchScale: 1.0, // 受击物理晃动幅度 0-2.5
+    killPulseEnabled: true, // 击杀瞬间微脉冲开关
+    killFovPulse: 0.45, // 击杀 FOV 脉冲 (°)
+    showKillFeed: true // 极简靶场 TTK/击杀提示开关
   },
   ui: {
     panelSide: "left", // 调参面板位置: 'right' | 'left'
@@ -2334,11 +2416,49 @@ function createTarget(x, z) {
   const plate = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.34, 0.06, 20), standMat);
   plate.position.y = 0.03;
 
-  group.add(body, head, pole, plate);
+  const pivotGroup = new THREE.Group();
+  pivotGroup.position.y = 0.205;
+  const headPivot = new THREE.Group();
+  headPivot.position.y = 1.28;
+  head.position.y = 0.135;
+  headPivot.add(head);
+  pivotGroup.add(body, headPivot);
+
+  group.add(pole, plate, pivotGroup);
   scene.add(group);
 
+  const maxHp = Math.max(10, CONFIG.impact.targetMaxHp ?? 100);
+  const maxArmor = Math.max(0, Math.round(CONFIG.impact.targetArmorPlates ?? 0)) * 50;
+  const targetEntry = {
+    group,
+    pivotGroup,
+    headPivot,
+    body,
+    head,
+    hp: maxHp,
+    maxHp,
+    armor: maxArmor,
+    maxArmor,
+    state: 'alive', // 'alive' | 'down' | 'rising'
+    downTimer: 0,
+    firstHitTime: 0,
+    hitCount: 0,
+    flinchPitch: 0,
+    flinchPitchVel: 0,
+    flinchYaw: 0,
+    flinchYawVel: 0,
+    headPitch: 0,
+    headPitchVel: 0,
+    knockAngle: 0,
+    knockVel: 0,
+    flashIntensity: 0,
+    flashColor: 0xc8d2de
+  };
+  body.userData.targetEntry = targetEntry;
+  head.userData.targetEntry = targetEntry;
+
   collidables.push(body, head);
-  targets.push({ body, head });
+  targets.push(targetEntry);
   return group;
 }
 
@@ -2379,22 +2499,188 @@ function applyTargetDimensions() {
   lastTargetBH = bh;
   lastTargetHS = hs;
 
-  // 躯干底部锚定在支架顶端 (0.205)，头部紧随躯干顶部之上
-  const bodyBottom = 0.205;
+  // 躯干底部锚定在 pivotGroup 原点 (0.205)，头部紧随躯干顶部之上
   const bodyH = 1.15 * bh;
-  const bodyY = bodyBottom + bodyH * 0.5;
-  const headY = bodyBottom + bodyH + 0.13 + (0.27 * hs) * 0.5;
+  const bodyY = bodyH * 0.5;
+  const headPivotY = bodyH + 0.13;
+  const headY = (0.27 * hs) * 0.5;
 
   for (const t of targets) {
     t.body.scale.set(bw, bh, 1);
     t.body.position.y = bodyY;
+    t.headPivot.position.y = headPivotY;
     t.head.scale.set(hs, hs, hs);
     t.head.position.y = headY;
-    t.body.updateMatrixWorld(true);
-    t.head.updateMatrixWorld(true);
+    t.pivotGroup.updateMatrixWorld(true);
   }
 }
 applyTargetDimensions();
+
+function resetAllTargetsCombat() {
+  const maxHp = Math.max(10, CONFIG.impact.targetMaxHp ?? 100);
+  const maxArmor = Math.max(0, Math.round(CONFIG.impact.targetArmorPlates ?? 0)) * 50;
+  for (const t of targets) {
+    t.maxHp = maxHp;
+    t.maxArmor = maxArmor;
+    t.hp = maxHp;
+    t.armor = maxArmor;
+    t.state = 'alive';
+    t.downTimer = 0;
+    t.firstHitTime = 0;
+    t.hitCount = 0;
+    t.knockAngle = 0;
+    t.knockVel = 0;
+  }
+}
+
+const _targetLocalHit = new THREE.Vector3();
+function onTargetHit(targetEntry, isHead, hitPoint) {
+  if (!targetEntry) return { isHead, isArmor: false, isArmorBreak: false, isKill: false, ttkMs: 0, hits: 0 };
+
+  const flinchScale = THREE.MathUtils.clamp(CONFIG.impact.targetFlinchScale ?? 1.0, 0, 2.5);
+  if (hitPoint && flinchScale > 0) {
+    _targetLocalHit.copy(hitPoint);
+    targetEntry.pivotGroup.worldToLocal(_targetLocalHit);
+    const yawTorque = THREE.MathUtils.clamp(-_targetLocalHit.x * 2.2, -0.8, 0.8);
+    targetEntry.flinchPitchVel += (isHead ? 2.4 : 3.2) * flinchScale;
+    targetEntry.flinchYawVel += yawTorque * 3.8 * flinchScale;
+    if (isHead) {
+      targetEntry.headPitchVel += 6.5 * flinchScale;
+    }
+  }
+
+  let isArmor = false;
+  let isArmorBreak = false;
+  let isKill = false;
+  let ttkMs = 0;
+  let hits = 0;
+
+  if (CONFIG.impact.targetCombatEnabled && targetEntry.state === 'alive') {
+    const now = performance.now();
+    if (targetEntry.hitCount === 0) targetEntry.firstHitTime = now;
+    targetEntry.hitCount += 1;
+    hits = targetEntry.hitCount;
+
+    const baseDmg = THREE.MathUtils.clamp(CONFIG.impact.targetBodyDamage ?? 30, 5, 200);
+    const headMult = THREE.MathUtils.clamp(CONFIG.impact.targetHeadMult ?? 1.7, 1, 4);
+    const dmg = isHead ? baseDmg * headMult : baseDmg;
+
+    if (targetEntry.armor > 0) {
+      isArmor = true;
+      targetEntry.armor -= dmg;
+      if (targetEntry.armor <= 0) {
+        isArmorBreak = true;
+        const overflow = -targetEntry.armor;
+        targetEntry.armor = 0;
+        targetEntry.hp = Math.max(0, targetEntry.hp - overflow);
+      }
+    } else {
+      targetEntry.hp = Math.max(0, targetEntry.hp - dmg);
+    }
+
+    if (targetEntry.hp <= 0) {
+      isKill = true;
+      ttkMs = Math.max(0, Math.round(now - targetEntry.firstHitTime));
+      targetEntry.state = 'down';
+      targetEntry.downTimer = THREE.MathUtils.clamp((CONFIG.impact.targetRespawnMs ?? 1500) / 1000, 0.3, 6.0);
+      targetEntry.knockVel = 7.5;
+    }
+  }
+
+  // 平滑受击高光（控制低于 Bloom 阈值）
+  if (isKill) {
+    targetEntry.flashColor = 0xff5252;
+    targetEntry.flashIntensity = 0.85;
+  } else if (isArmorBreak || isArmor) {
+    targetEntry.flashColor = 0x38b6ff;
+    targetEntry.flashIntensity = 0.72;
+  } else if (isHead) {
+    targetEntry.flashColor = 0xffa64d;
+    targetEntry.flashIntensity = 0.75;
+  } else {
+    targetEntry.flashColor = 0xd8e6ff;
+    targetEntry.flashIntensity = 0.62;
+  }
+
+  return { isHead, isArmor, isArmorBreak, isKill, ttkMs, hits };
+}
+
+function updateTargets(dt) {
+  const halfPi = Math.PI * 0.5;
+  for (const t of targets) {
+    // 二阶弹簧：躯干后仰
+    const pAcc = -180 * t.flinchPitch - 22 * t.flinchPitchVel;
+    t.flinchPitchVel += pAcc * dt;
+    t.flinchPitch += t.flinchPitchVel * dt;
+
+    // 二阶弹簧：偏心扭转
+    const yAcc = -150 * t.flinchYaw - 19 * t.flinchYawVel;
+    t.flinchYawVel += yAcc * dt;
+    t.flinchYaw += t.flinchYawVel * dt;
+
+    // 二阶弹簧：头部独立受击
+    const hAcc = -260 * t.headPitch - 24 * t.headPitchVel;
+    t.headPitchVel += hAcc * dt;
+    t.headPitch += t.headPitchVel * dt;
+
+    // 击倒与弹簧复位状态机
+    if (t.state === 'down') {
+      if (t.knockAngle < halfPi) {
+        t.knockVel += 22 * dt;
+        t.knockAngle += t.knockVel * dt;
+        if (t.knockAngle >= halfPi) {
+          t.knockAngle = halfPi;
+          t.knockVel = -t.knockVel * 0.22;
+          if (typeof playTargetFallSound === 'function') {
+            t.pivotGroup.getWorldPosition(_targetLocalHit);
+            playTargetFallSound(_targetLocalHit);
+          }
+        }
+      } else {
+        t.knockAngle = halfPi;
+        t.knockVel = 0;
+      }
+      t.downTimer -= dt;
+      if (t.downTimer <= 0) {
+        t.state = 'rising';
+        t.knockVel = -6.5;
+      }
+    } else if (t.state === 'rising') {
+      const kAcc = -140 * t.knockAngle - 16 * t.knockVel;
+      t.knockVel += kAcc * dt;
+      t.knockAngle += t.knockVel * dt;
+      if (Math.abs(t.knockAngle) < 0.005 && Math.abs(t.knockVel) < 0.05) {
+        t.knockAngle = 0;
+        t.knockVel = 0;
+        t.state = 'alive';
+        t.maxHp = Math.max(10, CONFIG.impact.targetMaxHp ?? 100);
+        t.maxArmor = Math.max(0, Math.round(CONFIG.impact.targetArmorPlates ?? 0)) * 50;
+        t.hp = t.maxHp;
+        t.armor = t.maxArmor;
+        t.hitCount = 0;
+        t.firstHitTime = 0;
+      }
+    }
+
+    t.pivotGroup.rotation.x = -(t.flinchPitch + t.knockAngle);
+    t.pivotGroup.rotation.y = t.flinchYaw;
+    t.headPivot.rotation.x = -t.headPitch;
+
+    if (t.flashIntensity > 0.001) {
+      t.flashIntensity *= Math.exp(-22 * dt);
+      if (t.flashIntensity < 0.002) t.flashIntensity = 0;
+      t.body.material.emissive.setHex(t.flashColor);
+      t.body.material.emissiveIntensity = t.flashIntensity;
+      t.head.material.emissive.setHex(t.flashColor);
+      t.head.material.emissiveIntensity = t.flashIntensity;
+    } else if (t.body.material.emissiveIntensity !== 0) {
+      t.body.material.emissive.setHex(0x000000);
+      t.body.material.emissiveIntensity = 0;
+      t.head.material.emissive.setHex(0x000000);
+      t.head.material.emissiveIntensity = 0;
+    }
+  }
+}
 
 function triggerMovingTargetSlow(mt) {
   if (!mt) return;
@@ -5886,6 +6172,8 @@ const BOLT_CYCLE_DELAY = 0.014;  // 击发后 14ms 触发快枪机瞬态
 
 let audioCtx = null;
 let masterGain = null;
+let shotBusGain = null;
+let hitSaturatorCurve = null;
 let noiseBuffer = null;
 const rawAudioCache = new Map();
 const decodedAudioCache = new Map();
@@ -6029,6 +6317,16 @@ function initAudio() {
     comp.ratio.value = 6;
     masterGain.connect(comp);
     comp.connect(audioCtx.destination);
+
+    shotBusGain = audioCtx.createGain();
+    shotBusGain.gain.value = 1.0;
+    shotBusGain.connect(masterGain);
+
+    hitSaturatorCurve = new Float32Array(256);
+    for (let i = 0; i < 256; i++) {
+      const x = (i * 2) / 255 - 1;
+      hitSaturatorCurve[i] = Math.tanh(x * 2.4);
+    }
 
     const len = Math.floor(audioCtx.sampleRate * 0.25);
     noiseBuffer = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
@@ -6427,9 +6725,40 @@ let hitComboCount = 0;
 let lastTargetHitTime = -999;
 let activeSurfaceImpactVoices = 0;
 const MAX_SURFACE_IMPACT_VOICES = 8;
+let activeHitVoiceGains = [];
 
-function playHitSound(isHead) {
+function duckShotBus() {
+  if (!audioCtx || !shotBusGain || !CONFIG.audio.hitDuckingEnabled) return;
+  const depth = THREE.MathUtils.clamp(CONFIG.audio.hitDuckingAmount ?? 0.26, 0, 0.6);
+  if (depth <= 0.005) return;
+  const t = audioCtx.currentTime;
+  const targetGain = Math.max(0.3, 1.0 - depth);
+  shotBusGain.gain.cancelScheduledValues(t);
+  shotBusGain.gain.setValueAtTime(shotBusGain.gain.value, t);
+  shotBusGain.gain.linearRampToValueAtTime(targetGain, t + 0.003);
+  shotBusGain.gain.exponentialRampToValueAtTime(1.0, t + 0.042);
+}
+
+function chokePreviousHitVoice(t) {
+  for (let i = activeHitVoiceGains.length - 1; i >= 0; i--) {
+    const g = activeHitVoiceGains[i];
+    try {
+      g.gain.cancelScheduledValues(t);
+      g.gain.setValueAtTime(Math.max(0.0001, g.gain.value), t);
+      g.gain.linearRampToValueAtTime(0.0001, t + 0.005);
+    } catch (_) {}
+  }
+  activeHitVoiceGains.length = 0;
+}
+
+function playHitSound(opts) {
   if (!audioCtx || !masterGain) return;
+  const o = typeof opts === 'boolean' ? { isHead: opts } : (opts || {});
+  const isHead = !!o.isHead;
+  const isArmor = !!o.isArmor && !o.isKill;
+  const isArmorBreak = !!o.isArmorBreak;
+  const isKill = !!o.isKill;
+
   const a = CONFIG.audio;
   const t = audioCtx.currentTime;
 
@@ -6443,106 +6772,249 @@ function playHitSound(isHead) {
   const comboMult = a.hitComboPitch ? (1 + hitComboCount * 0.025) : 1;
   const jitter = 1 + (Math.random() * 2 - 1) * 0.03;
   const pitchMult = comboMult * jitter;
+  const isClassic = a.hitSoundStyle === 'classic';
 
+  duckShotBus();
+  chokePreviousHitVoice(t);
+
+  // 1. 主命中瞬态层（普通 / 护甲 / 爆头）
   if (isHead) {
-    if (!a.headshotEnabled) return;
-    const vol = Math.max(0, Math.min(1, a.headshotVolume ?? 1));
-    if (vol <= 0) return;
+    if (a.headshotEnabled) {
+      const vol = Math.max(0, Math.min(1.5, a.headshotVolume ?? 1));
+      if (vol > 0) {
+        const bus = audioCtx.createGain();
+        bus.gain.setValueAtTime(1.0, t);
+        bus.connect(masterGain);
+        activeHitVoiceGains.push(bus);
 
-    // 1. 金属脆裂瞬态
-    if (noiseBuffer) {
-      const nSrc = audioCtx.createBufferSource();
-      nSrc.buffer = noiseBuffer;
-      const bp = audioCtx.createBiquadFilter();
-      bp.type = 'bandpass';
-      bp.frequency.setValueAtTime(3800 * jitter, t);
-      bp.Q.setValueAtTime(1.8, t);
-      const ng = audioCtx.createGain();
-      ng.gain.setValueAtTime(0.32 * vol, t);
-      ng.gain.exponentialRampToValueAtTime(0.001, t + 0.028);
-      nSrc.connect(bp);
-      bp.connect(ng);
-      ng.connect(masterGain);
-      nSrc.start(t);
-      nSrc.stop(t + 0.035);
+        if (noiseBuffer) {
+          const nSrc = audioCtx.createBufferSource();
+          nSrc.buffer = noiseBuffer;
+          const bp = audioCtx.createBiquadFilter();
+          bp.type = 'bandpass';
+          bp.frequency.setValueAtTime((isClassic ? 4400 : 3900) * jitter, t);
+          bp.Q.setValueAtTime(isClassic ? 2.2 : 1.5, t);
+          const ng = audioCtx.createGain();
+          ng.gain.setValueAtTime(0.36 * vol, t);
+          ng.gain.exponentialRampToValueAtTime(0.001, t + (isClassic ? 0.018 : 0.026));
+          nSrc.connect(bp);
+          if (hitSaturatorCurve && !isClassic) {
+            const ws = audioCtx.createWaveShaper();
+            ws.curve = hitSaturatorCurve;
+            bp.connect(ws);
+            ws.connect(ng);
+          } else {
+            bp.connect(ng);
+          }
+          ng.connect(bus);
+          nSrc.start(t);
+          nSrc.stop(t + 0.032);
+        }
+
+        const pingFreqs = [2380 * pitchMult, 3590 * pitchMult];
+        const pingLevels = [0.24 * vol, 0.17 * vol];
+        for (let i = 0; i < 2; i++) {
+          const osc = audioCtx.createOscillator();
+          const g = audioCtx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(pingFreqs[i], t);
+          g.gain.setValueAtTime(pingLevels[i], t);
+          g.gain.exponentialRampToValueAtTime(0.0008, t + (isClassic ? 0.055 : 0.085));
+          osc.connect(g);
+          g.connect(bus);
+          osc.start(t);
+          osc.stop(t + 0.092);
+        }
+
+        if (!isClassic) {
+          const thump = audioCtx.createOscillator();
+          const tg = audioCtx.createGain();
+          thump.type = 'triangle';
+          thump.frequency.setValueAtTime(620 * jitter, t);
+          thump.frequency.exponentialRampToValueAtTime(190, t + 0.028);
+          tg.gain.setValueAtTime(0.24 * vol, t);
+          tg.gain.exponentialRampToValueAtTime(0.001, t + 0.03);
+          thump.connect(tg);
+          tg.connect(bus);
+          thump.start(t);
+          thump.stop(t + 0.035);
+        }
+      }
     }
+  } else if (isArmor) {
+    if (a.armorSoundEnabled) {
+      const vol = Math.max(0, Math.min(1.5, a.armorSoundVolume ?? 0.85));
+      if (vol > 0) {
+        const bus = audioCtx.createGain();
+        bus.gain.setValueAtTime(1.0, t);
+        bus.connect(masterGain);
+        activeHitVoiceGains.push(bus);
 
-    // 2. 非谐波清脆叮声双音
-    const pingFreqs = [2450 * pitchMult, 3680 * pitchMult];
-    const pingLevels = [0.24 * vol, 0.17 * vol];
-    for (let i = 0; i < 2; i++) {
-      const osc = audioCtx.createOscillator();
-      const g = audioCtx.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(pingFreqs[i], t);
-      g.gain.setValueAtTime(pingLevels[i], t);
-      g.gain.exponentialRampToValueAtTime(0.0008, t + 0.085);
-      osc.connect(g);
-      g.connect(masterGain);
-      osc.start(t);
-      osc.stop(t + 0.095);
+        if (noiseBuffer) {
+          const nSrc = audioCtx.createBufferSource();
+          nSrc.buffer = noiseBuffer;
+          const bp = audioCtx.createBiquadFilter();
+          bp.type = 'bandpass';
+          bp.frequency.setValueAtTime(1450 * jitter, t);
+          bp.Q.setValueAtTime(2.6, t);
+          const ng = audioCtx.createGain();
+          ng.gain.setValueAtTime(0.26 * vol, t);
+          ng.gain.exponentialRampToValueAtTime(0.001, t + 0.018);
+          nSrc.connect(bp);
+          bp.connect(ng);
+          ng.connect(bus);
+          nSrc.start(t);
+          nSrc.stop(t + 0.024);
+        }
+
+        const plateOsc = audioCtx.createOscillator();
+        const pg = audioCtx.createGain();
+        plateOsc.type = 'triangle';
+        plateOsc.frequency.setValueAtTime(880 * pitchMult, t);
+        plateOsc.frequency.exponentialRampToValueAtTime(340, t + 0.022);
+        pg.gain.setValueAtTime(0.22 * vol, t);
+        pg.gain.exponentialRampToValueAtTime(0.001, t + 0.024);
+        plateOsc.connect(pg);
+        pg.connect(bus);
+        plateOsc.start(t);
+        plateOsc.stop(t + 0.03);
+      }
     }
-
-    // 3. 爆头冲击底托
-    const thump = audioCtx.createOscillator();
-    const tg = audioCtx.createGain();
-    thump.type = 'triangle';
-    thump.frequency.setValueAtTime(680 * jitter, t);
-    thump.frequency.exponentialRampToValueAtTime(220, t + 0.03);
-    tg.gain.setValueAtTime(0.22 * vol, t);
-    tg.gain.exponentialRampToValueAtTime(0.001, t + 0.032);
-    thump.connect(tg);
-    tg.connect(masterGain);
-    thump.start(t);
-    thump.stop(t + 0.038);
   } else {
-    if (!a.hitEnabled) return;
-    const vol = Math.max(0, Math.min(1, a.hitVolume ?? 1));
-    if (vol <= 0) return;
+    if (a.hitEnabled) {
+      const vol = Math.max(0, Math.min(1.5, a.hitVolume ?? 0.45));
+      if (vol > 0) {
+        const bus = audioCtx.createGain();
+        bus.gain.setValueAtTime(1.0, t);
+        bus.connect(masterGain);
+        activeHitVoiceGains.push(bus);
 
-    // 1. 瞬态脆击
-    if (noiseBuffer) {
-      const nSrc = audioCtx.createBufferSource();
-      nSrc.buffer = noiseBuffer;
-      const bp = audioCtx.createBiquadFilter();
-      bp.type = 'bandpass';
-      bp.frequency.setValueAtTime(2200 * jitter, t);
-      bp.Q.setValueAtTime(2.2, t);
-      const ng = audioCtx.createGain();
-      ng.gain.setValueAtTime(0.24 * vol, t);
-      ng.gain.exponentialRampToValueAtTime(0.001, t + 0.022);
-      nSrc.connect(bp);
-      bp.connect(ng);
-      ng.connect(masterGain);
-      nSrc.start(t);
-      nSrc.stop(t + 0.028);
+        if (noiseBuffer) {
+          const nSrc = audioCtx.createBufferSource();
+          nSrc.buffer = noiseBuffer;
+          const bp = audioCtx.createBiquadFilter();
+          bp.type = 'bandpass';
+          bp.frequency.setValueAtTime((isClassic ? 2850 : 2350) * jitter, t);
+          bp.Q.setValueAtTime(isClassic ? 2.6 : 1.7, t);
+          const ng = audioCtx.createGain();
+          ng.gain.setValueAtTime((isClassic ? 0.28 : 0.32) * vol, t);
+          ng.gain.exponentialRampToValueAtTime(0.001, t + (isClassic ? 0.012 : 0.017));
+          nSrc.connect(bp);
+          if (hitSaturatorCurve && !isClassic) {
+            const ws = audioCtx.createWaveShaper();
+            ws.curve = hitSaturatorCurve;
+            bp.connect(ws);
+            ws.connect(ng);
+          } else {
+            bp.connect(ng);
+          }
+          ng.connect(bus);
+          nSrc.start(t);
+          nSrc.stop(t + 0.024);
+        }
+
+        if (!isClassic) {
+          const bodyOsc = audioCtx.createOscillator();
+          const bg = audioCtx.createGain();
+          bodyOsc.type = 'triangle';
+          bodyOsc.frequency.setValueAtTime(340 * jitter, t);
+          bodyOsc.frequency.exponentialRampToValueAtTime(115, t + 0.025);
+          bg.gain.setValueAtTime(0.24 * vol, t);
+          bg.gain.exponentialRampToValueAtTime(0.001, t + 0.027);
+          bodyOsc.connect(bg);
+          bg.connect(bus);
+          bodyOsc.start(t);
+          bodyOsc.stop(t + 0.032);
+        }
+
+        const tickOsc = audioCtx.createOscillator();
+        const tg = audioCtx.createGain();
+        tickOsc.type = 'sine';
+        tickOsc.frequency.setValueAtTime((isClassic ? 2250 : 1720) * pitchMult, t);
+        tg.gain.setValueAtTime((isClassic ? 0.20 : 0.14) * vol, t);
+        tg.gain.exponentialRampToValueAtTime(0.0008, t + (isClassic ? 0.022 : 0.028));
+        tickOsc.connect(tg);
+        tg.connect(bus);
+        tickOsc.start(t);
+        tickOsc.stop(t + 0.034);
+      }
     }
-
-    // 2. 钝击厚重感
-    const bodyOsc = audioCtx.createOscillator();
-    const bg = audioCtx.createGain();
-    bodyOsc.type = 'triangle';
-    bodyOsc.frequency.setValueAtTime(420 * jitter, t);
-    bodyOsc.frequency.exponentialRampToValueAtTime(140, t + 0.028);
-    bg.gain.setValueAtTime(0.20 * vol, t);
-    bg.gain.exponentialRampToValueAtTime(0.001, t + 0.03);
-    bodyOsc.connect(bg);
-    bg.connect(masterGain);
-    bodyOsc.start(t);
-    bodyOsc.stop(t + 0.036);
-
-    // 3. 高频确认音头
-    const tickOsc = audioCtx.createOscillator();
-    const tg = audioCtx.createGain();
-    tickOsc.type = 'sine';
-    tickOsc.frequency.setValueAtTime(1950 * pitchMult, t);
-    tg.gain.setValueAtTime(0.16 * vol, t);
-    tg.gain.exponentialRampToValueAtTime(0.0008, t + 0.032);
-    tickOsc.connect(tg);
-    tg.connect(masterGain);
-    tickOsc.start(t);
-    tickOsc.stop(t + 0.04);
   }
+
+  // 2. 破甲独立碎裂音（不被连发截断）
+  if (isArmorBreak && a.armorSoundEnabled) {
+    const avol = Math.max(0, Math.min(1.5, a.armorSoundVolume ?? 0.85));
+    if (avol > 0 && noiseBuffer) {
+      const delays = [0, 0.018, 0.038];
+      const freqs = [3600, 5200, 6800];
+      for (let i = 0; i < 3; i++) {
+        const dtS = delays[i];
+        const nSrc = audioCtx.createBufferSource();
+        nSrc.buffer = noiseBuffer;
+        const hp = audioCtx.createBiquadFilter();
+        hp.type = 'bandpass';
+        hp.frequency.setValueAtTime(freqs[i] * jitter, t + dtS);
+        hp.Q.setValueAtTime(1.4, t + dtS);
+        const ng = audioCtx.createGain();
+        ng.gain.setValueAtTime(0.28 * avol * (1 - i * 0.18), t + dtS);
+        ng.gain.exponentialRampToValueAtTime(0.001, t + dtS + 0.055);
+        nSrc.connect(hp);
+        hp.connect(ng);
+        ng.connect(masterGain);
+        nSrc.start(t + dtS);
+        nSrc.stop(t + dtS + 0.065);
+      }
+    }
+  }
+
+  // 3. 击杀确认句号音（低频落槌 + 清脆上扬双音，不被连发截断）
+  if (isKill && a.killConfirmEnabled) {
+    const kvol = Math.max(0, Math.min(1.5, a.killConfirmVolume ?? 0.9));
+    if (kvol > 0) {
+      const kt = t + 0.016;
+      const thud = audioCtx.createOscillator();
+      const thudG = audioCtx.createGain();
+      thud.type = 'sine';
+      thud.frequency.setValueAtTime(98, kt);
+      thud.frequency.exponentialRampToValueAtTime(38, kt + 0.09);
+      thudG.gain.setValueAtTime(0.32 * kvol, kt);
+      thudG.gain.exponentialRampToValueAtTime(0.001, kt + 0.095);
+      thud.connect(thudG);
+      thudG.connect(masterGain);
+      thud.start(kt);
+      thud.stop(kt + 0.105);
+
+      const chime = audioCtx.createOscillator();
+      const chimeG = audioCtx.createGain();
+      chime.type = 'triangle';
+      chime.frequency.setValueAtTime(1480 * jitter, kt);
+      chime.frequency.exponentialRampToValueAtTime(2220 * jitter, kt + 0.045);
+      chimeG.gain.setValueAtTime(0.16 * kvol, kt);
+      chimeG.gain.exponentialRampToValueAtTime(0.0008, kt + 0.075);
+      chime.connect(chimeG);
+      chimeG.connect(masterGain);
+      chime.start(kt);
+      chime.stop(kt + 0.085);
+    }
+  }
+}
+
+function playTargetFallSound(worldPos) {
+  if (!audioCtx || !masterGain || !CONFIG.audio.surfaceImpactEnabled) return;
+  const vol = Math.max(0, Math.min(2, CONFIG.audio.surfaceImpactVolume ?? 1)) * 0.35;
+  if (vol <= 0.01) return;
+  const t = audioCtx.currentTime;
+  const osc = audioCtx.createOscillator();
+  const g = audioCtx.createGain();
+  osc.type = 'triangle';
+  osc.frequency.setValueAtTime(135, t);
+  osc.frequency.exponentialRampToValueAtTime(48, t + 0.085);
+  g.gain.setValueAtTime(vol, t);
+  g.gain.exponentialRampToValueAtTime(0.001, t + 0.095);
+  osc.connect(g);
+  g.connect(masterGain);
+  osc.start(t);
+  osc.stop(t + 0.105);
 }
 
 function playSurfaceImpactSound(surface, worldPos, distance = 10) {
@@ -6823,6 +7295,145 @@ const targetFlash = [];
 /* ---------- HUD 引用 ---------- */
 const crosshairEl = document.getElementById('crosshair');
 const hitmarkerEl = document.getElementById('hitmarker');
+const armorBreakBadgeEl = document.getElementById('armor-break-badge');
+const killVignetteEl = document.getElementById('kill-vignette');
+const killBannerEl = document.getElementById('kill-banner');
+const hmArms = [
+  document.getElementById('hm-a1'),
+  document.getElementById('hm-a2'),
+  document.getElementById('hm-a3'),
+  document.getElementById('hm-a4')
+];
+const hmHeadArms = [
+  document.getElementById('hm-h1'),
+  document.getElementById('hm-h2'),
+  document.getElementById('hm-h3'),
+  document.getElementById('hm-h4')
+];
+const HM_SIGNS = [[-1, -1], [1, -1], [-1, 1], [1, 1]];
+
+const hmState = {
+  active: false,
+  timer: 0,
+  duration: 0.13,
+  spread: 5.5,
+  spreadVel: 0,
+  isHead: false,
+  isArmor: false,
+  isKill: false
+};
+let armorBadgeTimer = 0;
+let killBannerTimer = 0;
+let killVignetteAlpha = 0;
+
+function showHitmarker(opts) {
+  if (!CONFIG.impact.hitmarkerEnabled) return;
+  const o = typeof opts === 'boolean' ? { isHead: opts } : (opts || {});
+  const isHead = !!o.isHead;
+  const isArmor = !!o.isArmor && !o.isKill;
+  const isArmorBreak = !!o.isArmorBreak;
+  const isKill = !!o.isKill;
+
+  const kick = THREE.MathUtils.clamp(CONFIG.impact.hitmarkerKick ?? 1.0, 0, 2.0);
+  hmState.active = true;
+  hmState.timer = 0;
+  hmState.isHead = isHead;
+  hmState.isArmor = isArmor;
+  hmState.isKill = isKill;
+  hmState.duration = isKill ? 0.25 : (isHead ? 0.165 : 0.13);
+
+  // 每次命中都注入向外急扩速度，形成连发节拍脉冲
+  const baseKickVel = isKill ? 155 : (isHead ? 130 : 105);
+  hmState.spread = Math.max(hmState.spread, isKill ? 6.5 : 5.0);
+  hmState.spreadVel = baseKickVel * kick;
+
+  hitmarkerEl.classList.toggle('head', isHead);
+  hitmarkerEl.classList.toggle('armor', isArmor);
+  hitmarkerEl.classList.toggle('kill', isKill);
+  hitmarkerEl.style.opacity = '1';
+
+  if (isArmorBreak && armorBreakBadgeEl) {
+    armorBreakBadgeEl.classList.add('show');
+    clearTimeout(armorBadgeTimer);
+    armorBadgeTimer = setTimeout(() => {
+      armorBreakBadgeEl.classList.remove('show');
+    }, 320);
+  }
+}
+
+function updateHitmarker(dt) {
+  if (killVignetteAlpha > 0.001) {
+    killVignetteAlpha *= Math.exp(-16 * dt);
+    if (killVignetteAlpha < 0.002) killVignetteAlpha = 0;
+    killVignetteEl.style.opacity = killVignetteAlpha.toFixed(3);
+  }
+
+  if (!hmState.active) return;
+  hmState.timer += dt;
+
+  // 弹性回弹至基准间距
+  const restSpread = hmState.isKill ? 6.2 : (hmState.isHead ? 5.6 : 4.8);
+  const acc = -520 * (hmState.spread - restSpread) - 28 * hmState.spreadVel;
+  hmState.spreadVel += acc * dt;
+  hmState.spread = Math.max(3.2, hmState.spread + hmState.spreadVel * dt);
+
+  const scale = THREE.MathUtils.clamp(CONFIG.impact.hitmarkerScale ?? 1.0, 0.6, 1.8);
+  const inner = hmState.spread * scale;
+  const len = (hmState.isKill ? 8.2 : 6.6) * scale;
+  const outer = inner + len;
+
+  for (let i = 0; i < 4; i++) {
+    const sx = HM_SIGNS[i][0];
+    const sy = HM_SIGNS[i][1];
+    hmArms[i].setAttribute('x1', (sx * inner).toFixed(2));
+    hmArms[i].setAttribute('y1', (sy * inner).toFixed(2));
+    hmArms[i].setAttribute('x2', (sx * outer).toFixed(2));
+    hmArms[i].setAttribute('y2', (sy * outer).toFixed(2));
+
+    if (hmState.isHead) {
+      const hIn = outer + 2.5 * scale;
+      const hOut = hIn + 5.8 * scale;
+      hmHeadArms[i].setAttribute('x1', (sx * hIn).toFixed(2));
+      hmHeadArms[i].setAttribute('y1', (sy * hIn).toFixed(2));
+      hmHeadArms[i].setAttribute('x2', (sx * hOut).toFixed(2));
+      hmHeadArms[i].setAttribute('y2', (sy * hOut).toFixed(2));
+    }
+  }
+
+  const tNorm = hmState.timer / hmState.duration;
+  if (tNorm >= 1) {
+    hmState.active = false;
+    hitmarkerEl.style.opacity = '0';
+  } else if (tNorm > 0.62) {
+    const fade = 1 - (tNorm - 0.62) / 0.38;
+    hitmarkerEl.style.opacity = (fade * fade).toFixed(3);
+  } else {
+    hitmarkerEl.style.opacity = '1';
+  }
+}
+
+function showKillBanner(html, isArmorBreak) {
+  if (!CONFIG.impact.showKillFeed || !killBannerEl) return;
+  killBannerEl.innerHTML = html;
+  killBannerEl.classList.toggle('armor-break', !!isArmorBreak);
+  killBannerEl.style.transition = 'none';
+  killBannerEl.style.opacity = '1';
+  killBannerEl.style.transform = 'translate(-50%, 6px)';
+  void killBannerEl.offsetWidth;
+  killBannerEl.style.transition = 'transform .16s cubic-bezier(.16,1,.3,1), opacity .22s ease-out';
+  killBannerEl.style.transform = 'translate(-50%, 0)';
+  clearTimeout(killBannerTimer);
+  killBannerTimer = setTimeout(() => {
+    killBannerEl.style.opacity = '0';
+  }, 900);
+}
+
+function triggerKillPulse() {
+  if (!CONFIG.impact.killPulseEnabled) return;
+  const pulse = THREE.MathUtils.clamp(CONFIG.impact.killFovPulse ?? 0.45, 0, 1.5);
+  fovPunch = Math.max(fovPunch, pulse);
+  killVignetteAlpha = 0.55;
+}
 const impactEl = document.getElementById('impact');
 const centerCrossEl = document.getElementById('center-cross');
 const stanceEl = document.getElementById('stance');
@@ -6833,17 +7444,7 @@ const approachDebugEl = document.getElementById('debug-approach');
 const importModalEl = document.getElementById('import-modal');
 const importTextEl = document.getElementById('im-text');
 
-let hitmarkerTimer = 0;
 let toastTimer = 0;
-
-function showHitmarker(isHead) {
-  hitmarkerEl.classList.toggle('head', isHead);
-  hitmarkerEl.style.opacity = '1';
-  clearTimeout(hitmarkerTimer);
-  hitmarkerTimer = setTimeout(() => {
-    hitmarkerEl.style.opacity = '0';
-  }, 120);
-}
 
 function showToast(text) {
   toastEl.textContent = text;
@@ -7267,10 +7868,17 @@ fAudio.add(CONFIG.audio, 'subPunchDelayMs', 0, 120, 1).name('低频冲击延迟 
 fAudio.add(CONFIG.audio, 'boltFoleyEnabled').name('枪机 Foley 开关');
 fAudio.add(CONFIG.audio, 'boltFoleyVolume', 0, 2, 0.05).name('枪机 Foley 音量');
 fAudio.add(CONFIG.audio, 'boltFoleyDelayMs', 0, 120, 1).name('枪机 Foley 延迟 (ms)');
+fAudio.add(CONFIG.audio, 'hitSoundStyle', { 'MW 现代厚重': 'mw', 'Classic 经典干脆': 'classic' }).name('命中音色风格');
 fAudio.add(CONFIG.audio, 'hitEnabled').name('命中音开关');
-fAudio.add(CONFIG.audio, 'hitVolume', 0, 1, 0.05).name('命中音量');
+fAudio.add(CONFIG.audio, 'hitVolume', 0, 1.5, 0.05).name('命中音量');
 fAudio.add(CONFIG.audio, 'headshotEnabled').name('爆头音开关');
-fAudio.add(CONFIG.audio, 'headshotVolume', 0, 1, 0.05).name('爆头音量');
+fAudio.add(CONFIG.audio, 'headshotVolume', 0, 1.5, 0.05).name('爆头音量');
+fAudio.add(CONFIG.audio, 'armorSoundEnabled').name('护甲/破甲音开关');
+fAudio.add(CONFIG.audio, 'armorSoundVolume', 0, 1.5, 0.05).name('护甲/破甲音量');
+fAudio.add(CONFIG.audio, 'killConfirmEnabled').name('击杀确认音开关');
+fAudio.add(CONFIG.audio, 'killConfirmVolume', 0, 1.5, 0.05).name('击杀确认音量');
+fAudio.add(CONFIG.audio, 'hitDuckingEnabled').name('命中枪声微避让');
+fAudio.add(CONFIG.audio, 'hitDuckingAmount', 0, 0.6, 0.02).name('微避让深度');
 fAudio.add(CONFIG.audio, 'surfaceImpactEnabled').name('材质弹着音开关');
 fAudio.add(CONFIG.audio, 'surfaceImpactVolume', 0, 2, 0.05).name('材质弹着总音量');
 fAudio.add(CONFIG.audio, 'impactDistanceDelay').name('弹着声速延迟');
@@ -7337,6 +7945,21 @@ fTargets.add(CONFIG.impact, 'targetHeadSize', 0.4, 2.5, 0.05).name('头部尺寸
 fTargets.add(CONFIG.impact, 'movingTargetSlowMult', 0, 1, 0.05).name('移动靶命中减速倍率');
 fTargets.add(CONFIG.impact, 'movingTargetSlowMs', 100, 3000, 50).name('减速持续时长 (ms)');
 fTargets.close();
+const fCodHit = fImpact.addFolder('COD 命中反馈与靶标状态');
+fCodHit.add(CONFIG.impact, 'hitmarkerEnabled').name('动态 Hitmarker 开关');
+fCodHit.add(CONFIG.impact, 'hitmarkerScale', 0.6, 1.8, 0.05).name('Hitmarker 尺寸倍率');
+fCodHit.add(CONFIG.impact, 'hitmarkerKick', 0, 2.0, 0.05).name('Hitmarker 弹射力度');
+fCodHit.add(CONFIG.impact, 'targetCombatEnabled').name('靶标血量与击倒').onChange(resetAllTargetsCombat);
+fCodHit.add(CONFIG.impact, 'targetMaxHp', 30, 300, 10).name('靶标血量').onChange(resetAllTargetsCombat);
+fCodHit.add(CONFIG.impact, 'targetArmorPlates', 0, 3, 1).name('靶标护甲片数 (50/片)').onChange(resetAllTargetsCombat);
+fCodHit.add(CONFIG.impact, 'targetBodyDamage', 10, 100, 5).name('躯干单发伤害');
+fCodHit.add(CONFIG.impact, 'targetHeadMult', 1.0, 3.0, 0.1).name('爆头伤害倍率');
+fCodHit.add(CONFIG.impact, 'targetRespawnMs', 400, 4000, 100).name('倒地复位时间 (ms)');
+fCodHit.add(CONFIG.impact, 'targetFlinchScale', 0, 2.5, 0.05).name('受击物理晃动幅度');
+fCodHit.add(CONFIG.impact, 'killPulseEnabled').name('击杀瞬间微脉冲');
+fCodHit.add(CONFIG.impact, 'killFovPulse', 0, 1.5, 0.05).name('击杀 FOV 脉冲 (°)');
+fCodHit.add(CONFIG.impact, 'showKillFeed').name('靶场 TTK/击杀提示');
+fCodHit.close();
 const fDecal = fImpact.addFolder('弹孔与命中余晖 (Decal)');
 fDecal.add(CONFIG.impact, 'decalGlowEnabled').name('命中余晖圆点开关');
 fDecal.add(CONFIG.impact, 'decalGlowFloor').name('地面命中余晖');
@@ -8275,10 +8898,17 @@ function hitscan() {
 
   if (ud && ud.isTarget) {
     const isHead = !!ud.isHead;
-    flashTarget(hit.object);
     if (ud.movingTarget) triggerMovingTargetSlow(ud.movingTarget);
-    showHitmarker(isHead);
-    playHitSound(isHead);
+    const hitRes = onTargetHit(ud.targetEntry, isHead, hit.point);
+    showHitmarker(hitRes);
+    playHitSound(hitRes);
+    if (hitRes.isKill) {
+      triggerKillPulse();
+      const tag = isHead ? 'HEADSHOT KILL' : 'ELIMINATED';
+      showKillBanner(`<span class="kb-tag">${tag}</span> · ${hitRes.ttkMs}ms · ${hitRes.hits} HITS`, false);
+    } else if (hitRes.isArmorBreak) {
+      showKillBanner(`<span class="kb-tag">ARMOR BREAK</span>`, true);
+    }
   }
 
   if (isRicochet) {
@@ -8310,10 +8940,17 @@ function hitscan() {
 
       if (ricUd && ricUd.isTarget) {
         const isHead = !!ricUd.isHead;
-        flashTarget(ricHit.object);
         if (ricUd.movingTarget) triggerMovingTargetSlow(ricUd.movingTarget);
-        showHitmarker(isHead);
-        playHitSound(isHead);
+        const ricRes = onTargetHit(ricUd.targetEntry, isHead, ricHit.point);
+        showHitmarker(ricRes);
+        playHitSound(ricRes);
+        if (ricRes.isKill) {
+          triggerKillPulse();
+          const tag = isHead ? 'RICOCHET HEADSHOT' : 'RICOCHET KILL';
+          showKillBanner(`<span class="kb-tag">${tag}</span> · ${ricRes.ttkMs}ms · ${ricRes.hits} HITS`, false);
+        } else if (ricRes.isArmorBreak) {
+          showKillBanner(`<span class="kb-tag">ARMOR BREAK</span>`, true);
+        }
       }
     } else {
       _ricEnd.copy(_ricOrigin).addScaledVector(_ricDir, 90);
@@ -8896,6 +9533,8 @@ function updateViewmodelTails(dt) {
 function update(dt) {
   applyTargetDimensions();
   updateMovingTargets(dt);
+  updateTargets(dt);
+  updateHitmarker(dt);
   const crouching = isCrouchHeld();
 
   /* ---- 12.1 鼠标视角输入 ---- */
