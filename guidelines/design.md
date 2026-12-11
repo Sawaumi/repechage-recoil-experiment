@@ -253,9 +253,9 @@ AR (JE) 的出厂默认（`DEFAULT_CONFIG`）：
     "approachFastSpeedMult": 3,
     "approachSlowSpeedMult": 0.5,
     "recenterDelay": 0,
-    "twoStageRecovery": true,
-    "twoStageRecoveryPos": true,
-    "twoStageRecoveryRot": true,
+    "twoStageRecovery": false,
+    "twoStageRecoveryPos": false,
+    "twoStageRecoveryRot": false,
     "vmPosTailMode": "fastTimer",
     "vmPosTailTimer": 90,
     "vmPosTailRatio": 0.844,
@@ -405,26 +405,159 @@ AR (JE) 的出厂默认（`DEFAULT_CONFIG`）：
     "decalWallOpacity": 1,
     "decalWallCrack": 1,
     "decalTargetSize": 0.11,
-    "hitmarkerEnabled": true,
-    "hitmarkerScale": 1,
-    "hitmarkerKick": 1,
-    "targetCombatEnabled": true,
-    "targetMaxHp": 100,
-    "targetArmorPlates": 0,
-    "targetBodyDamage": 30,
-    "targetHeadMult": 1.7,
-    "targetRespawnMs": 1500,
-    "targetFlinchScale": 1,
-    "killPulseEnabled": true,
-    "killFovPulse": 0.45,
-    "showKillFeed": true
     "decalTargetOpacity": 1,
     "decalTargetScorch": 0.95,
     "decalTargetScorchRadius": 1.2,
     "decalHeadSize": 0.11,
     "decalHeadOpacity": 1,
     "decalHeadScorch": 1.15,
-    "decalHeadScorchRadius": 1
+    "decalHeadScorchRadius": 1,
+    "hitmarkerEnabled": true,
+    "hitmarkerScale": 1,
+    "hitmarkerKick": 1,
+    "targetCombatEnabled": true,
+    "targetInfiniteHp": true,
+    "targetMaxHp": 100,
+    "targetArmorPlates": 0,
+    "targetBodyDamage": 30,
+    "targetHeadMult": 1.7,
+    "targetRespawnMs": 1500,
+    "targetFlinchScale": 1,
+    "targetRightingStiffness": 180,
+    "targetRightingDamping": 22,
+    "killPulseEnabled": true,
+    "killFovPulse": 0.45,
+    "showKillFeed": true
+  },
+  "dummy": {
+    "showSteelTargets": true,
+    "dummyShowBars": true,
+    "dummyUseGlbModel": false,
+    "dummyShowHitboxes": false,
+    "dummyScale": 1.2,
+    "dummy1Preset": "light",
+    "dummy2Preset": "无甲靶",
+    "dummy3Preset": "heavy",
+    "dummyLoadouts": {
+      "无甲靶": {
+        "maxHp": 100,
+        "maxStamina": 100,
+        "armorHead": 0,
+        "armorNeck": 0,
+        "armorUpperBody": 0,
+        "armorLowerBody": 0,
+        "armorUpperLimb": 0,
+        "armorLowerLimb": 0
+      },
+      "轻甲靶": {
+        "maxHp": 100,
+        "maxStamina": 100,
+        "armorHead": 1,
+        "armorNeck": 0,
+        "armorUpperBody": 1,
+        "armorLowerBody": 1,
+        "armorUpperLimb": 0,
+        "armorLowerLimb": 0
+      },
+      "中甲靶": {
+        "maxHp": 100,
+        "maxStamina": 100,
+        "armorHead": 2,
+        "armorNeck": 1,
+        "armorUpperBody": 2,
+        "armorLowerBody": 2,
+        "armorUpperLimb": 1,
+        "armorLowerLimb": 1
+      },
+      "重甲靶": {
+        "maxHp": 120,
+        "maxStamina": 120,
+        "armorHead": 3,
+        "armorNeck": 2,
+        "armorUpperBody": 3,
+        "armorLowerBody": 3,
+        "armorUpperLimb": 2,
+        "armorLowerLimb": 2
+      },
+      "半甲靶 (头2/胸3)": {
+        "maxHp": 100,
+        "maxStamina": 100,
+        "armorHead": 2,
+        "armorNeck": 0,
+        "armorUpperBody": 3,
+        "armorLowerBody": 1,
+        "armorUpperLimb": 0,
+        "armorLowerLimb": 0
+      },
+      "heavy": {
+        "maxHp": 300,
+        "maxStamina": 150,
+        "armorHead": 2,
+        "armorNeck": 2,
+        "armorUpperBody": 3,
+        "armorLowerBody": 3,
+        "armorUpperLimb": 3,
+        "armorLowerLimb": 2
+      },
+      "light": {
+        "maxHp": 300,
+        "maxStamina": 150,
+        "armorHead": 0,
+        "armorNeck": 0,
+        "armorUpperBody": 1,
+        "armorLowerBody": 0,
+        "armorUpperLimb": 0,
+        "armorLowerLimb": 0
+      }
+    },
+    "dummyMaxHp": 300,
+    "dummyMaxStamina": 150,
+    "dummyBaseDamage": 70,
+    "dummyBaseStaminaDamage": 40,
+    "dummyImpulseScale": 0.9,
+    "dummyWholeBodyKnockbackMult": 0.95,
+    "dummyImpHead": 1,
+    "dummyImpNeck": 1.2,
+    "dummyImpUpperBody": 3,
+    "dummyImpLowerBody": 2.3,
+    "dummyImpUpperLimb": 0.8,
+    "dummyImpLowerLimb": 1.6,
+    "dummyArmorHead": 0,
+    "dummyArmorNeck": 0,
+    "dummyArmorUpperBody": 1,
+    "dummyArmorLowerBody": 0,
+    "dummyArmorUpperLimb": 0,
+    "dummyArmorLowerLimb": 0,
+    "dummyMultHeadHp": 2.75,
+    "dummyMultHeadStam": 1.2,
+    "dummyMultNeckHp": 4,
+    "dummyMultNeckStam": 1.2,
+    "dummyMultUpperBodyHp": 0.95,
+    "dummyMultUpperBodyStam": 1.2,
+    "dummyMultLowerBodyHp": 1.5,
+    "dummyMultLowerBodyStam": 0.75,
+    "dummyMultUpperLimbHp": 0.5,
+    "dummyMultUpperLimbStam": 0.45,
+    "dummyMultLowerLimbHp": 0.55,
+    "dummyMultLowerLimbStam": 1.6,
+    "dummyArmor1HpRed": 0.35,
+    "dummyArmor1StamRed": 0.25,
+    "dummyArmor2HpRed": 0.65,
+    "dummyArmor2StamRed": 0.35,
+    "dummyArmor3HpRed": 0.75,
+    "dummyArmor3StamRed": 0.75,
+    "dummyPidKp": 180,
+    "dummyPidKi": 10,
+    "dummyPidKd": 21,
+    "dummyPelvisSpring": 310,
+    "dummyPelvisDamp": 61,
+    "dummyStunBaseMs": 1800,
+    "dummyStunMinMs": 450,
+    "dummyStunChainDecay": 0.35,
+    "dummyStunExtMs": 250,
+    "dummyStunHitDecay": 0.45,
+    "dummyStaminaRegenDelayMs": 1600,
+    "dummyStaminaRegenRate": 125
   },
   "ui": {
     "panelSide": "left",
@@ -483,11 +616,12 @@ AR (JE) 的出厂默认（`DEFAULT_CONFIG`）：
 | 模块 | 覆盖值 |
 | :--- | :--- |
 | move | `walkSpeed 5.9`、`crouchSpeed 2.7`、`adsSpeedMult 0.6`、`accel 55`、`friction 12`、`standHeight 1.8`、`strafeTiltMax 0.018` |
-| aim | `hipSensitivity 0.001`、`hipFov 100`、`adsFov 50`、`adsLerpSpeed 9`、`adsFastSpeedMult 2`、`adsSlowSpeedMult 0.8`、`adsMode hold`、`holoBulletFollow 0`、`centerOffsetPitchRatio 1`、`centerOffsetRollRatio 1`、`centerOffsetReturnTime 160`、`hipBulletFollow 1`、`spreadHorizontal 0`、`spreadVertical 0`、`spreadAdsMult 0.25`、`spreadApproachA 1`、`spreadApproachB 0`、`spreadApproachC 1`、`holoRingSize 1.3`、`holoRingThickness 16`、`holoDotSize 1.5`、`holoCrossMode center`、`holoCrossLength 16`、`useModelReticle true`、`showImpactPoint true`、`showCenterCross true` |
+| aim | `hipSensitivity 0.001`、`hipFov 100`、`adsFov 50`、`adsLerpSpeed 9`、`adsFastSpeedMult 2`、`adsSlowSpeedMult 0.8`、`adsMode hold`、`holoFollowsBullet false`、`centerOffsetPitchRatio 1`、`centerOffsetRollRatio 1`、`centerOffsetReturnTime 160`、`hipBulletFollow 0.9`、`spreadHorizontal 0`、`spreadVertical 0`、`spreadAdsMult 0.25`、`spreadApproachA 1`、`spreadApproachB 0`、`spreadApproachC 1`、`holoRingSize 1.4`、`holoRingThickness 14`、`holoDotSize 1.5`、`holoCrossMode center`、`holoCrossLength 56`、`useModelReticle true`、`showImpactPoint true`、`showCenterCross true` |
 | recoil | `firstShotMult 2.1`、`verticalKick 0.013`、`verticalRandom 0.003`、`horizontalRange 0.006`、`horizontalFixed 0.002`、`kickSnappiness 14`、`recoveryDelay 120`、`recoverySpeed 9.5`、`recoveryFastRatio 0.7`、`recoveryFastSpeed 24`、`recoverySlowSpeed 3.5`、`slowStartMode fastEnd`、`slowStartTimer 120`、`slowDelay 100`、`adsMult 0.9`、`curveStep 60`、`curveDecay 1800`、`vertCurve [{0,1.9},{180,1.25},{400,1.1},{650,0.9},{1000,0.75}]`、`horizCurve [{0,-0.2},{150,0.6},{320,1.1},{520,0.4},{800,0.15}]` |
-| viewmodel | `accumulateRecoil false`、`viewmodelPosX 0`、`viewmodelPosY 0`、`viewmodelPosZ 0`、`viewmodelAdsPosZ 0`、`handScale 1`、`armScale 1`、`leftArmOriginX -0.34`、`leftArmOriginY -0.22`、`leftArmOriginZ 0.14`、`leftHandOffsetX 0`、`leftHandOffsetY 0`、`leftHandOffsetZ 0`、`rightArmOriginX 0.16`、`rightArmOriginY -0.22`、`kickZ 0.07`、`viewmodelKickXMult 1`、`viewmodelKickYMult 1`、`viewmodelKickZMult 1`、`randomKickX 0`、`randomKickY 0`、`randomKickZ 0`、`kickPitch 0.09`、`kickYaw 0.03`、`kickRoll 0.045`、`viewmodelRecoilMult 1`、`randomPitch 0.004`、`randomYaw 0.004`、`randomRoll 0.003`、`kickTime 35`、`returnTime 190`、`kickTimePos 35`、`returnTimePos 190`、`envelopeRetargetRatio 0.5`、`envelopeApproachPos false`、`envelopeApproachRot false`、`envelopeApproachFuncPos 倒数逼近`、`envelopeApproachFuncRot 倒数逼近`、`envelopeApproachPosF2A 1`、`envelopeApproachPosF2B 0`、`envelopeApproachPosF2C 1`、`envelopeApproachRotF1A 1`、`envelopeApproachRotF1B 0`、`envelopeApproachRotF1C 1`、`envelopeApproachRotF2A 1`、`envelopeApproachRotF2B 0`、`envelopeApproachRotF2C 1`、`recenterDelay 350`、`vmPosTailMode fastEnd`、`vmPosTailTimer 120`、`vmPosTailRatio 0.7`、`vmPosTailSpeed 0.5`、`vmRotTailMode fastEnd`、`vmRotTailTimer 120`、`vmRotTailRatio 0.7`、`vmRotTailSpeed 1`、`adsKickScale 0.12`、`swayAmount 0.002`、`swayRotAmount 0.0025`、`bobAmp 0.012`、`bobLength 1`、`pivotPitchY 0`、`pivotPitchZ 0`、`pivotYawY 0`、`pivotYawZ 0`、`pivotRollY 0`、`pivotRollZ 0`、`sightHeight 0.145`、`sightOffsetZ 0`、`viewmodelFov 90`、`fovPunch 0.8`、`barrelHeatColorLow #3d0600`、`barrelHeatColorMid #c81e04`、`barrelHeatColorHigh #ff7b1c`、`barrelHeatIntensity 1`、`barrelHeatPerShot 0.045`、`barrelHeatCoolRate 1`、`barrelHeatCenter 0.48`、`barrelHeatGrad 0.75`、`brakeHeatColorLow #4a0800`、`brakeHeatColorMid #e02805`、`brakeHeatColorHigh #ff9a2e`、`brakeHeatPerShot 0.06`、`brakeHeatCoolRate 1.25`、`brakeHeatCenter 0.5`、`brakeHeatGrad 0` |
+| viewmodel | `accumulateRecoil false`、`viewmodelPosX 0`、`viewmodelPosY 0`、`viewmodelPosZ 0`、`viewmodelAdsPosZ 0`、`handScale 1`、`armScale 1`、`leftArmOriginX -0.34`、`leftArmOriginY -0.22`、`leftArmOriginZ 0.14`、`leftHandOffsetX 0`、`leftHandOffsetY 0`、`leftHandOffsetZ 0`、`rightArmOriginX 0.16`、`rightArmOriginY -0.22`、`kickZ 0.07`、`viewmodelKickXMult 1`、`viewmodelKickYMult 1`、`viewmodelKickZMult 1`、`randomKickX 0`、`randomKickY 0`、`randomKickZ 0`、`kickPitch 0.09`、`kickYaw 0.03`、`kickRoll 0.045`、`viewmodelRecoilMult 1`、`randomPitch 0.004`、`randomYaw 0.004`、`randomRoll 0.003`、`kickTime 35`、`returnTime 190`、`kickTimePos 35`、`returnTimePos 190`、`envelopeRetargetRatio 0.5`、`envelopeApproachPos false`、`envelopeApproachRot false`、`envelopeApproachFuncPos 倒数逼近`、`envelopeApproachFuncRot 倒数逼近`、`envelopeApproachPosF2A 1`、`envelopeApproachPosF2B 0`、`envelopeApproachPosF2C 1`、`envelopeApproachRotF1A 1`、`envelopeApproachRotF1B 0`、`envelopeApproachRotF1C 1`、`envelopeApproachRotF2A 1`、`envelopeApproachRotF2B 0`、`envelopeApproachRotF2C 1`、`recenterDelay 350`、`twoStageRecovery true`、`twoStageRecoveryPos true`、`twoStageRecoveryRot true`、`vmPosTailMode fastEnd`、`vmPosTailTimer 120`、`vmPosTailRatio 0.7`、`vmPosTailSpeed 0.5`、`vmRotTailMode fastEnd`、`vmRotTailTimer 120`、`vmRotTailRatio 0.7`、`vmRotTailSpeed 1`、`adsKickScale 0.12`、`swayAmount 0.002`、`swayRotAmount 0.0025`、`bobAmp 0.012`、`bobLength 1`、`pivotPitchY 0`、`pivotPitchZ 0`、`pivotYawY 0`、`pivotYawZ 0`、`pivotRollY 0`、`pivotRollZ 0`、`sightHeight 0.07`、`sightOffsetZ 0`、`viewmodelFov 90`、`fovPunch 0.8`、`barrelHeatColorLow #3d0600`、`barrelHeatColorMid #c81e04`、`barrelHeatColorHigh #ff7b1c`、`barrelHeatIntensity 1`、`barrelHeatPerShot 0.045`、`barrelHeatCoolRate 1`、`barrelHeatCenter 0.48`、`barrelHeatGrad 0.75`、`brakeHeatColorLow #4a0800`、`brakeHeatColorMid #e02805`、`brakeHeatColorHigh #ff9a2e`、`brakeHeatPerShot 0.06`、`brakeHeatCoolRate 1.25`、`brakeHeatCenter 0.5`、`brakeHeatGrad 0` |
 | audio | `soundPack sonniss_hk416`、`mainShotVolume 1`、`tailVolume 1`、`tailDelayMs 0`、`subPunchVolume 1`、`subPunchDelayMs 0`、`boltFoleyDelayMs 24`、`hitVolume 1`、`surfaceImpactVolume 0.85`、`impactMetalVolume 1`、`impactConcreteVolume 1`、`impactConcreteVol2 1`、`impactConcreteVol3 1`、`ricochetVolume 1` |
-| impact | `particleScale 1`、`particleDirLerp 0.45`、`tracerEveryN 1`、`tracerSpeed 200`、`tracerLength 7`、`tracerWidth 0.028`、`tracerDistScale 1.2`、`tracerOpacity 0.95`、`tracerColor #ff4040`、`tracerBrightness 1`、`tracerHaloMult 2.8`、`tracerFadeMs 35`、`bloomStrength 0.45`、`bloomRadius 0.55`、`bloomThreshold 0.95`、`trailInstant true`、`trailSpeed 600`、`trailWidth 0.014`、`trailOpacity 0.35`、`trailFadeMs 220`、`bulletSpeed 800`、`bulletLength 8`、`bulletWidth 0.016`、`bulletDistScale 1`、`bulletOpacity 0.85`、`bulletBrightness 1.5`、`bulletFadeMs 45`、`targetBodyWidth 1`、`targetBodyHeight 1`、`targetHeadSize 1`、`movingTargetSlowMult 0.25`、`movingTargetSlowMs 650`、`decalGlowFloor true`、`decalGlowWall true`、`decalGlowDurationMs 450`、`decalGlowIntensity 1.6`、`decalGlowColorStart #fff0a8`、`decalGlowColorEnd #ff3800`、`decalWallSize 0.16`、`decalTargetScorch 1`、`decalTargetScorchRadius 1`、`decalHeadSize 0.1` |
+| impact | `particleScale 1`、`particleDirLerp 0.45`、`tracerEveryN 1`、`tracerSpeed 200`、`tracerLength 7`、`tracerWidth 0.028`、`tracerDistScale 1.2`、`tracerOpacity 0.95`、`tracerColor #ff4040`、`tracerBrightness 1`、`tracerHaloMult 2.8`、`tracerFadeMs 35`、`bloomStrength 0.45`、`bloomRadius 0.55`、`bloomThreshold 0.95`、`trailInstant true`、`trailSpeed 600`、`trailWidth 0.014`、`trailOpacity 0.35`、`trailFadeMs 220`、`bulletSpeed 800`、`bulletLength 8`、`bulletWidth 0.016`、`bulletDistScale 1`、`bulletOpacity 0.85`、`bulletBrightness 1.5`、`bulletFadeMs 45`、`targetBodyWidth 1`、`targetBodyHeight 1`、`targetHeadSize 1`、`movingTargetSlowMult 0.25`、`movingTargetSlowMs 650`、`decalGlowFloor true`、`decalGlowWall true`、`decalGlowDurationMs 450`、`decalGlowIntensity 1.6`、`decalGlowColorStart #fff0a8`、`decalGlowColorEnd #ff3800`、`decalWallSize 0.16`、`decalTargetScorch 1`、`decalTargetScorchRadius 1`、`decalHeadSize 0.1`、`targetInfiniteHp false` |
+| dummy | `dummyScale 1`、`dummy1Preset 无甲靶`、`dummy2Preset 中甲靶`、`dummy3Preset 重甲靶`、`dummyMaxHp 100`、`dummyMaxStamina 100`、`dummyBaseDamage 30`、`dummyBaseStaminaDamage 28`、`dummyImpulseScale 1`、`dummyWholeBodyKnockbackMult 0.35`、`dummyImpHead 1.35`、`dummyImpUpperBody 1`、`dummyImpLowerBody 0.9`、`dummyImpUpperLimb 0.75`、`dummyImpLowerLimb 1.15`、`dummyMultHeadHp 1.5`、`dummyMultHeadStam 1.5`、`dummyMultNeckHp 1.25`、`dummyMultNeckStam 1.35`、`dummyMultUpperBodyHp 1`、`dummyMultUpperBodyStam 0.65`、`dummyMultLowerBodyHp 0.9`、`dummyMultLowerBodyStam 0.85`、`dummyMultUpperLimbHp 0.65`、`dummyMultUpperLimbStam 0.85`、`dummyMultLowerLimbHp 0.85`、`dummyMultLowerLimbStam 1.8`、`dummyArmor1HpRed 0.2`、`dummyArmor1StamRed 0.05`、`dummyArmor2HpRed 0.35`、`dummyArmor2StamRed 0.15`、`dummyArmor3HpRed 0.65`、`dummyArmor3StamRed 0.35`、`dummyPidKi 12`、`dummyPidKd 24`、`dummyPelvisSpring 320`、`dummyPelvisDamp 36`、`dummyStunExtMs 600`、`dummyStaminaRegenDelayMs 1800`、`dummyStaminaRegenRate 65` |
 | ui | `panelSide right` |
 
 **AR (COD)** — 以 AR (JE) 为基准的 COD 风格 AR 变体：
@@ -495,11 +629,12 @@ AR (JE) 的出厂默认（`DEFAULT_CONFIG`）：
 | 模块 | 覆盖值 |
 | :--- | :--- |
 | move | `standHeight 1.7`、`strafeTiltMax 0.02` |
-| aim | `hipFov 105`、`adsFov 45`、`adsFastSpeedMult 2`、`adsSlowSpeedMult 0.8`、`holoFollowsBullet false`、`centerOffsetPitchRatio 1`、`centerOffsetRollRatio 1`、`centerOffsetReturnTime 160`、`hipBulletFollow 1`、`spreadHorizontal 0`、`spreadVertical 0`、`spreadAdsMult 0.25`、`spreadApproachA 1`、`spreadApproachB 0`、`spreadApproachC 1`、`holoRingSize 1.3`、`holoRingThickness 16`、`holoDotSize 1.5`、`holoCrossMode center`、`holoCrossLength 16`、`useModelReticle true`、`showImpactPoint true`、`showCenterCross true` |
+| aim | `hipFov 105`、`adsFov 45`、`adsFastSpeedMult 2`、`adsSlowSpeedMult 0.8`、`holoFollowsBullet false`、`centerOffsetPitchRatio 1`、`centerOffsetRollRatio 1`、`centerOffsetReturnTime 160`、`hipBulletFollow 1`、`spreadHorizontal 0`、`spreadVertical 0`、`spreadAdsMult 0.25`、`spreadApproachA 1`、`spreadApproachB 0`、`spreadApproachC 1`、`holoRingSize 1.4`、`holoRingThickness 14`、`holoDotSize 1.5`、`holoCrossMode center`、`holoCrossLength 56`、`useModelReticle true`、`showImpactPoint true`、`showCenterCross true` |
 | recoil | `rpm 850`、`firstShotMult 1.85`、`verticalKick 0.008`、`verticalRandom 0.004`、`horizontalRange 0.002`、`horizontalFixed -0.004`、`kickSnappiness 9`、`recoveryDelay 140`、`recoveryFastRatio 0.7`、`recoveryFastSpeed 24`、`recoverySlowSpeed 3.5`、`slowStartMode fastEnd`、`slowStartTimer 120`、`slowDelay 100`、`crouchMult 1`、`adsMult 1`、`curveStep 30`、`vertCurve [{0,1.8586291297007416},{621.9660161420015,0.39291330111228806},{785.4975589411198,1.0539302502648304},{999.0897781073149,0.697998046875}]`、`horizCurve [{0,-0.2935273768538136},{87.98546822651358,-0.0901375463453391},{131.37138774464697,1.4861336400953389},{238.16749732774457,1.3335912672139831},{251.51701102563177,0.011557368908898358},{331.61409321295497,-0.0901375463453391},{358.3131206087293,-1.2596290717690675},{438.41020279605254,-1.3613239870233045},{455.09709491841147,-0.19183246159957656}]` |
-| viewmodel | `accumulateRecoil false`、`viewmodelPosX 0`、`viewmodelPosY 0`、`viewmodelPosZ 0`、`viewmodelAdsPosZ 0`、`handScale 1`、`armScale 1`、`leftArmOriginX -0.34`、`leftArmOriginY -0.22`、`leftArmOriginZ 0.14`、`leftHandOffsetX 0`、`leftHandOffsetY 0`、`leftHandOffsetZ 0`、`rightArmOriginX 0.16`、`rightArmOriginY -0.22`、`kickZ 0.055`、`viewmodelKickXMult 1`、`viewmodelKickYMult 1`、`viewmodelKickZMult 1`、`randomKickX 0`、`randomKickY 0`、`randomKickZ 0`、`kickPitch 0.06`、`kickYaw 0.02`、`kickRoll 0.03`、`viewmodelRecoilMult 1`、`randomPitch 0.003`、`randomYaw 0.003`、`randomRoll 0.002`、`kickTime 30`、`returnTime 160`、`kickTimePos 30`、`returnTimePos 160`、`envelopeRetargetRatio 0.5`、`envelopeApproachPos false`、`envelopeApproachRot false`、`envelopeApproachFuncPos 倒数逼近`、`envelopeApproachFuncRot 倒数逼近`、`envelopeApproachPosF2A 1`、`envelopeApproachPosF2B 0`、`envelopeApproachPosF2C 1`、`envelopeApproachRotF1A 1`、`envelopeApproachRotF1B 0`、`envelopeApproachRotF1C 1`、`envelopeApproachRotF2A 1`、`envelopeApproachRotF2B 0`、`envelopeApproachRotF2C 1`、`recenterDelay 300`、`vmPosTailMode fastEnd`、`vmPosTailTimer 120`、`vmPosTailRatio 0.7`、`vmPosTailSpeed 0.5`、`vmRotTailMode fastEnd`、`vmRotTailTimer 120`、`vmRotTailRatio 0.7`、`vmRotTailSpeed 1`、`adsKickScale 0.08`、`swayAmount 0.0024`、`swayRotAmount 0.003`、`bobAmp 0.011`、`bobLength 1`、`pivotPitchY 0`、`pivotPitchZ 0`、`pivotYawY 0`、`pivotYawZ 0`、`pivotRollY 0`、`pivotRollZ 0`、`sightHeight 0.145`、`sightOffsetZ 0`、`viewmodelFov 90`、`fovPunch 0.6`、`barrelHeatColorLow #3d0600`、`barrelHeatColorMid #c81e04`、`barrelHeatColorHigh #ff7b1c`、`barrelHeatIntensity 1`、`barrelHeatPerShot 0.045`、`barrelHeatCoolRate 1`、`barrelHeatCenter 0.48`、`barrelHeatGrad 0.75`、`brakeHeatColorLow #4a0800`、`brakeHeatColorMid #e02805`、`brakeHeatColorHigh #ff9a2e`、`brakeHeatPerShot 0.06`、`brakeHeatCoolRate 1.25`、`brakeHeatCenter 0.5`、`brakeHeatGrad 0` |
+| viewmodel | `accumulateRecoil false`、`viewmodelPosX 0`、`viewmodelPosY 0`、`viewmodelPosZ 0`、`viewmodelAdsPosZ 0`、`handScale 1`、`armScale 1`、`leftArmOriginX -0.34`、`leftArmOriginY -0.22`、`leftArmOriginZ 0.14`、`leftHandOffsetX 0`、`leftHandOffsetY 0`、`leftHandOffsetZ 0`、`rightArmOriginX 0.16`、`rightArmOriginY -0.22`、`kickZ 0.055`、`viewmodelKickXMult 1`、`viewmodelKickYMult 1`、`viewmodelKickZMult 1`、`randomKickX 0`、`randomKickY 0`、`randomKickZ 0`、`kickPitch 0.06`、`kickYaw 0.02`、`kickRoll 0.03`、`viewmodelRecoilMult 1`、`randomPitch 0.003`、`randomYaw 0.003`、`randomRoll 0.002`、`kickTime 30`、`returnTime 160`、`kickTimePos 30`、`returnTimePos 160`、`envelopeRetargetRatio 0.5`、`envelopeApproachPos false`、`envelopeApproachRot false`、`envelopeApproachFuncPos 倒数逼近`、`envelopeApproachFuncRot 倒数逼近`、`envelopeApproachPosF2A 1`、`envelopeApproachPosF2B 0`、`envelopeApproachPosF2C 1`、`envelopeApproachRotF1A 1`、`envelopeApproachRotF1B 0`、`envelopeApproachRotF1C 1`、`envelopeApproachRotF2A 1`、`envelopeApproachRotF2B 0`、`envelopeApproachRotF2C 1`、`recenterDelay 300`、`twoStageRecovery true`、`twoStageRecoveryPos true`、`twoStageRecoveryRot true`、`vmPosTailMode fastEnd`、`vmPosTailTimer 120`、`vmPosTailRatio 0.7`、`vmPosTailSpeed 0.5`、`vmRotTailMode fastEnd`、`vmRotTailTimer 120`、`vmRotTailRatio 0.7`、`vmRotTailSpeed 1`、`adsKickScale 0.08`、`swayAmount 0.0024`、`swayRotAmount 0.003`、`bobAmp 0.011`、`bobLength 1`、`pivotPitchY 0`、`pivotPitchZ 0`、`pivotYawY 0`、`pivotYawZ 0`、`pivotRollY 0`、`pivotRollZ 0`、`sightHeight 0.07`、`sightOffsetZ 0`、`viewmodelFov 90`、`fovPunch 0.6`、`barrelHeatColorLow #3d0600`、`barrelHeatColorMid #c81e04`、`barrelHeatColorHigh #ff7b1c`、`barrelHeatIntensity 1`、`barrelHeatPerShot 0.045`、`barrelHeatCoolRate 1`、`barrelHeatCenter 0.48`、`barrelHeatGrad 0.75`、`brakeHeatColorLow #4a0800`、`brakeHeatColorMid #e02805`、`brakeHeatColorHigh #ff9a2e`、`brakeHeatPerShot 0.06`、`brakeHeatCoolRate 1.25`、`brakeHeatCenter 0.5`、`brakeHeatGrad 0` |
 | audio | `soundPack sonniss_hk416`、`mainShotVolume 1`、`tailVolume 1`、`tailDelayMs 0`、`subPunchVolume 1`、`subPunchDelayMs 0`、`boltFoleyDelayMs 24`、`hitVolume 1`、`surfaceImpactVolume 0.85`、`impactMetalVolume 1`、`impactConcreteVolume 1`、`impactConcreteVol2 1`、`impactConcreteVol3 1`、`ricochetVolume 1` |
-| impact | `particleScale 1`、`particleDirLerp 0.45`、`tracerEveryN 1`、`tracerSpeed 200`、`tracerLength 7`、`tracerWidth 0.028`、`tracerDistScale 1.2`、`tracerOpacity 0.95`、`tracerColor #ff4040`、`tracerBrightness 1`、`tracerHaloMult 2.8`、`tracerFadeMs 35`、`bloomStrength 0.45`、`bloomRadius 0.55`、`bloomThreshold 0.95`、`trailInstant true`、`trailSpeed 600`、`trailWidth 0.014`、`trailOpacity 0.35`、`trailFadeMs 220`、`bulletSpeed 800`、`bulletLength 8`、`bulletWidth 0.016`、`bulletDistScale 1`、`bulletOpacity 0.85`、`bulletBrightness 1.5`、`bulletFadeMs 45`、`targetBodyWidth 1`、`targetBodyHeight 1`、`targetHeadSize 1`、`movingTargetSlowMult 0.25`、`movingTargetSlowMs 650`、`decalGlowFloor true`、`decalGlowWall true`、`decalGlowDurationMs 450`、`decalGlowIntensity 1.6`、`decalGlowColorStart #fff0a8`、`decalGlowColorEnd #ff3800`、`decalWallSize 0.16`、`decalTargetScorch 1`、`decalTargetScorchRadius 1`、`decalHeadSize 0.1` |
+| impact | `particleScale 1`、`particleDirLerp 0.45`、`tracerEveryN 1`、`tracerSpeed 200`、`tracerLength 7`、`tracerWidth 0.028`、`tracerDistScale 1.2`、`tracerOpacity 0.95`、`tracerColor #ff4040`、`tracerBrightness 1`、`tracerHaloMult 2.8`、`tracerFadeMs 35`、`bloomStrength 0.45`、`bloomRadius 0.55`、`bloomThreshold 0.95`、`trailInstant true`、`trailSpeed 600`、`trailWidth 0.014`、`trailOpacity 0.35`、`trailFadeMs 220`、`bulletSpeed 800`、`bulletLength 8`、`bulletWidth 0.016`、`bulletDistScale 1`、`bulletOpacity 0.85`、`bulletBrightness 1.5`、`bulletFadeMs 45`、`targetBodyWidth 1`、`targetBodyHeight 1`、`targetHeadSize 1`、`movingTargetSlowMult 0.25`、`movingTargetSlowMs 650`、`decalGlowFloor true`、`decalGlowWall true`、`decalGlowDurationMs 450`、`decalGlowIntensity 1.6`、`decalGlowColorStart #fff0a8`、`decalGlowColorEnd #ff3800`、`decalWallSize 0.16`、`decalTargetScorch 1`、`decalTargetScorchRadius 1`、`decalHeadSize 0.1`、`targetInfiniteHp false` |
+| dummy | `dummyScale 1`、`dummy1Preset 无甲靶`、`dummy2Preset 中甲靶`、`dummy3Preset 重甲靶`、`dummyMaxHp 100`、`dummyMaxStamina 100`、`dummyBaseDamage 30`、`dummyBaseStaminaDamage 28`、`dummyImpulseScale 1`、`dummyWholeBodyKnockbackMult 0.35`、`dummyImpHead 1.35`、`dummyImpUpperBody 1`、`dummyImpLowerBody 0.9`、`dummyImpUpperLimb 0.75`、`dummyImpLowerLimb 1.15`、`dummyMultHeadHp 1.5`、`dummyMultHeadStam 1.5`、`dummyMultNeckHp 1.25`、`dummyMultNeckStam 1.35`、`dummyMultUpperBodyHp 1`、`dummyMultUpperBodyStam 0.65`、`dummyMultLowerBodyHp 0.9`、`dummyMultLowerBodyStam 0.85`、`dummyMultUpperLimbHp 0.65`、`dummyMultUpperLimbStam 0.85`、`dummyMultLowerLimbHp 0.85`、`dummyMultLowerLimbStam 1.8`、`dummyArmor1HpRed 0.2`、`dummyArmor1StamRed 0.05`、`dummyArmor2HpRed 0.35`、`dummyArmor2StamRed 0.15`、`dummyArmor3HpRed 0.65`、`dummyArmor3StamRed 0.35`、`dummyPidKi 12`、`dummyPidKd 24`、`dummyPelvisSpring 320`、`dummyPelvisDamp 36`、`dummyStunExtMs 600`、`dummyStaminaRegenDelayMs 1800`、`dummyStaminaRegenRate 65` |
 | ui | `panelSide right` |
 
 **SMG (TTF2)** — 高射速、低单发后坐、高机动，开启跟枪减抖：
@@ -507,11 +642,12 @@ AR (JE) 的出厂默认（`DEFAULT_CONFIG`）：
 | 模块 | 覆盖值 |
 | :--- | :--- |
 | move | `walkSpeed 9`、`crouchSpeed 3.6`、`adsSpeedMult 0.75`、`accel 80`、`friction 10`、`standHeight 1.7`、`strafeTiltMax 0.025` |
-| aim | `hipSensitivity 0.0014`、`hipFov 110`、`adsFov 56`、`adsLerpSpeed 13`、`adsFastSpeedMult 2`、`adsSlowSpeedMult 0.8`、`adsMode hold`、`holoFollowsBullet false`、`centerOffsetPitchRatio 1`、`centerOffsetRollRatio 1`、`centerOffsetReturnTime 160`、`hipBulletFollow 1`、`spreadHorizontal 0`、`spreadVertical 0`、`spreadAdsMult 0.25`、`spreadApproachA 1`、`spreadApproachB 0`、`spreadApproachC 1`、`holoRingSize 1.3`、`holoRingThickness 16`、`holoDotSize 1.5`、`holoCrossMode center`、`holoCrossLength 16`、`useModelReticle true`、`showImpactPoint true`、`showCenterCross true` |
+| aim | `hipSensitivity 0.0014`、`hipFov 110`、`adsFov 56`、`adsLerpSpeed 13`、`adsFastSpeedMult 2`、`adsSlowSpeedMult 0.8`、`adsMode hold`、`holoFollowsBullet false`、`centerOffsetPitchRatio 1`、`centerOffsetRollRatio 1`、`centerOffsetReturnTime 160`、`hipBulletFollow 1`、`spreadHorizontal 0`、`spreadVertical 0`、`spreadAdsMult 0.25`、`spreadApproachA 1`、`spreadApproachB 0`、`spreadApproachC 1`、`holoRingSize 1.4`、`holoRingThickness 14`、`holoDotSize 1.5`、`holoCrossMode center`、`holoCrossLength 56`、`useModelReticle true`、`showImpactPoint true`、`showCenterCross true` |
 | recoil | `rpm 1080`、`firstShotMult 1.3`、`verticalKick 0.011`、`verticalRandom 0`、`horizontalRange 0.003`、`horizontalFixed 0.002`、`kickSnappiness 12`、`recoveryDelay 60`、`recoverySpeed 14`、`recoveryFastRatio 0.7`、`recoveryFastSpeed 24`、`recoverySlowSpeed 3.5`、`slowStartMode fastEnd`、`slowStartTimer 120`、`slowDelay 100`、`adsMult 0.9`、`smoothingEnabled true`、`smoothingThreshold 11`、`smoothingMult 0.7`、`curveStep 35`、`curveDecay 2600`、`vertCurve [{0,1.2},{121.35925247123157,1.4098624536546611},{400,1},{700,0.8},{1000,0.7}]`、`horizCurve [{0,-0.2},{84.64808980204177,0.3166421146716103},{300,0.8},{500,0.3}]` |
-| viewmodel | `accumulateRecoil false`、`viewmodelPosX 0`、`viewmodelPosY 0`、`viewmodelPosZ 0`、`viewmodelAdsPosZ 0`、`handScale 1`、`armScale 1`、`leftArmOriginX -0.34`、`leftArmOriginY -0.22`、`leftArmOriginZ 0.14`、`leftHandOffsetX 0`、`leftHandOffsetY 0`、`leftHandOffsetZ 0`、`rightArmOriginX 0.16`、`rightArmOriginY -0.22`、`kickZ 0.04`、`viewmodelKickXMult 1`、`viewmodelKickYMult 1`、`viewmodelKickZMult 1`、`randomKickX 0`、`randomKickY 0`、`randomKickZ 0`、`kickPitch 0.04`、`kickYaw 0.025`、`kickRoll 0.035`、`viewmodelRecoilMult 1`、`randomPitch 0.003`、`randomYaw 0.004`、`randomRoll 0.003`、`kickTime 24`、`returnTime 130`、`kickTimePos 24`、`returnTimePos 130`、`envelopeRetargetRatio 0.5`、`envelopeApproachPos false`、`envelopeApproachRot false`、`envelopeApproachFuncPos 倒数逼近`、`envelopeApproachFuncRot 倒数逼近`、`envelopeApproachPosF2A 1`、`envelopeApproachPosF2B 0`、`envelopeApproachPosF2C 1`、`envelopeApproachRotF1A 1`、`envelopeApproachRotF1B 0`、`envelopeApproachRotF1C 1`、`envelopeApproachRotF2A 1`、`envelopeApproachRotF2B 0`、`envelopeApproachRotF2C 1`、`recenterDelay 260`、`vmPosTailMode fastEnd`、`vmPosTailTimer 120`、`vmPosTailRatio 0.7`、`vmPosTailSpeed 0.5`、`vmRotTailMode fastEnd`、`vmRotTailTimer 120`、`vmRotTailRatio 0.7`、`vmRotTailSpeed 1`、`adsKickScale 0.06`、`swayAmount 0.003`、`swayRotAmount 0.0035`、`bobAmp 0.014`、`bobLength 1`、`pivotPitchY 0`、`pivotPitchZ 0`、`pivotYawY 0`、`pivotYawZ 0`、`pivotRollY 0`、`pivotRollZ 0`、`sightHeight 0.145`、`sightOffsetZ 0`、`viewmodelFov 90`、`barrelHeatColorLow #3d0600`、`barrelHeatColorMid #c81e04`、`barrelHeatColorHigh #ff7b1c`、`barrelHeatIntensity 1`、`barrelHeatPerShot 0.045`、`barrelHeatCoolRate 1`、`barrelHeatCenter 0.48`、`barrelHeatGrad 0.75`、`brakeHeatColorLow #4a0800`、`brakeHeatColorMid #e02805`、`brakeHeatColorHigh #ff9a2e`、`brakeHeatPerShot 0.06`、`brakeHeatCoolRate 1.25`、`brakeHeatCenter 0.5`、`brakeHeatGrad 0` |
+| viewmodel | `accumulateRecoil false`、`viewmodelPosX 0`、`viewmodelPosY 0`、`viewmodelPosZ 0`、`viewmodelAdsPosZ 0`、`handScale 1`、`armScale 1`、`leftArmOriginX -0.34`、`leftArmOriginY -0.22`、`leftArmOriginZ 0.14`、`leftHandOffsetX 0`、`leftHandOffsetY 0`、`leftHandOffsetZ 0`、`rightArmOriginX 0.16`、`rightArmOriginY -0.22`、`kickZ 0.04`、`viewmodelKickXMult 1`、`viewmodelKickYMult 1`、`viewmodelKickZMult 1`、`randomKickX 0`、`randomKickY 0`、`randomKickZ 0`、`kickPitch 0.04`、`kickYaw 0.025`、`kickRoll 0.035`、`viewmodelRecoilMult 1`、`randomPitch 0.003`、`randomYaw 0.004`、`randomRoll 0.003`、`kickTime 24`、`returnTime 130`、`kickTimePos 24`、`returnTimePos 130`、`envelopeRetargetRatio 0.5`、`envelopeApproachPos false`、`envelopeApproachRot false`、`envelopeApproachFuncPos 倒数逼近`、`envelopeApproachFuncRot 倒数逼近`、`envelopeApproachPosF2A 1`、`envelopeApproachPosF2B 0`、`envelopeApproachPosF2C 1`、`envelopeApproachRotF1A 1`、`envelopeApproachRotF1B 0`、`envelopeApproachRotF1C 1`、`envelopeApproachRotF2A 1`、`envelopeApproachRotF2B 0`、`envelopeApproachRotF2C 1`、`recenterDelay 260`、`twoStageRecovery true`、`twoStageRecoveryPos true`、`twoStageRecoveryRot true`、`vmPosTailMode fastEnd`、`vmPosTailTimer 120`、`vmPosTailRatio 0.7`、`vmPosTailSpeed 0.5`、`vmRotTailMode fastEnd`、`vmRotTailTimer 120`、`vmRotTailRatio 0.7`、`vmRotTailSpeed 1`、`adsKickScale 0.06`、`swayAmount 0.003`、`swayRotAmount 0.0035`、`bobAmp 0.014`、`bobLength 1`、`pivotPitchY 0`、`pivotPitchZ 0`、`pivotYawY 0`、`pivotYawZ 0`、`pivotRollY 0`、`pivotRollZ 0`、`sightHeight 0.07`、`sightOffsetZ 0`、`viewmodelFov 90`、`barrelHeatColorLow #3d0600`、`barrelHeatColorMid #c81e04`、`barrelHeatColorHigh #ff7b1c`、`barrelHeatIntensity 1`、`barrelHeatPerShot 0.045`、`barrelHeatCoolRate 1`、`barrelHeatCenter 0.48`、`barrelHeatGrad 0.75`、`brakeHeatColorLow #4a0800`、`brakeHeatColorMid #e02805`、`brakeHeatColorHigh #ff9a2e`、`brakeHeatPerShot 0.06`、`brakeHeatCoolRate 1.25`、`brakeHeatCenter 0.5`、`brakeHeatGrad 0` |
 | audio | `soundPack sonniss_hk416`、`mainShotVolume 1`、`tailVolume 1`、`tailDelayMs 0`、`subPunchVolume 1`、`subPunchDelayMs 0`、`boltFoleyDelayMs 24`、`hitVolume 1`、`surfaceImpactVolume 0.85`、`impactMetalVolume 1`、`impactConcreteVolume 1`、`impactConcreteVol2 1`、`impactConcreteVol3 1`、`ricochetVolume 1` |
-| impact | `particleScale 1`、`particleDirLerp 0.45`、`tracerEveryN 1`、`tracerSpeed 200`、`tracerLength 7`、`tracerWidth 0.028`、`tracerDistScale 1.2`、`tracerOpacity 0.95`、`tracerColor #ff4040`、`tracerBrightness 1`、`tracerHaloMult 2.8`、`tracerFadeMs 35`、`bloomStrength 0.45`、`bloomRadius 0.55`、`bloomThreshold 0.95`、`trailInstant true`、`trailSpeed 600`、`trailWidth 0.014`、`trailOpacity 0.35`、`trailFadeMs 220`、`bulletSpeed 800`、`bulletLength 8`、`bulletWidth 0.016`、`bulletDistScale 1`、`bulletOpacity 0.85`、`bulletBrightness 1.5`、`bulletFadeMs 45`、`targetBodyWidth 1`、`targetBodyHeight 1`、`targetHeadSize 1`、`movingTargetSlowMult 0.25`、`movingTargetSlowMs 650`、`decalGlowFloor true`、`decalGlowWall true`、`decalGlowDurationMs 450`、`decalGlowIntensity 1.6`、`decalGlowColorStart #fff0a8`、`decalGlowColorEnd #ff3800`、`decalWallSize 0.16`、`decalTargetScorch 1`、`decalTargetScorchRadius 1`、`decalHeadSize 0.1` |
+| impact | `particleScale 1`、`particleDirLerp 0.45`、`tracerEveryN 1`、`tracerSpeed 200`、`tracerLength 7`、`tracerWidth 0.028`、`tracerDistScale 1.2`、`tracerOpacity 0.95`、`tracerColor #ff4040`、`tracerBrightness 1`、`tracerHaloMult 2.8`、`tracerFadeMs 35`、`bloomStrength 0.45`、`bloomRadius 0.55`、`bloomThreshold 0.95`、`trailInstant true`、`trailSpeed 600`、`trailWidth 0.014`、`trailOpacity 0.35`、`trailFadeMs 220`、`bulletSpeed 800`、`bulletLength 8`、`bulletWidth 0.016`、`bulletDistScale 1`、`bulletOpacity 0.85`、`bulletBrightness 1.5`、`bulletFadeMs 45`、`targetBodyWidth 1`、`targetBodyHeight 1`、`targetHeadSize 1`、`movingTargetSlowMult 0.25`、`movingTargetSlowMs 650`、`decalGlowFloor true`、`decalGlowWall true`、`decalGlowDurationMs 450`、`decalGlowIntensity 1.6`、`decalGlowColorStart #fff0a8`、`decalGlowColorEnd #ff3800`、`decalWallSize 0.16`、`decalTargetScorch 1`、`decalTargetScorchRadius 1`、`decalHeadSize 0.1`、`targetInfiniteHp false` |
+| dummy | `dummyScale 1`、`dummy1Preset 无甲靶`、`dummy2Preset 中甲靶`、`dummy3Preset 重甲靶`、`dummyMaxHp 100`、`dummyMaxStamina 100`、`dummyBaseDamage 30`、`dummyBaseStaminaDamage 28`、`dummyImpulseScale 1`、`dummyWholeBodyKnockbackMult 0.35`、`dummyImpHead 1.35`、`dummyImpUpperBody 1`、`dummyImpLowerBody 0.9`、`dummyImpUpperLimb 0.75`、`dummyImpLowerLimb 1.15`、`dummyMultHeadHp 1.5`、`dummyMultHeadStam 1.5`、`dummyMultNeckHp 1.25`、`dummyMultNeckStam 1.35`、`dummyMultUpperBodyHp 1`、`dummyMultUpperBodyStam 0.65`、`dummyMultLowerBodyHp 0.9`、`dummyMultLowerBodyStam 0.85`、`dummyMultUpperLimbHp 0.65`、`dummyMultUpperLimbStam 0.85`、`dummyMultLowerLimbHp 0.85`、`dummyMultLowerLimbStam 1.8`、`dummyArmor1HpRed 0.2`、`dummyArmor1StamRed 0.05`、`dummyArmor2HpRed 0.35`、`dummyArmor2StamRed 0.15`、`dummyArmor3HpRed 0.65`、`dummyArmor3StamRed 0.35`、`dummyPidKi 12`、`dummyPidKd 24`、`dummyPelvisSpring 320`、`dummyPelvisDamp 36`、`dummyStunExtMs 600`、`dummyStaminaRegenDelayMs 1800`、`dummyStaminaRegenRate 65` |
 | ui | `panelSide right` |
 
 **SMG (DL)** — 中高射速、枪模晃动更强：
@@ -519,11 +655,12 @@ AR (JE) 的出厂默认（`DEFAULT_CONFIG`）：
 | 模块 | 覆盖值 |
 | :--- | :--- |
 | move | `walkSpeed 7`、`crouchSpeed 3.4`、`adsSpeedMult 1`、`accel 95`、`friction 10.5`、`standHeight 1.68`、`strafeTiltMax 0.02` |
-| aim | `hipSensitivity 0.0012`、`hipFov 90`、`adsFov 60`、`adsLerpSpeed 11`、`adsFastSpeedMult 2`、`adsSlowSpeedMult 0.8`、`adsMode hold`、`holoFollowsBullet false`、`centerOffsetPitchRatio 1`、`centerOffsetRollRatio 1`、`centerOffsetReturnTime 160`、`hipBulletFollow 0.15`、`spreadHorizontal 0`、`spreadVertical 0`、`spreadAdsMult 0.25`、`spreadApproachA 1`、`spreadApproachB 0`、`spreadApproachC 1`、`holoRingSize 1.3`、`holoRingThickness 16`、`holoDotSize 1.5`、`holoCrossMode center`、`holoCrossLength 16`、`useModelReticle true`、`showImpactPoint true`、`showCenterCross true` |
+| aim | `hipSensitivity 0.0012`、`hipFov 90`、`adsFov 60`、`adsLerpSpeed 11`、`adsFastSpeedMult 2`、`adsSlowSpeedMult 0.8`、`adsMode hold`、`holoFollowsBullet false`、`centerOffsetPitchRatio 1`、`centerOffsetRollRatio 1`、`centerOffsetReturnTime 160`、`hipBulletFollow 0.15`、`spreadHorizontal 0`、`spreadVertical 0`、`spreadAdsMult 0.25`、`spreadApproachA 1`、`spreadApproachB 0`、`spreadApproachC 1`、`holoRingSize 1.4`、`holoRingThickness 14`、`holoDotSize 1.5`、`holoCrossMode center`、`holoCrossLength 56`、`useModelReticle true`、`showImpactPoint true`、`showCenterCross true` |
 | recoil | `rpm 570`、`verticalKick 0.007`、`verticalRandom 0.002`、`horizontalRange 0.003`、`horizontalFixed 0`、`kickSnappiness 8`、`recoveryDelay 140`、`recoverySpeed 15`、`recoveryFastRatio 0.7`、`recoveryFastSpeed 24`、`recoverySlowSpeed 3.5`、`slowStartMode fastEnd`、`slowStartTimer 120`、`slowDelay 100`、`crouchMult 0.9`、`adsMult 1`、`curveStep 45`、`curveDecay 2200`、`vertCurve [{785.497559,1.05393}]`、`horizCurve [{518.507285,0.1641}]` |
-| viewmodel | `accumulateRecoil false`、`viewmodelPosX 0`、`viewmodelPosY 0`、`viewmodelPosZ 0`、`viewmodelAdsPosZ 0`、`handScale 1`、`armScale 1`、`leftArmOriginX -0.34`、`leftArmOriginY -0.22`、`leftArmOriginZ 0.14`、`leftHandOffsetX 0`、`leftHandOffsetY 0`、`leftHandOffsetZ 0`、`rightArmOriginX 0.16`、`rightArmOriginY -0.22`、`kickZ 0.06`、`viewmodelKickXMult 1`、`viewmodelKickYMult 1`、`viewmodelKickZMult 1`、`randomKickX 0`、`randomKickY 0`、`randomKickZ 0`、`kickPitch 0.055`、`kickYaw 0.03`、`kickRoll 0.045`、`viewmodelRecoilMult 1`、`randomPitch 0.004`、`randomYaw 0.004`、`randomRoll 0.003`、`kickTime 28`、`returnTime 150`、`kickTimePos 28`、`returnTimePos 150`、`envelopeRetargetRatio 0.5`、`envelopeApproachPos false`、`envelopeApproachRot false`、`envelopeApproachFuncPos 倒数逼近`、`envelopeApproachFuncRot 倒数逼近`、`envelopeApproachPosF2A 1`、`envelopeApproachPosF2B 0`、`envelopeApproachPosF2C 1`、`envelopeApproachRotF1A 1`、`envelopeApproachRotF1B 0`、`envelopeApproachRotF1C 1`、`envelopeApproachRotF2A 1`、`envelopeApproachRotF2B 0`、`envelopeApproachRotF2C 1`、`recenterDelay 300`、`vmPosTailMode fastEnd`、`vmPosTailTimer 120`、`vmPosTailRatio 0.7`、`vmPosTailSpeed 0.5`、`vmRotTailMode fastEnd`、`vmRotTailTimer 120`、`vmRotTailRatio 0.7`、`vmRotTailSpeed 1`、`adsKickScale 0.1`、`swayAmount 0.0026`、`swayRotAmount 0.0032`、`bobAmp 0.012`、`bobLength 1`、`pivotPitchY 0`、`pivotPitchZ 0`、`pivotYawY 0`、`pivotYawZ 0`、`pivotRollY 0`、`pivotRollZ 0`、`sightHeight 0.145`、`sightOffsetZ 0`、`viewmodelFov 90`、`fovPunch 0.65`、`barrelHeatColorLow #3d0600`、`barrelHeatColorMid #c81e04`、`barrelHeatColorHigh #ff7b1c`、`barrelHeatIntensity 1`、`barrelHeatPerShot 0.045`、`barrelHeatCoolRate 1`、`barrelHeatCenter 0.48`、`barrelHeatGrad 0.75`、`brakeHeatColorLow #4a0800`、`brakeHeatColorMid #e02805`、`brakeHeatColorHigh #ff9a2e`、`brakeHeatPerShot 0.06`、`brakeHeatCoolRate 1.25`、`brakeHeatCenter 0.5`、`brakeHeatGrad 0` |
+| viewmodel | `accumulateRecoil false`、`viewmodelPosX 0`、`viewmodelPosY 0`、`viewmodelPosZ 0`、`viewmodelAdsPosZ 0`、`handScale 1`、`armScale 1`、`leftArmOriginX -0.34`、`leftArmOriginY -0.22`、`leftArmOriginZ 0.14`、`leftHandOffsetX 0`、`leftHandOffsetY 0`、`leftHandOffsetZ 0`、`rightArmOriginX 0.16`、`rightArmOriginY -0.22`、`kickZ 0.06`、`viewmodelKickXMult 1`、`viewmodelKickYMult 1`、`viewmodelKickZMult 1`、`randomKickX 0`、`randomKickY 0`、`randomKickZ 0`、`kickPitch 0.055`、`kickYaw 0.03`、`kickRoll 0.045`、`viewmodelRecoilMult 1`、`randomPitch 0.004`、`randomYaw 0.004`、`randomRoll 0.003`、`kickTime 28`、`returnTime 150`、`kickTimePos 28`、`returnTimePos 150`、`envelopeRetargetRatio 0.5`、`envelopeApproachPos false`、`envelopeApproachRot false`、`envelopeApproachFuncPos 倒数逼近`、`envelopeApproachFuncRot 倒数逼近`、`envelopeApproachPosF2A 1`、`envelopeApproachPosF2B 0`、`envelopeApproachPosF2C 1`、`envelopeApproachRotF1A 1`、`envelopeApproachRotF1B 0`、`envelopeApproachRotF1C 1`、`envelopeApproachRotF2A 1`、`envelopeApproachRotF2B 0`、`envelopeApproachRotF2C 1`、`recenterDelay 300`、`twoStageRecovery true`、`twoStageRecoveryPos true`、`twoStageRecoveryRot true`、`vmPosTailMode fastEnd`、`vmPosTailTimer 120`、`vmPosTailRatio 0.7`、`vmPosTailSpeed 0.5`、`vmRotTailMode fastEnd`、`vmRotTailTimer 120`、`vmRotTailRatio 0.7`、`vmRotTailSpeed 1`、`adsKickScale 0.1`、`swayAmount 0.0026`、`swayRotAmount 0.0032`、`bobAmp 0.012`、`bobLength 1`、`pivotPitchY 0`、`pivotPitchZ 0`、`pivotYawY 0`、`pivotYawZ 0`、`pivotRollY 0`、`pivotRollZ 0`、`sightHeight 0.07`、`sightOffsetZ 0`、`viewmodelFov 90`、`fovPunch 0.65`、`barrelHeatColorLow #3d0600`、`barrelHeatColorMid #c81e04`、`barrelHeatColorHigh #ff7b1c`、`barrelHeatIntensity 1`、`barrelHeatPerShot 0.045`、`barrelHeatCoolRate 1`、`barrelHeatCenter 0.48`、`barrelHeatGrad 0.75`、`brakeHeatColorLow #4a0800`、`brakeHeatColorMid #e02805`、`brakeHeatColorHigh #ff9a2e`、`brakeHeatPerShot 0.06`、`brakeHeatCoolRate 1.25`、`brakeHeatCenter 0.5`、`brakeHeatGrad 0` |
 | audio | `soundPack sonniss_hk416`、`mainShotVolume 1`、`tailVolume 1`、`tailDelayMs 0`、`subPunchVolume 1`、`subPunchDelayMs 0`、`boltFoleyDelayMs 24`、`hitVolume 1`、`surfaceImpactVolume 0.85`、`impactMetalVolume 1`、`impactConcreteVolume 1`、`impactConcreteVol2 1`、`impactConcreteVol3 1`、`ricochetVolume 1` |
-| impact | `particleScale 1`、`particleDirLerp 0.45`、`tracerEveryN 1`、`tracerSpeed 200`、`tracerLength 7`、`tracerWidth 0.028`、`tracerDistScale 1.2`、`tracerOpacity 0.95`、`tracerColor #ff4040`、`tracerBrightness 1`、`tracerHaloMult 2.8`、`tracerFadeMs 35`、`bloomStrength 0.45`、`bloomRadius 0.55`、`bloomThreshold 0.95`、`trailInstant true`、`trailSpeed 600`、`trailWidth 0.014`、`trailOpacity 0.35`、`trailFadeMs 220`、`bulletSpeed 800`、`bulletLength 8`、`bulletWidth 0.016`、`bulletDistScale 1`、`bulletOpacity 0.85`、`bulletBrightness 1.5`、`bulletFadeMs 45`、`targetBodyWidth 1`、`targetBodyHeight 1`、`targetHeadSize 1`、`movingTargetSlowMult 0.25`、`movingTargetSlowMs 650`、`decalGlowFloor true`、`decalGlowWall true`、`decalGlowDurationMs 450`、`decalGlowIntensity 1.6`、`decalGlowColorStart #fff0a8`、`decalGlowColorEnd #ff3800`、`decalWallSize 0.16`、`decalTargetScorch 1`、`decalTargetScorchRadius 1`、`decalHeadSize 0.1` |
+| impact | `particleScale 1`、`particleDirLerp 0.45`、`tracerEveryN 1`、`tracerSpeed 200`、`tracerLength 7`、`tracerWidth 0.028`、`tracerDistScale 1.2`、`tracerOpacity 0.95`、`tracerColor #ff4040`、`tracerBrightness 1`、`tracerHaloMult 2.8`、`tracerFadeMs 35`、`bloomStrength 0.45`、`bloomRadius 0.55`、`bloomThreshold 0.95`、`trailInstant true`、`trailSpeed 600`、`trailWidth 0.014`、`trailOpacity 0.35`、`trailFadeMs 220`、`bulletSpeed 800`、`bulletLength 8`、`bulletWidth 0.016`、`bulletDistScale 1`、`bulletOpacity 0.85`、`bulletBrightness 1.5`、`bulletFadeMs 45`、`targetBodyWidth 1`、`targetBodyHeight 1`、`targetHeadSize 1`、`movingTargetSlowMult 0.25`、`movingTargetSlowMs 650`、`decalGlowFloor true`、`decalGlowWall true`、`decalGlowDurationMs 450`、`decalGlowIntensity 1.6`、`decalGlowColorStart #fff0a8`、`decalGlowColorEnd #ff3800`、`decalWallSize 0.16`、`decalTargetScorch 1`、`decalTargetScorchRadius 1`、`decalHeadSize 0.1`、`targetInfiniteHp false` |
+| dummy | `dummyScale 1`、`dummy1Preset 无甲靶`、`dummy2Preset 中甲靶`、`dummy3Preset 重甲靶`、`dummyMaxHp 100`、`dummyMaxStamina 100`、`dummyBaseDamage 30`、`dummyBaseStaminaDamage 28`、`dummyImpulseScale 1`、`dummyWholeBodyKnockbackMult 0.35`、`dummyImpHead 1.35`、`dummyImpUpperBody 1`、`dummyImpLowerBody 0.9`、`dummyImpUpperLimb 0.75`、`dummyImpLowerLimb 1.15`、`dummyMultHeadHp 1.5`、`dummyMultHeadStam 1.5`、`dummyMultNeckHp 1.25`、`dummyMultNeckStam 1.35`、`dummyMultUpperBodyHp 1`、`dummyMultUpperBodyStam 0.65`、`dummyMultLowerBodyHp 0.9`、`dummyMultLowerBodyStam 0.85`、`dummyMultUpperLimbHp 0.65`、`dummyMultUpperLimbStam 0.85`、`dummyMultLowerLimbHp 0.85`、`dummyMultLowerLimbStam 1.8`、`dummyArmor1HpRed 0.2`、`dummyArmor1StamRed 0.05`、`dummyArmor2HpRed 0.35`、`dummyArmor2StamRed 0.15`、`dummyArmor3HpRed 0.65`、`dummyArmor3StamRed 0.35`、`dummyPidKi 12`、`dummyPidKd 24`、`dummyPelvisSpring 320`、`dummyPelvisDamp 36`、`dummyStunExtMs 600`、`dummyStaminaRegenDelayMs 1800`、`dummyStaminaRegenRate 65` |
 | ui | `panelSide right` |
 
 **SG (DL)** — 低射速、重单发后坐、强枪模冲击的霰弹枪：
@@ -531,11 +668,12 @@ AR (JE) 的出厂默认（`DEFAULT_CONFIG`）：
 | 模块 | 覆盖值 |
 | :--- | :--- |
 | move | `walkSpeed 6`、`crouchSpeed 2.4`、`accel 60`、`standHeight 2.2`、`strafeTiltMax 0.024` |
-| aim | `hipSensitivity 0.0012`、`hipFov 90`、`adsFov 75`、`adsLerpSpeed 30`、`adsFastSpeedMult 2`、`adsSlowSpeedMult 0.8`、`adsMode hold`、`holoFollowsBullet false`、`centerOffsetPitchRatio 1`、`centerOffsetRollRatio 1`、`centerOffsetReturnTime 160`、`hipBulletFollow 1`、`spreadHorizontal 0`、`spreadVertical 0`、`spreadAdsMult 0.25`、`spreadApproachA 1`、`spreadApproachB 0`、`spreadApproachC 1`、`holoRingSize 1.3`、`holoRingThickness 16`、`holoDotSize 1.5`、`holoCrossMode center`、`holoCrossLength 16`、`useModelReticle true`、`showImpactPoint true`、`showCenterCross true` |
+| aim | `hipSensitivity 0.0012`、`hipFov 90`、`adsFov 75`、`adsLerpSpeed 30`、`adsFastSpeedMult 2`、`adsSlowSpeedMult 0.8`、`adsMode hold`、`holoFollowsBullet false`、`centerOffsetPitchRatio 1`、`centerOffsetRollRatio 1`、`centerOffsetReturnTime 160`、`hipBulletFollow 1`、`spreadHorizontal 0`、`spreadVertical 0`、`spreadAdsMult 0.25`、`spreadApproachA 1`、`spreadApproachB 0`、`spreadApproachC 1`、`holoRingSize 1.4`、`holoRingThickness 14`、`holoDotSize 1.5`、`holoCrossMode center`、`holoCrossLength 56`、`useModelReticle true`、`showImpactPoint true`、`showCenterCross true` |
 | recoil | `rpm 95.4`、`verticalKick 0.06`、`verticalRandom 0.01`、`horizontalRange 0.04`、`horizontalFixed 0`、`kickSnappiness 52`、`recoveryDelay 320`、`recoverySpeed 4`、`recoveryFastRatio 0.7`、`recoveryFastSpeed 24`、`recoverySlowSpeed 3.5`、`slowStartMode fastEnd`、`slowStartTimer 120`、`slowDelay 100`、`crouchMult 1`、`adsMult 1`、`curveStep 100`、`curveDecay 1200`、`vertCurve [{0,2.2},{100,1.6},{300,1.2},{600,1},{1000,0.8}]`、`horizCurve [{0,0.4},{150,-0.3},{350,0.5},{600,0.2},{1000,0.1}]` |
-| viewmodel | `accumulateRecoil false`、`viewmodelPosX 0`、`viewmodelPosY 0`、`viewmodelPosZ 0`、`viewmodelAdsPosZ 0`、`handScale 1`、`armScale 1`、`leftArmOriginX -0.34`、`leftArmOriginY -0.22`、`leftArmOriginZ 0.14`、`leftHandOffsetX 0`、`leftHandOffsetY 0`、`leftHandOffsetZ 0`、`rightArmOriginX 0.16`、`rightArmOriginY -0.22`、`kickZ 0.055`、`viewmodelKickXMult 1`、`viewmodelKickYMult 1`、`viewmodelKickZMult 1`、`randomKickX 0`、`randomKickY 0`、`randomKickZ 0`、`kickPitch 0.16`、`kickYaw 0.06`、`kickRoll 0.1`、`viewmodelRecoilMult 1`、`randomPitch 0.001`、`randomYaw 0.001`、`randomRoll 0.001`、`kickTime 30`、`returnTime 260`、`kickTimePos 30`、`returnTimePos 260`、`envelopeRetargetRatio 0.5`、`envelopeApproachPos false`、`envelopeApproachRot false`、`envelopeApproachFuncPos 倒数逼近`、`envelopeApproachFuncRot 倒数逼近`、`envelopeApproachPosF2A 1`、`envelopeApproachPosF2B 0`、`envelopeApproachPosF2C 1`、`envelopeApproachRotF1A 1`、`envelopeApproachRotF1B 0`、`envelopeApproachRotF1C 1`、`envelopeApproachRotF2A 1`、`envelopeApproachRotF2B 0`、`envelopeApproachRotF2C 1`、`recenterDelay 300`、`vmPosTailMode fastEnd`、`vmPosTailTimer 120`、`vmPosTailRatio 0.7`、`vmPosTailSpeed 0.5`、`vmRotTailMode fastEnd`、`vmRotTailTimer 120`、`vmRotTailRatio 0.7`、`vmRotTailSpeed 1`、`adsKickScale 0.05`、`swayAmount 0.003`、`swayRotAmount 0.0004`、`bobAmp 0.023`、`bobLength 1`、`pivotPitchY 0`、`pivotPitchZ 0`、`pivotYawY 0`、`pivotYawZ 0`、`pivotRollY 0`、`pivotRollZ 0`、`sightHeight 0.145`、`sightOffsetZ 0`、`viewmodelFov 90`、`fovPunch 1.7`、`barrelHeatColorLow #3d0600`、`barrelHeatColorMid #c81e04`、`barrelHeatColorHigh #ff7b1c`、`barrelHeatIntensity 1`、`barrelHeatPerShot 0.045`、`barrelHeatCoolRate 1`、`barrelHeatCenter 0.48`、`barrelHeatGrad 0.75`、`brakeHeatColorLow #4a0800`、`brakeHeatColorMid #e02805`、`brakeHeatColorHigh #ff9a2e`、`brakeHeatPerShot 0.06`、`brakeHeatCoolRate 1.25`、`brakeHeatCenter 0.5`、`brakeHeatGrad 0` |
+| viewmodel | `accumulateRecoil false`、`viewmodelPosX 0`、`viewmodelPosY 0`、`viewmodelPosZ 0`、`viewmodelAdsPosZ 0`、`handScale 1`、`armScale 1`、`leftArmOriginX -0.34`、`leftArmOriginY -0.22`、`leftArmOriginZ 0.14`、`leftHandOffsetX 0`、`leftHandOffsetY 0`、`leftHandOffsetZ 0`、`rightArmOriginX 0.16`、`rightArmOriginY -0.22`、`kickZ 0.055`、`viewmodelKickXMult 1`、`viewmodelKickYMult 1`、`viewmodelKickZMult 1`、`randomKickX 0`、`randomKickY 0`、`randomKickZ 0`、`kickPitch 0.16`、`kickYaw 0.06`、`kickRoll 0.1`、`viewmodelRecoilMult 1`、`randomPitch 0.001`、`randomYaw 0.001`、`randomRoll 0.001`、`kickTime 30`、`returnTime 260`、`kickTimePos 30`、`returnTimePos 260`、`envelopeRetargetRatio 0.5`、`envelopeApproachPos false`、`envelopeApproachRot false`、`envelopeApproachFuncPos 倒数逼近`、`envelopeApproachFuncRot 倒数逼近`、`envelopeApproachPosF2A 1`、`envelopeApproachPosF2B 0`、`envelopeApproachPosF2C 1`、`envelopeApproachRotF1A 1`、`envelopeApproachRotF1B 0`、`envelopeApproachRotF1C 1`、`envelopeApproachRotF2A 1`、`envelopeApproachRotF2B 0`、`envelopeApproachRotF2C 1`、`recenterDelay 300`、`twoStageRecovery true`、`twoStageRecoveryPos true`、`twoStageRecoveryRot true`、`vmPosTailMode fastEnd`、`vmPosTailTimer 120`、`vmPosTailRatio 0.7`、`vmPosTailSpeed 0.5`、`vmRotTailMode fastEnd`、`vmRotTailTimer 120`、`vmRotTailRatio 0.7`、`vmRotTailSpeed 1`、`adsKickScale 0.05`、`swayAmount 0.003`、`swayRotAmount 0.0004`、`bobAmp 0.023`、`bobLength 1`、`pivotPitchY 0`、`pivotPitchZ 0`、`pivotYawY 0`、`pivotYawZ 0`、`pivotRollY 0`、`pivotRollZ 0`、`sightHeight 0.07`、`sightOffsetZ 0`、`viewmodelFov 90`、`fovPunch 1.7`、`barrelHeatColorLow #3d0600`、`barrelHeatColorMid #c81e04`、`barrelHeatColorHigh #ff7b1c`、`barrelHeatIntensity 1`、`barrelHeatPerShot 0.045`、`barrelHeatCoolRate 1`、`barrelHeatCenter 0.48`、`barrelHeatGrad 0.75`、`brakeHeatColorLow #4a0800`、`brakeHeatColorMid #e02805`、`brakeHeatColorHigh #ff9a2e`、`brakeHeatPerShot 0.06`、`brakeHeatCoolRate 1.25`、`brakeHeatCenter 0.5`、`brakeHeatGrad 0` |
 | audio | `soundPack sonniss_hk416`、`mainShotVolume 1`、`tailVolume 1`、`tailDelayMs 0`、`subPunchVolume 1`、`subPunchDelayMs 0`、`boltFoleyDelayMs 24`、`hitVolume 1`、`surfaceImpactVolume 0.85`、`impactMetalVolume 1`、`impactConcreteVolume 1`、`impactConcreteVol2 1`、`impactConcreteVol3 1`、`ricochetVolume 1` |
-| impact | `particleScale 1`、`particleDirLerp 0.45`、`tracerEveryN 1`、`tracerSpeed 200`、`tracerLength 7`、`tracerWidth 0.028`、`tracerDistScale 1.2`、`tracerOpacity 0.95`、`tracerColor #ff4040`、`tracerBrightness 1`、`tracerHaloMult 2.8`、`tracerFadeMs 35`、`bloomStrength 0.45`、`bloomRadius 0.55`、`bloomThreshold 0.95`、`trailInstant true`、`trailSpeed 600`、`trailWidth 0.014`、`trailOpacity 0.35`、`trailFadeMs 220`、`bulletSpeed 800`、`bulletLength 8`、`bulletWidth 0.016`、`bulletDistScale 1`、`bulletOpacity 0.85`、`bulletBrightness 1.5`、`bulletFadeMs 45`、`targetBodyWidth 1`、`targetBodyHeight 1`、`targetHeadSize 1`、`movingTargetSlowMult 0.25`、`movingTargetSlowMs 650`、`decalGlowFloor true`、`decalGlowWall true`、`decalGlowDurationMs 450`、`decalGlowIntensity 1.6`、`decalGlowColorStart #fff0a8`、`decalGlowColorEnd #ff3800`、`decalWallSize 0.16`、`decalTargetScorch 1`、`decalTargetScorchRadius 1`、`decalHeadSize 0.1` |
+| impact | `particleScale 1`、`particleDirLerp 0.45`、`tracerEveryN 1`、`tracerSpeed 200`、`tracerLength 7`、`tracerWidth 0.028`、`tracerDistScale 1.2`、`tracerOpacity 0.95`、`tracerColor #ff4040`、`tracerBrightness 1`、`tracerHaloMult 2.8`、`tracerFadeMs 35`、`bloomStrength 0.45`、`bloomRadius 0.55`、`bloomThreshold 0.95`、`trailInstant true`、`trailSpeed 600`、`trailWidth 0.014`、`trailOpacity 0.35`、`trailFadeMs 220`、`bulletSpeed 800`、`bulletLength 8`、`bulletWidth 0.016`、`bulletDistScale 1`、`bulletOpacity 0.85`、`bulletBrightness 1.5`、`bulletFadeMs 45`、`targetBodyWidth 1`、`targetBodyHeight 1`、`targetHeadSize 1`、`movingTargetSlowMult 0.25`、`movingTargetSlowMs 650`、`decalGlowFloor true`、`decalGlowWall true`、`decalGlowDurationMs 450`、`decalGlowIntensity 1.6`、`decalGlowColorStart #fff0a8`、`decalGlowColorEnd #ff3800`、`decalWallSize 0.16`、`decalTargetScorch 1`、`decalTargetScorchRadius 1`、`decalHeadSize 0.1`、`targetInfiniteHp false` |
+| dummy | `dummyScale 1`、`dummy1Preset 无甲靶`、`dummy2Preset 中甲靶`、`dummy3Preset 重甲靶`、`dummyMaxHp 100`、`dummyMaxStamina 100`、`dummyBaseDamage 30`、`dummyBaseStaminaDamage 28`、`dummyImpulseScale 1`、`dummyWholeBodyKnockbackMult 0.35`、`dummyImpHead 1.35`、`dummyImpUpperBody 1`、`dummyImpLowerBody 0.9`、`dummyImpUpperLimb 0.75`、`dummyImpLowerLimb 1.15`、`dummyMultHeadHp 1.5`、`dummyMultHeadStam 1.5`、`dummyMultNeckHp 1.25`、`dummyMultNeckStam 1.35`、`dummyMultUpperBodyHp 1`、`dummyMultUpperBodyStam 0.65`、`dummyMultLowerBodyHp 0.9`、`dummyMultLowerBodyStam 0.85`、`dummyMultUpperLimbHp 0.65`、`dummyMultUpperLimbStam 0.85`、`dummyMultLowerLimbHp 0.85`、`dummyMultLowerLimbStam 1.8`、`dummyArmor1HpRed 0.2`、`dummyArmor1StamRed 0.05`、`dummyArmor2HpRed 0.35`、`dummyArmor2StamRed 0.15`、`dummyArmor3HpRed 0.65`、`dummyArmor3StamRed 0.35`、`dummyPidKi 12`、`dummyPidKd 24`、`dummyPelvisSpring 320`、`dummyPelvisDamp 36`、`dummyStunExtMs 600`、`dummyStaminaRegenDelayMs 1800`、`dummyStaminaRegenRate 65` |
 | ui | `panelSide right` |
 
 - 位移与旋转计时拆分后，各预设的 `kickTimePos` / `returnTimePos` 以 2.3 表列出的覆盖值为准；未列出的字段继承 AR (JE)。
@@ -914,8 +1052,12 @@ raycaster.setFromCamera(rayTarget, camera)
 - 墙面（白色调）：后墙 `0xe8e8e8`、两侧 `0xe3e3e3`、前墙 `0xdedede`；高度 6m。
 - 侧墙灯带：`0x2f5f84` 细长发光条。
 - 距离标线：`z = -10 / -20 / -30`，地面蓝线 + 两侧 `10 m / 20 m / 30 m` 标牌。
-- 靶标 5 个静态：`(-8,-10)`、`(8,-10)`、`(-4,-20)`、`(4,-20)`、`(0,-30)`；整体 `group.scale = 1.5`（150% 大小）；躯干 `0.62 × 1.15 × 0.22`（`y = 0.78`），头部 `0.27³`（`y = 1.62`），`userData = { isTarget, isHead }`。
+- 靶标 5 个静态：`(-8,-10)`、`(8,-10)`、`(-4,-20)`、`(4,-20)`、`(0,-30)`；整体 `group.scale = 1.5`（150% 大小）；躯干 `0.62 × 1.15 × 0.22`（`y = 0.78`），头部 `0.27³`（`y = 1.62`），`userData = { isTarget, isHead }`。钢靶受击与击倒均严格沿**实际子弹入射方向**产生双轴倾倒（前/后/左/右/斜向），并由可调回正刚度与回正阻尼（`targetRightingDamping`）驱动复位；面板提供 `targetInfiniteHp` 开关可将钢靶设为无限血量（仅受击倾倒回弹、永不倒地）。
 - 移动靶 4 个（两排）：z = -15 与 z = -25，每排 baseX = ±5，左右正弦往复，振幅 3.5m；z=-15 排速度 1.1、反相，z=-25 排速度 1.0、反相。每帧 `x = baseX + sin(t * speed + phase) * amplitude` 并 `group.updateMatrixWorld(true)`，保证移动中命中判定使用当前世界矩阵。
+- 布娃娃假人靶子（3 个）：位于 `(-3.6, 0, -11)`、`(3.6, 0, -11)`、`(0, 0, -18)`，与现有钢靶共存（面板提供 `showSteelTargets` 开关），整体尺寸支持通过 `dummyScale`（`0.5–2.0`）实时缩放（同步缩放刚体、关节枢轴、可视网格、Xbot 与 16 个胶囊碰撞箱并保持靴底贴地）。通过 `importmap` 引入 `cannon-es@0.20.0`，每个假人由 11 块刚体（`pelvis` / `torso` / `head` / `upperArmL/R` / `lowerArmL/R` / `upperLegL/R` / `lowerLegL/R`）与 `PointToPointConstraint` 球铰关节构成，默认呈**双手一前一后错开拳击防守站姿**，支持面板 `dummyUseGlbModel` 开关在**自建程序化战术关节假人**与**全 11 骨骼物理驱动的 `Xbot.glb`** 之间实时切换。
+  - **关节旋转限位与肢体自碰撞**：`preStep` 阶段对 10 组人体关节施加基于相对局部欧拉角与惯量归一化的解剖学限位力矩，同时开启非相邻肢体刚体间的 `cannon-es` 自碰撞（`collisionFilterMask = 3` + 关节 `collideConnected = false`），使进入布娃娃倒地时姿态自然且不自穿模。
+  - **全骨骼跟随胶囊碰撞箱（含脖子、手、脚）**：覆盖头、脖子、上半身、下半身、左右大臂/小臂/手、左右大腿/小腿/脚共 16 个略大于肢体的 `THREE.CapsuleGeometry` 碰撞箱注册进 `collidables`；程序化模式下绑定对应刚体局部空间，`Xbot.glb` 模式下每帧直接读取真实骨骼起止点世界坐标与方向同步，确保头、脖子、大臂、小臂、手、脚零错位；面板提供 `dummyShowHitboxes` 线框显隐开关。
+  - **6 部位可调倍率、3 假人独立可保存装备预设与上半身中心冲量转化**：部位细分为 `head` / `neck` / `upperBody` / `lowerBody` / `upperLimb` / `lowerLimb`，各自支持独立 HP/体力伤害倍率、独立 `0/1/2/3` 级护甲（不叠加额外 3D 护甲建模，仅改变对应部位材质颜色，并保留对应部位受击闪烁高光）与独立受击冲量接收倍率；3 个假人各自可独立选择不同装备预设（内置无甲/轻甲/中甲/重甲/半甲及「面板当前配置」），并支持在面板命名保存当前调参为自定义装备预设；另提供**冲量转上半身比例**（`dummyWholeBodyKnockbackMult`），将命中部位实际收到的冲量按该比例直接作用于上半身（`torso`）质心。常态下由 `preStep` 精确惯量归一化 Active Ragdoll PID 维持拳击防守直立站姿，击晕/死亡关闭 PID 进入纯布娃娃倒地。
 - 枪口火光与光源：M4 A2 鸟笼消焰器多瓣交叉星芒（正视 2 层星芒 + 3 片轴向火舌面，程序化 Canvas 纹理，`AdditiveBlending`，`toneMapped: false`），每发随机旋转/缩放/纹理变体并在开镜时略微缩放（`1.0 → 0.72`），持续 `36ms` 非线性衰减（星芒 `k^1.8`、轴向火舌 `k^1.9`）；`muzzleLight` 前移并抬高至 `(0, 0.018, -0.535)`，衰减期色温由白黄 `0xffe4ad` 过渡至深橙 `0xff6a1a`，强度 `k^2` 衰减并带每发随机微抖（`0.85–1.15×`）；每次开火同步喷出 5–7 颗带重力与速度朝向的枪口火星（20 个对象池，挂 `viewmodelRoot`，仅 viewmodel layer）。
 - 地图中央静态展示：`(0, 1.16, -9.5)` 放置 GLB 枪模 clone（旋转 `Y = π/2`，浅灰材质），下方 `(0, 0.5, -9.5)` 为 `0.30 × 1.00 × 0.30` 展示台；隐藏镜片、全息分化、`userData.isVfx` 特效网格（含火光、热辉等）、Sprite 与旋转中心，不参与碰撞。
 - 三层解耦烟雾：64 个 `THREE.Sprite` 对象池改挂 `viewmodelRoot`（脱离 `gun` 后坐力抖动，仅 viewmodel layer），使用 3 张程序化 128×128 絮状云团贴图与缓速旋转；分为枪口冲击烟（每发 2 团、高初速强空气阻力）、抛壳窗热烟（每发 1 团）、以及由 `barrelHeat` 驱动的停火/连发枪口与抛壳窗袅袅余烟。

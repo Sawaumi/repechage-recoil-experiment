@@ -91,6 +91,22 @@
   }
   #kill-banner .kb-tag { color: #ff4545; font-weight: 700; }
   #kill-banner.armor-break .kb-tag { color: #4fd1ff; }
+  #kill-banner.stunned .kb-tag { color: #f6c445; }
+  #dummy-bars-layer { position: fixed; inset: 0; pointer-events: none; z-index: 9; overflow: hidden; }
+  .dummy-bar-wrap { position: absolute; left: 0; top: 0; width: 76px; transform: translate(-50%, -100%); display: none; flex-direction: column; gap: 2px; font-family: system-ui, -apple-system, sans-serif; }
+  .dummy-stun-badge { display: none; align-self: center; font-size: 9px; font-weight: 800; letter-spacing: 0.08em; color: #111; background: #f6c445; padding: 1px 5px; border-radius: 2px; margin-bottom: 1px; }
+  .dummy-stun-bar { display: none; width: 100%; height: 2px; background: rgba(0,0,0,0.6); border-radius: 1px; overflow: hidden; }
+  .dummy-stun-fill { height: 100%; width: 100%; background: #4fd1ff; }
+  .dummy-track { position: relative; width: 100%; height: 5px; background: rgba(10,12,16,0.78); border: 1px solid rgba(255,255,255,0.16); border-radius: 1px; overflow: hidden; }
+  .dummy-track.stamina { height: 3.5px; }
+  .dummy-trail { position: absolute; inset: 0 auto 0 0; width: 100%; background: rgba(255,255,255,0.85); transition: width 0.28s ease-out; }
+  .dummy-fill-hp { position: absolute; inset: 0 auto 0 0; width: 100%; background: linear-gradient(90deg, #d93838, #ff4d4d); }
+  .dummy-fill-stam { position: absolute; inset: 0 auto 0 0; width: 100%; background: linear-gradient(90deg, #e09f24, #f7d046); }
+  .dummy-armor-dots { display: flex; justify-content: center; gap: 3px; margin-top: 1px; }
+  .dummy-armor-dot { width: 5px; height: 5px; border-radius: 50%; background: rgba(255,255,255,0.18); }
+  .dummy-armor-dot.lv1 { background: #6d8eb5; }
+  .dummy-armor-dot.lv2 { background: #3f9c7e; }
+  .dummy-armor-dot.lv3 { background: #e0a83a; box-shadow: 0 0 3px #e0a83a; }
 
   /* ---------- predicted impact ---------- */
   #impact {
@@ -305,7 +321,8 @@
   "imports": {
     "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
     "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/",
-    "lil-gui": "https://unpkg.com/lil-gui@0.19.2/dist/lil-gui.esm.min.js"
+    "lil-gui": "https://unpkg.com/lil-gui@0.19.2/dist/lil-gui.esm.min.js",
+    "cannon-es": "https://unpkg.com/cannon-es@0.20.0/dist/cannon-es.js"
   }
 }
 </script>
@@ -339,6 +356,7 @@
 </div>
 <div id="kill-vignette"></div>
 <div id="kill-banner"></div>
+<div id="dummy-bars-layer"></div>
   <div id="impact"></div>
   <div id="center-cross">
     <svg viewBox="0 0 32 32" aria-hidden="true">
@@ -384,6 +402,8 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { GUI } from 'lil-gui';
+import * as CANNON from 'cannon-es';
+import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 
 /* =====================================================================
    1. 全局配置（唯一数据源）
@@ -560,9 +580,9 @@ const DEFAULT_CONFIG = {
     approachFastSpeedMult: 3, // 快速段速度倍率（相对 decayTime 基准）
     approachSlowSpeedMult: 0.5, // 慢速段速度倍率（相对 decayTime 基准）
     recenterDelay: 0, // 停火后开始单段 drift 回正的延迟 (ms)
-    twoStageRecovery: true, // 启用枪模二段回正（总开关）
-    twoStageRecoveryPos: true, // 位移二段回正（受总开关约束）
-    twoStageRecoveryRot: true, // 旋转二段回正（受总开关约束）
+    twoStageRecovery: false, // 启用枪模二段回正（总开关）
+    twoStageRecoveryPos: false, // 位移二段回正（受总开关约束）
+    twoStageRecoveryRot: false, // 旋转二段回正（受总开关约束）
     vmPosTailMode: "fastTimer", // 位移尾段起点：fastEnd / fastTimer / fastRatio
     vmPosTailTimer: 90, // 位移 fastTimer 计时 (ms)
     vmPosTailRatio: 0.844, // 位移 fastRatio：当前值 / 本发峰值
@@ -720,18 +740,151 @@ const DEFAULT_CONFIG = {
     decalHeadScorch: 1.15, // 钢靶头部周围炭黑强度
     decalHeadScorchRadius: 1, // 钢靶头部周围炭黑扩散半径
     hitmarkerEnabled: true, // 动态 Hitmarker 开关
-    hitmarkerScale: 1.0, // Hitmarker 尺寸倍率 0.6-1.8
-    hitmarkerKick: 1.0, // Hitmarker 弹射力度 0-2.0
+    hitmarkerScale: 1, // Hitmarker 尺寸倍率 0.6-1.8
+    hitmarkerKick: 1, // Hitmarker 弹射力度 0-2.0
     targetCombatEnabled: true, // 靶标血量与击倒开关
+    targetInfiniteHp: true, // 钢靶无限血量（不倒下，仅受击倾倒回正）
     targetMaxHp: 100, // 靶标血量 30-300
     targetArmorPlates: 0, // 靶标护甲片数 0-3 (每片50)
     targetBodyDamage: 30, // 躯干单发伤害 10-100
     targetHeadMult: 1.7, // 爆头伤害倍率 1.0-3.0
     targetRespawnMs: 1500, // 靶标倒地复位时间 (ms)
-    targetFlinchScale: 1.0, // 受击物理晃动幅度 0-2.5
+    targetFlinchScale: 1, // 受击物理晃动幅度 0-2.5
+    targetRightingStiffness: 180, // 钢靶回正刚度 40-400
+    targetRightingDamping: 22, // 钢靶回正阻尼 4-60
     killPulseEnabled: true, // 击杀瞬间微脉冲开关
     killFovPulse: 0.45, // 击杀 FOV 脉冲 (°)
     showKillFeed: true // 极简靶场 TTK/击杀提示开关
+  },
+  dummy: {
+    showSteelTargets: true, // 显示现有钢靶
+    dummyShowBars: true, // 显示假人头顶双血条
+    dummyUseGlbModel: false, // 使用外部 Xbot.glb 全骨骼驱动模型（关闭时使用自建程序化战术假人）
+    dummyShowHitboxes: false, // 显示略大于肢体的胶囊碰撞箱线框（调试用）
+    dummyScale: 1.2, // 假人整体尺寸倍率 (0.5-2.0)
+    dummy1Preset: "light", // 假人1 (左近) 装备预设
+    dummy2Preset: "无甲靶", // 假人2 (右近) 装备预设
+    dummy3Preset: "heavy", // 假人3 (中远) 装备预设
+    dummyLoadouts: {
+      "无甲靶": {
+        "maxHp": 100,
+        "maxStamina": 100,
+        "armorHead": 0,
+        "armorNeck": 0,
+        "armorUpperBody": 0,
+        "armorLowerBody": 0,
+        "armorUpperLimb": 0,
+        "armorLowerLimb": 0
+      },
+      "轻甲靶": {
+        "maxHp": 100,
+        "maxStamina": 100,
+        "armorHead": 1,
+        "armorNeck": 0,
+        "armorUpperBody": 1,
+        "armorLowerBody": 1,
+        "armorUpperLimb": 0,
+        "armorLowerLimb": 0
+      },
+      "中甲靶": {
+        "maxHp": 100,
+        "maxStamina": 100,
+        "armorHead": 2,
+        "armorNeck": 1,
+        "armorUpperBody": 2,
+        "armorLowerBody": 2,
+        "armorUpperLimb": 1,
+        "armorLowerLimb": 1
+      },
+      "重甲靶": {
+        "maxHp": 120,
+        "maxStamina": 120,
+        "armorHead": 3,
+        "armorNeck": 2,
+        "armorUpperBody": 3,
+        "armorLowerBody": 3,
+        "armorUpperLimb": 2,
+        "armorLowerLimb": 2
+      },
+      "半甲靶 (头2/胸3)": {
+        "maxHp": 100,
+        "maxStamina": 100,
+        "armorHead": 2,
+        "armorNeck": 0,
+        "armorUpperBody": 3,
+        "armorLowerBody": 1,
+        "armorUpperLimb": 0,
+        "armorLowerLimb": 0
+      },
+      "heavy": {
+        "maxHp": 300,
+        "maxStamina": 150,
+        "armorHead": 2,
+        "armorNeck": 2,
+        "armorUpperBody": 3,
+        "armorLowerBody": 3,
+        "armorUpperLimb": 3,
+        "armorLowerLimb": 2
+      },
+      "light": {
+        "maxHp": 300,
+        "maxStamina": 150,
+        "armorHead": 0,
+        "armorNeck": 0,
+        "armorUpperBody": 1,
+        "armorLowerBody": 0,
+        "armorUpperLimb": 0,
+        "armorLowerLimb": 0
+      }
+    },
+    dummyMaxHp: 300, // 假人最大生命值（面板当前配置）
+    dummyMaxStamina: 150, // 假人最大体力值（面板当前配置）
+    dummyBaseDamage: 70, // 假人基础生命伤害
+    dummyBaseStaminaDamage: 40, // 假人基础体力伤害
+    dummyImpulseScale: 0.9, // 全局受击冲量基准倍率
+    dummyWholeBodyKnockbackMult: 0.95, // 整体冲量转化倍率（已接收冲量转化为全身位置击退）
+    dummyImpHead: 1, // 头部冲量接收倍率
+    dummyImpNeck: 1.2, // 脖子冲量接收倍率
+    dummyImpUpperBody: 3, // 上半身冲量接收倍率
+    dummyImpLowerBody: 2.3, // 下半身冲量接收倍率
+    dummyImpUpperLimb: 0.8, // 上肢冲量接收倍率
+    dummyImpLowerLimb: 1.6, // 下肢冲量接收倍率
+    dummyArmorHead: 0, // 头部护甲等级 0-3
+    dummyArmorNeck: 0, // 脖子护甲等级 0-3
+    dummyArmorUpperBody: 1, // 上半身护甲等级 0-3
+    dummyArmorLowerBody: 0, // 下半身护甲等级 0-3
+    dummyArmorUpperLimb: 0, // 上肢护甲等级 0-3
+    dummyArmorLowerLimb: 0, // 下肢护甲等级 0-3
+    dummyMultHeadHp: 2.75, // 头部生命伤害倍率
+    dummyMultHeadStam: 1.2, // 头部体力伤害倍率
+    dummyMultNeckHp: 4, // 脖子生命伤害倍率
+    dummyMultNeckStam: 1.2, // 脖子体力伤害倍率
+    dummyMultUpperBodyHp: 0.95, // 上半身生命伤害倍率
+    dummyMultUpperBodyStam: 1.2, // 上半身体力伤害倍率
+    dummyMultLowerBodyHp: 1.5, // 下半身生命伤害倍率
+    dummyMultLowerBodyStam: 0.75, // 下半身体力伤害倍率
+    dummyMultUpperLimbHp: 0.5, // 上肢生命伤害倍率
+    dummyMultUpperLimbStam: 0.45, // 上肢体力伤害倍率
+    dummyMultLowerLimbHp: 0.55, // 下肢生命伤害倍率
+    dummyMultLowerLimbStam: 1.6, // 下肢体力伤害倍率
+    dummyArmor1HpRed: 0.35, // 1级甲生命减伤比例 (0-0.95)
+    dummyArmor1StamRed: 0.25, // 1级甲体力减伤比例 (0-0.95)
+    dummyArmor2HpRed: 0.65, // 2级甲生命减伤比例 (0-0.95)
+    dummyArmor2StamRed: 0.35, // 2级甲体力减伤比例 (0-0.95)
+    dummyArmor3HpRed: 0.75, // 3级甲生命减伤比例 (0-0.95)
+    dummyArmor3StamRed: 0.75, // 3级甲体力减伤比例 (0-0.95)
+    dummyPidKp: 180, // Active Ragdoll PID 刚度 Kp
+    dummyPidKi: 10, // Active Ragdoll PID 积分 Ki
+    dummyPidKd: 21, // Active Ragdoll PID 阻尼 Kd
+    dummyPelvisSpring: 310, // 骨盆归位弹簧刚度
+    dummyPelvisDamp: 61, // 骨盆归位阻尼
+    dummyStunBaseMs: 1800, // 首次击晕基础时长 (ms)
+    dummyStunMinMs: 450, // 连续击晕最短时长 (ms)
+    dummyStunChainDecay: 0.35, // 连续击晕指数衰减系数
+    dummyStunExtMs: 250, // 晕中命中单次延长基础值 (ms)
+    dummyStunHitDecay: 0.45, // 晕中命中延长指数衰减系数
+    dummyStaminaRegenDelayMs: 1600, // 脱战体力恢复延迟 (ms)
+    dummyStaminaRegenRate: 125 // 体力恢复速率 (/s)
   },
   ui: {
     panelSide: "left", // 调参面板位置: 'right' | 'left'
@@ -774,22 +927,22 @@ function buildFactoryPresets() {
           "adsFastSpeedMult": 2,
           "adsSlowSpeedMult": 0.8,
           "adsMode": "hold",
-          "holoBulletFollow": 0,
+          "holoFollowsBullet": false,
           "centerOffsetPitchRatio": 1,
           "centerOffsetRollRatio": 1,
           "centerOffsetReturnTime": 160,
-          "hipBulletFollow": 1,
+          "hipBulletFollow": 0.9,
           "spreadHorizontal": 0,
           "spreadVertical": 0,
           "spreadAdsMult": 0.25,
           "spreadApproachA": 1,
           "spreadApproachB": 0,
           "spreadApproachC": 1,
-          "holoRingSize": 1.3,
-          "holoRingThickness": 16,
+          "holoRingSize": 1.4,
+          "holoRingThickness": 14,
           "holoDotSize": 1.5,
           "holoCrossMode": "center",
-          "holoCrossLength": 16,
+          "holoCrossLength": 56,
           "useModelReticle": true,
           "showImpactPoint": true,
           "showCenterCross": true
@@ -906,6 +1059,9 @@ function buildFactoryPresets() {
           "envelopeApproachRotF2B": 0,
           "envelopeApproachRotF2C": 1,
           "recenterDelay": 350,
+          "twoStageRecovery": true,
+          "twoStageRecoveryPos": true,
+          "twoStageRecoveryRot": true,
           "vmPosTailMode": "fastEnd",
           "vmPosTailTimer": 120,
           "vmPosTailRatio": 0.7,
@@ -925,7 +1081,7 @@ function buildFactoryPresets() {
           "pivotYawZ": 0,
           "pivotRollY": 0,
           "pivotRollZ": 0,
-          "sightHeight": 0.145,
+          "sightHeight": 0.07,
           "sightOffsetZ": 0,
           "viewmodelFov": 90,
           "fovPunch": 0.8,
@@ -1003,7 +1159,50 @@ function buildFactoryPresets() {
           "decalWallSize": 0.16,
           "decalTargetScorch": 1,
           "decalTargetScorchRadius": 1,
-          "decalHeadSize": 0.1
+          "decalHeadSize": 0.1,
+          "targetInfiniteHp": false
+        },
+        "dummy": {
+          "dummyScale": 1,
+          "dummy1Preset": "无甲靶",
+          "dummy2Preset": "中甲靶",
+          "dummy3Preset": "重甲靶",
+          "dummyMaxHp": 100,
+          "dummyMaxStamina": 100,
+          "dummyBaseDamage": 30,
+          "dummyBaseStaminaDamage": 28,
+          "dummyImpulseScale": 1,
+          "dummyWholeBodyKnockbackMult": 0.35,
+          "dummyImpHead": 1.35,
+          "dummyImpUpperBody": 1,
+          "dummyImpLowerBody": 0.9,
+          "dummyImpUpperLimb": 0.75,
+          "dummyImpLowerLimb": 1.15,
+          "dummyMultHeadHp": 1.5,
+          "dummyMultHeadStam": 1.5,
+          "dummyMultNeckHp": 1.25,
+          "dummyMultNeckStam": 1.35,
+          "dummyMultUpperBodyHp": 1,
+          "dummyMultUpperBodyStam": 0.65,
+          "dummyMultLowerBodyHp": 0.9,
+          "dummyMultLowerBodyStam": 0.85,
+          "dummyMultUpperLimbHp": 0.65,
+          "dummyMultUpperLimbStam": 0.85,
+          "dummyMultLowerLimbHp": 0.85,
+          "dummyMultLowerLimbStam": 1.8,
+          "dummyArmor1HpRed": 0.2,
+          "dummyArmor1StamRed": 0.05,
+          "dummyArmor2HpRed": 0.35,
+          "dummyArmor2StamRed": 0.15,
+          "dummyArmor3HpRed": 0.65,
+          "dummyArmor3StamRed": 0.35,
+          "dummyPidKi": 12,
+          "dummyPidKd": 24,
+          "dummyPelvisSpring": 320,
+          "dummyPelvisDamp": 36,
+          "dummyStunExtMs": 600,
+          "dummyStaminaRegenDelayMs": 1800,
+          "dummyStaminaRegenRate": 65
         },
         "ui": {
           "panelSide": "right"
@@ -1033,11 +1232,11 @@ function buildFactoryPresets() {
           "spreadApproachA": 1,
           "spreadApproachB": 0,
           "spreadApproachC": 1,
-          "holoRingSize": 1.3,
-          "holoRingThickness": 16,
+          "holoRingSize": 1.4,
+          "holoRingThickness": 14,
           "holoDotSize": 1.5,
           "holoCrossMode": "center",
-          "holoCrossLength": 16,
+          "holoCrossLength": 56,
           "useModelReticle": true,
           "showImpactPoint": true,
           "showCenterCross": true
@@ -1166,6 +1365,9 @@ function buildFactoryPresets() {
           "envelopeApproachRotF2B": 0,
           "envelopeApproachRotF2C": 1,
           "recenterDelay": 300,
+          "twoStageRecovery": true,
+          "twoStageRecoveryPos": true,
+          "twoStageRecoveryRot": true,
           "vmPosTailMode": "fastEnd",
           "vmPosTailTimer": 120,
           "vmPosTailRatio": 0.7,
@@ -1185,7 +1387,7 @@ function buildFactoryPresets() {
           "pivotYawZ": 0,
           "pivotRollY": 0,
           "pivotRollZ": 0,
-          "sightHeight": 0.145,
+          "sightHeight": 0.07,
           "sightOffsetZ": 0,
           "viewmodelFov": 90,
           "fovPunch": 0.6,
@@ -1263,7 +1465,50 @@ function buildFactoryPresets() {
           "decalWallSize": 0.16,
           "decalTargetScorch": 1,
           "decalTargetScorchRadius": 1,
-          "decalHeadSize": 0.1
+          "decalHeadSize": 0.1,
+          "targetInfiniteHp": false
+        },
+        "dummy": {
+          "dummyScale": 1,
+          "dummy1Preset": "无甲靶",
+          "dummy2Preset": "中甲靶",
+          "dummy3Preset": "重甲靶",
+          "dummyMaxHp": 100,
+          "dummyMaxStamina": 100,
+          "dummyBaseDamage": 30,
+          "dummyBaseStaminaDamage": 28,
+          "dummyImpulseScale": 1,
+          "dummyWholeBodyKnockbackMult": 0.35,
+          "dummyImpHead": 1.35,
+          "dummyImpUpperBody": 1,
+          "dummyImpLowerBody": 0.9,
+          "dummyImpUpperLimb": 0.75,
+          "dummyImpLowerLimb": 1.15,
+          "dummyMultHeadHp": 1.5,
+          "dummyMultHeadStam": 1.5,
+          "dummyMultNeckHp": 1.25,
+          "dummyMultNeckStam": 1.35,
+          "dummyMultUpperBodyHp": 1,
+          "dummyMultUpperBodyStam": 0.65,
+          "dummyMultLowerBodyHp": 0.9,
+          "dummyMultLowerBodyStam": 0.85,
+          "dummyMultUpperLimbHp": 0.65,
+          "dummyMultUpperLimbStam": 0.85,
+          "dummyMultLowerLimbHp": 0.85,
+          "dummyMultLowerLimbStam": 1.8,
+          "dummyArmor1HpRed": 0.2,
+          "dummyArmor1StamRed": 0.05,
+          "dummyArmor2HpRed": 0.35,
+          "dummyArmor2StamRed": 0.15,
+          "dummyArmor3HpRed": 0.65,
+          "dummyArmor3StamRed": 0.35,
+          "dummyPidKi": 12,
+          "dummyPidKd": 24,
+          "dummyPelvisSpring": 320,
+          "dummyPelvisDamp": 36,
+          "dummyStunExtMs": 600,
+          "dummyStaminaRegenDelayMs": 1800,
+          "dummyStaminaRegenRate": 65
         },
         "ui": {
           "panelSide": "right"
@@ -1301,11 +1546,11 @@ function buildFactoryPresets() {
           "spreadApproachA": 1,
           "spreadApproachB": 0,
           "spreadApproachC": 1,
-          "holoRingSize": 1.3,
-          "holoRingThickness": 16,
+          "holoRingSize": 1.4,
+          "holoRingThickness": 14,
           "holoDotSize": 1.5,
           "holoCrossMode": "center",
-          "holoCrossLength": 16,
+          "holoCrossLength": 56,
           "useModelReticle": true,
           "showImpactPoint": true,
           "showCenterCross": true
@@ -1422,6 +1667,9 @@ function buildFactoryPresets() {
           "envelopeApproachRotF2B": 0,
           "envelopeApproachRotF2C": 1,
           "recenterDelay": 260,
+          "twoStageRecovery": true,
+          "twoStageRecoveryPos": true,
+          "twoStageRecoveryRot": true,
           "vmPosTailMode": "fastEnd",
           "vmPosTailTimer": 120,
           "vmPosTailRatio": 0.7,
@@ -1441,7 +1689,7 @@ function buildFactoryPresets() {
           "pivotYawZ": 0,
           "pivotRollY": 0,
           "pivotRollZ": 0,
-          "sightHeight": 0.145,
+          "sightHeight": 0.07,
           "sightOffsetZ": 0,
           "viewmodelFov": 90,
           "barrelHeatColorLow": "#3d0600",
@@ -1518,7 +1766,50 @@ function buildFactoryPresets() {
           "decalWallSize": 0.16,
           "decalTargetScorch": 1,
           "decalTargetScorchRadius": 1,
-          "decalHeadSize": 0.1
+          "decalHeadSize": 0.1,
+          "targetInfiniteHp": false
+        },
+        "dummy": {
+          "dummyScale": 1,
+          "dummy1Preset": "无甲靶",
+          "dummy2Preset": "中甲靶",
+          "dummy3Preset": "重甲靶",
+          "dummyMaxHp": 100,
+          "dummyMaxStamina": 100,
+          "dummyBaseDamage": 30,
+          "dummyBaseStaminaDamage": 28,
+          "dummyImpulseScale": 1,
+          "dummyWholeBodyKnockbackMult": 0.35,
+          "dummyImpHead": 1.35,
+          "dummyImpUpperBody": 1,
+          "dummyImpLowerBody": 0.9,
+          "dummyImpUpperLimb": 0.75,
+          "dummyImpLowerLimb": 1.15,
+          "dummyMultHeadHp": 1.5,
+          "dummyMultHeadStam": 1.5,
+          "dummyMultNeckHp": 1.25,
+          "dummyMultNeckStam": 1.35,
+          "dummyMultUpperBodyHp": 1,
+          "dummyMultUpperBodyStam": 0.65,
+          "dummyMultLowerBodyHp": 0.9,
+          "dummyMultLowerBodyStam": 0.85,
+          "dummyMultUpperLimbHp": 0.65,
+          "dummyMultUpperLimbStam": 0.85,
+          "dummyMultLowerLimbHp": 0.85,
+          "dummyMultLowerLimbStam": 1.8,
+          "dummyArmor1HpRed": 0.2,
+          "dummyArmor1StamRed": 0.05,
+          "dummyArmor2HpRed": 0.35,
+          "dummyArmor2StamRed": 0.15,
+          "dummyArmor3HpRed": 0.65,
+          "dummyArmor3StamRed": 0.35,
+          "dummyPidKi": 12,
+          "dummyPidKd": 24,
+          "dummyPelvisSpring": 320,
+          "dummyPelvisDamp": 36,
+          "dummyStunExtMs": 600,
+          "dummyStaminaRegenDelayMs": 1800,
+          "dummyStaminaRegenRate": 65
         },
         "ui": {
           "panelSide": "right"
@@ -1556,11 +1847,11 @@ function buildFactoryPresets() {
           "spreadApproachA": 1,
           "spreadApproachB": 0,
           "spreadApproachC": 1,
-          "holoRingSize": 1.3,
-          "holoRingThickness": 16,
+          "holoRingSize": 1.4,
+          "holoRingThickness": 14,
           "holoDotSize": 1.5,
           "holoCrossMode": "center",
-          "holoCrossLength": 16,
+          "holoCrossLength": 56,
           "useModelReticle": true,
           "showImpactPoint": true,
           "showCenterCross": true
@@ -1646,6 +1937,9 @@ function buildFactoryPresets() {
           "envelopeApproachRotF2B": 0,
           "envelopeApproachRotF2C": 1,
           "recenterDelay": 300,
+          "twoStageRecovery": true,
+          "twoStageRecoveryPos": true,
+          "twoStageRecoveryRot": true,
           "vmPosTailMode": "fastEnd",
           "vmPosTailTimer": 120,
           "vmPosTailRatio": 0.7,
@@ -1665,7 +1959,7 @@ function buildFactoryPresets() {
           "pivotYawZ": 0,
           "pivotRollY": 0,
           "pivotRollZ": 0,
-          "sightHeight": 0.145,
+          "sightHeight": 0.07,
           "sightOffsetZ": 0,
           "viewmodelFov": 90,
           "fovPunch": 0.65,
@@ -1743,7 +2037,50 @@ function buildFactoryPresets() {
           "decalWallSize": 0.16,
           "decalTargetScorch": 1,
           "decalTargetScorchRadius": 1,
-          "decalHeadSize": 0.1
+          "decalHeadSize": 0.1,
+          "targetInfiniteHp": false
+        },
+        "dummy": {
+          "dummyScale": 1,
+          "dummy1Preset": "无甲靶",
+          "dummy2Preset": "中甲靶",
+          "dummy3Preset": "重甲靶",
+          "dummyMaxHp": 100,
+          "dummyMaxStamina": 100,
+          "dummyBaseDamage": 30,
+          "dummyBaseStaminaDamage": 28,
+          "dummyImpulseScale": 1,
+          "dummyWholeBodyKnockbackMult": 0.35,
+          "dummyImpHead": 1.35,
+          "dummyImpUpperBody": 1,
+          "dummyImpLowerBody": 0.9,
+          "dummyImpUpperLimb": 0.75,
+          "dummyImpLowerLimb": 1.15,
+          "dummyMultHeadHp": 1.5,
+          "dummyMultHeadStam": 1.5,
+          "dummyMultNeckHp": 1.25,
+          "dummyMultNeckStam": 1.35,
+          "dummyMultUpperBodyHp": 1,
+          "dummyMultUpperBodyStam": 0.65,
+          "dummyMultLowerBodyHp": 0.9,
+          "dummyMultLowerBodyStam": 0.85,
+          "dummyMultUpperLimbHp": 0.65,
+          "dummyMultUpperLimbStam": 0.85,
+          "dummyMultLowerLimbHp": 0.85,
+          "dummyMultLowerLimbStam": 1.8,
+          "dummyArmor1HpRed": 0.2,
+          "dummyArmor1StamRed": 0.05,
+          "dummyArmor2HpRed": 0.35,
+          "dummyArmor2StamRed": 0.15,
+          "dummyArmor3HpRed": 0.65,
+          "dummyArmor3StamRed": 0.35,
+          "dummyPidKi": 12,
+          "dummyPidKd": 24,
+          "dummyPelvisSpring": 320,
+          "dummyPelvisDamp": 36,
+          "dummyStunExtMs": 600,
+          "dummyStaminaRegenDelayMs": 1800,
+          "dummyStaminaRegenRate": 65
         },
         "ui": {
           "panelSide": "right"
@@ -1779,11 +2116,11 @@ function buildFactoryPresets() {
           "spreadApproachA": 1,
           "spreadApproachB": 0,
           "spreadApproachC": 1,
-          "holoRingSize": 1.3,
-          "holoRingThickness": 16,
+          "holoRingSize": 1.4,
+          "holoRingThickness": 14,
           "holoDotSize": 1.5,
           "holoCrossMode": "center",
-          "holoCrossLength": 16,
+          "holoCrossLength": 56,
           "useModelReticle": true,
           "showImpactPoint": true,
           "showCenterCross": true
@@ -1901,6 +2238,9 @@ function buildFactoryPresets() {
           "envelopeApproachRotF2B": 0,
           "envelopeApproachRotF2C": 1,
           "recenterDelay": 300,
+          "twoStageRecovery": true,
+          "twoStageRecoveryPos": true,
+          "twoStageRecoveryRot": true,
           "vmPosTailMode": "fastEnd",
           "vmPosTailTimer": 120,
           "vmPosTailRatio": 0.7,
@@ -1920,7 +2260,7 @@ function buildFactoryPresets() {
           "pivotYawZ": 0,
           "pivotRollY": 0,
           "pivotRollZ": 0,
-          "sightHeight": 0.145,
+          "sightHeight": 0.07,
           "sightOffsetZ": 0,
           "viewmodelFov": 90,
           "fovPunch": 1.7,
@@ -1998,7 +2338,50 @@ function buildFactoryPresets() {
           "decalWallSize": 0.16,
           "decalTargetScorch": 1,
           "decalTargetScorchRadius": 1,
-          "decalHeadSize": 0.1
+          "decalHeadSize": 0.1,
+          "targetInfiniteHp": false
+        },
+        "dummy": {
+          "dummyScale": 1,
+          "dummy1Preset": "无甲靶",
+          "dummy2Preset": "中甲靶",
+          "dummy3Preset": "重甲靶",
+          "dummyMaxHp": 100,
+          "dummyMaxStamina": 100,
+          "dummyBaseDamage": 30,
+          "dummyBaseStaminaDamage": 28,
+          "dummyImpulseScale": 1,
+          "dummyWholeBodyKnockbackMult": 0.35,
+          "dummyImpHead": 1.35,
+          "dummyImpUpperBody": 1,
+          "dummyImpLowerBody": 0.9,
+          "dummyImpUpperLimb": 0.75,
+          "dummyImpLowerLimb": 1.15,
+          "dummyMultHeadHp": 1.5,
+          "dummyMultHeadStam": 1.5,
+          "dummyMultNeckHp": 1.25,
+          "dummyMultNeckStam": 1.35,
+          "dummyMultUpperBodyHp": 1,
+          "dummyMultUpperBodyStam": 0.65,
+          "dummyMultLowerBodyHp": 0.9,
+          "dummyMultLowerBodyStam": 0.85,
+          "dummyMultUpperLimbHp": 0.65,
+          "dummyMultUpperLimbStam": 0.85,
+          "dummyMultLowerLimbHp": 0.85,
+          "dummyMultLowerLimbStam": 1.8,
+          "dummyArmor1HpRed": 0.2,
+          "dummyArmor1StamRed": 0.05,
+          "dummyArmor2HpRed": 0.35,
+          "dummyArmor2StamRed": 0.15,
+          "dummyArmor3HpRed": 0.65,
+          "dummyArmor3StamRed": 0.35,
+          "dummyPidKi": 12,
+          "dummyPidKd": 24,
+          "dummyPelvisSpring": 320,
+          "dummyPelvisDamp": 36,
+          "dummyStunExtMs": 600,
+          "dummyStaminaRegenDelayMs": 1800,
+          "dummyStaminaRegenRate": 65
         },
         "ui": {
           "panelSide": "right"
@@ -2042,6 +2425,25 @@ function mergeSavedConfig(target, source) {
           }))
           .sort((a, b) => a.t - b.t);
         if (cleaned.length) target[key] = cleaned;
+      }
+      continue;
+    }
+    if (key === 'dummyLoadouts') {
+      if (saved && typeof saved === 'object' && !Array.isArray(saved)) {
+        for (const [lname, lval] of Object.entries(saved)) {
+          if (lval && typeof lval === 'object' && !Array.isArray(lval)) {
+            target[key][lname] = {
+              maxHp: Number.isFinite(lval.maxHp) ? lval.maxHp : 100,
+              maxStamina: Number.isFinite(lval.maxStamina) ? lval.maxStamina : 100,
+              armorHead: Number.isFinite(lval.armorHead) ? lval.armorHead : 0,
+              armorNeck: Number.isFinite(lval.armorNeck) ? lval.armorNeck : 0,
+              armorUpperBody: Number.isFinite(lval.armorUpperBody) ? lval.armorUpperBody : 0,
+              armorLowerBody: Number.isFinite(lval.armorLowerBody) ? lval.armorLowerBody : 0,
+              armorUpperLimb: Number.isFinite(lval.armorUpperLimb) ? lval.armorUpperLimb : 0,
+              armorLowerLimb: Number.isFinite(lval.armorLowerLimb) ? lval.armorLowerLimb : 0
+            };
+          }
+        }
       }
       continue;
     }
@@ -2445,12 +2847,18 @@ function createTarget(x, z) {
     hitCount: 0,
     flinchPitch: 0,
     flinchPitchVel: 0,
+    flinchRoll: 0,
+    flinchRollVel: 0,
     flinchYaw: 0,
     flinchYawVel: 0,
     headPitch: 0,
     headPitchVel: 0,
+    headRoll: 0,
+    headRollVel: 0,
     knockAngle: 0,
     knockVel: 0,
+    knockDirX: 0,
+    knockDirZ: -1,
     flashIntensity: 0,
     flashColor: 0xc8d2de
   };
@@ -2530,22 +2938,49 @@ function resetAllTargetsCombat() {
     t.hitCount = 0;
     t.knockAngle = 0;
     t.knockVel = 0;
+    t.knockDirX = 0;
+    t.knockDirZ = -1;
+    t.flinchPitch = 0;
+    t.flinchPitchVel = 0;
+    t.flinchRoll = 0;
+    t.flinchRollVel = 0;
+    t.headPitch = 0;
+    t.headPitchVel = 0;
+    t.headRoll = 0;
+    t.headRollVel = 0;
   }
 }
 
 const _targetLocalHit = new THREE.Vector3();
-function onTargetHit(targetEntry, isHead, hitPoint) {
+function onTargetHit(targetEntry, isHead, hitPoint, rayDir) {
   if (!targetEntry) return { isHead, isArmor: false, isArmorBreak: false, isKill: false, ttkMs: 0, hits: 0 };
+
+  // 计算实际水平入射方向 (dirX, dirZ)：+X 为右、+Z 为朝向玩家
+  let dirX = 0;
+  let dirZ = -1;
+  if (rayDir) {
+    const hLen = Math.hypot(rayDir.x, rayDir.z);
+    if (hLen > 1e-4) {
+      dirX = rayDir.x / hLen;
+      dirZ = rayDir.z / hLen;
+    }
+  }
 
   const flinchScale = THREE.MathUtils.clamp(CONFIG.impact.targetFlinchScale ?? 1.0, 0, 2.5);
   if (hitPoint && flinchScale > 0) {
     _targetLocalHit.copy(hitPoint);
     targetEntry.pivotGroup.worldToLocal(_targetLocalHit);
-    const yawTorque = THREE.MathUtils.clamp(-_targetLocalHit.x * 2.2, -0.8, 0.8);
-    targetEntry.flinchPitchVel += (isHead ? 2.4 : 3.2) * flinchScale;
+    // 偏心扭转力矩：r × F 的 Y 分量 = r.z * dirX - r.x * dirZ
+    const yawTorque = THREE.MathUtils.clamp((_targetLocalHit.z * dirX - _targetLocalHit.x * dirZ) * 2.2, -0.9, 0.9);
+    const bodyKick = (isHead ? 2.6 : 3.6) * flinchScale;
+    // 右手定则：+rotX 将 +Y 倾倒向 +Z；-rotZ 将 +Y 倾倒向 +X
+    targetEntry.flinchPitchVel += dirZ * bodyKick;
+    targetEntry.flinchRollVel += -dirX * bodyKick;
     targetEntry.flinchYawVel += yawTorque * 3.8 * flinchScale;
     if (isHead) {
-      targetEntry.headPitchVel += 6.5 * flinchScale;
+      const headKick = 6.5 * flinchScale;
+      targetEntry.headPitchVel += dirZ * headKick;
+      targetEntry.headRollVel += -dirX * headKick;
     }
   }
 
@@ -2555,7 +2990,8 @@ function onTargetHit(targetEntry, isHead, hitPoint) {
   let ttkMs = 0;
   let hits = 0;
 
-  if (CONFIG.impact.targetCombatEnabled && targetEntry.state === 'alive') {
+  const infiniteHp = !!CONFIG.impact.targetInfiniteHp;
+  if (CONFIG.impact.targetCombatEnabled && !infiniteHp && targetEntry.state === 'alive') {
     const now = performance.now();
     if (targetEntry.hitCount === 0) targetEntry.firstHitTime = now;
     targetEntry.hitCount += 1;
@@ -2583,6 +3019,8 @@ function onTargetHit(targetEntry, isHead, hitPoint) {
       ttkMs = Math.max(0, Math.round(now - targetEntry.firstHitTime));
       targetEntry.state = 'down';
       targetEntry.downTimer = THREE.MathUtils.clamp((CONFIG.impact.targetRespawnMs ?? 1500) / 1000, 0.3, 6.0);
+      targetEntry.knockDirX = dirX;
+      targetEntry.knockDirZ = dirZ;
       targetEntry.knockVel = 7.5;
     }
   }
@@ -2607,23 +3045,33 @@ function onTargetHit(targetEntry, isHead, hitPoint) {
 
 function updateTargets(dt) {
   const halfPi = Math.PI * 0.5;
+  const kRight = THREE.MathUtils.clamp(CONFIG.impact.targetRightingStiffness ?? 180, 40, 400);
+  const dRight = THREE.MathUtils.clamp(CONFIG.impact.targetRightingDamping ?? 22, 4, 60);
   for (const t of targets) {
-    // 二阶弹簧：躯干后仰
-    const pAcc = -180 * t.flinchPitch - 22 * t.flinchPitchVel;
+    // 二阶回正弹簧 + 阻尼：沿实际受击方向双轴（X/Z）倾倒与回正
+    const pAcc = -kRight * t.flinchPitch - dRight * t.flinchPitchVel;
     t.flinchPitchVel += pAcc * dt;
-    t.flinchPitch += t.flinchPitchVel * dt;
+    t.flinchPitch = THREE.MathUtils.clamp(t.flinchPitch + t.flinchPitchVel * dt, -1.25, 1.25);
+
+    const rAcc = -kRight * t.flinchRoll - dRight * t.flinchRollVel;
+    t.flinchRollVel += rAcc * dt;
+    t.flinchRoll = THREE.MathUtils.clamp(t.flinchRoll + t.flinchRollVel * dt, -1.25, 1.25);
 
     // 二阶弹簧：偏心扭转
-    const yAcc = -150 * t.flinchYaw - 19 * t.flinchYawVel;
+    const yAcc = -(kRight * 0.85) * t.flinchYaw - (dRight * 0.85) * t.flinchYawVel;
     t.flinchYawVel += yAcc * dt;
     t.flinchYaw += t.flinchYawVel * dt;
 
-    // 二阶弹簧：头部独立受击
-    const hAcc = -260 * t.headPitch - 24 * t.headPitchVel;
-    t.headPitchVel += hAcc * dt;
+    // 二阶弹簧：头部独立双轴受击
+    const hPAcc = -(kRight * 1.45) * t.headPitch - (dRight * 1.1) * t.headPitchVel;
+    t.headPitchVel += hPAcc * dt;
     t.headPitch += t.headPitchVel * dt;
 
-    // 击倒与弹簧复位状态机
+    const hRAcc = -(kRight * 1.45) * t.headRoll - (dRight * 1.1) * t.headRollVel;
+    t.headRollVel += hRAcc * dt;
+    t.headRoll += t.headRollVel * dt;
+
+    // 击倒与阻尼弹簧复位状态机
     if (t.state === 'down') {
       if (t.knockAngle < halfPi) {
         t.knockVel += 22 * dt;
@@ -2646,7 +3094,7 @@ function updateTargets(dt) {
         t.knockVel = -6.5;
       }
     } else if (t.state === 'rising') {
-      const kAcc = -140 * t.knockAngle - 16 * t.knockVel;
+      const kAcc = -(kRight * 0.8) * t.knockAngle - (dRight * 0.85) * t.knockVel;
       t.knockVel += kAcc * dt;
       t.knockAngle += t.knockVel * dt;
       if (Math.abs(t.knockAngle) < 0.005 && Math.abs(t.knockVel) < 0.05) {
@@ -2662,9 +3110,11 @@ function updateTargets(dt) {
       }
     }
 
-    t.pivotGroup.rotation.x = -(t.flinchPitch + t.knockAngle);
+    t.pivotGroup.rotation.x = t.flinchPitch + t.knockAngle * t.knockDirZ;
+    t.pivotGroup.rotation.z = t.flinchRoll - t.knockAngle * t.knockDirX;
     t.pivotGroup.rotation.y = t.flinchYaw;
-    t.headPivot.rotation.x = -t.headPitch;
+    t.headPivot.rotation.x = t.headPitch;
+    t.headPivot.rotation.z = t.headRoll;
 
     if (t.flashIntensity > 0.001) {
       t.flashIntensity *= Math.exp(-22 * dt);
@@ -2702,6 +3152,1214 @@ function updateMovingTargets(dt) {
     t.phase += dt * t.speed * t.speedMult;
     t.group.position.x = t.baseX + Math.sin(t.phase) * t.amplitude;
     t.group.updateMatrixWorld(true);
+  }
+}
+
+/* ---------------- 布娃娃假人靶子 (Active Ragdoll Dummies) ---------------- */
+function setSteelTargetsVisible(visible) {
+  const v = !!visible;
+  for (const t of targets) {
+    t.group.visible = v;
+    if (t.body) t.body.visible = v;
+    if (t.head) t.head.visible = v;
+  }
+  for (const t of movingTargets) {
+    t.group.visible = v;
+    if (t.targetEntry) {
+      if (t.targetEntry.body) t.targetEntry.body.visible = v;
+      if (t.targetEntry.head) t.targetEntry.head.visible = v;
+    }
+  }
+}
+
+const DUMMY_ZONE_MULT = {
+  head:      { hp: 1.5,  stamina: 1.5 },
+  body:      { hp: 1.0,  stamina: 0.65 },
+  upperLimb: { hp: 0.65, stamina: 0.85 },
+  lowerLimb: { hp: 0.85, stamina: 1.8 }
+};
+
+const DUMMY_ARMOR_TABLE = [
+  { hpRed: 0.0,  stamRed: 0.0,  color: 0x000000, emissive: 0x000000, trim: 0x000000 }, // 0: 无甲
+  { hpRed: 0.20, stamRed: 0.05, color: 0x6d8eb5, emissive: 0x0c1826, trim: 0x9fc2ea }, // 1: 浅灰蓝轻甲
+  { hpRed: 0.35, stamRed: 0.15, color: 0x3b6856, emissive: 0x091c15, trim: 0x68ad91 }, // 2: 战术深青/橄榄中甲
+  { hpRed: 0.65, stamRed: 0.35, color: 0x20242c, emissive: 0x1a1305, trim: 0xe5a93b }  // 3: 深炭黑重甲 + 金色饰边
+];
+
+const cannonWorld = new CANNON.World({
+  gravity: new CANNON.Vec3(0, -9.82, 0)
+});
+cannonWorld.broadphase = new CANNON.SAPBroadphase(cannonWorld);
+cannonWorld.solver.iterations = 12;
+cannonWorld.defaultContactMaterial.friction = 0.5;
+cannonWorld.defaultContactMaterial.restitution = 0.05;
+
+const cannonGroundBody = new CANNON.Body({
+  mass: 0,
+  shape: new CANNON.Plane(),
+  collisionFilterGroup: 1,
+  collisionFilterMask: 2
+});
+cannonGroundBody.quaternion.setFromEuler(-Math.PI / 2, 0, 0);
+cannonWorld.addBody(cannonGroundBody);
+
+const dummies = [];
+const dummyBarsLayer = document.getElementById('dummy-bars-layer');
+let xbotBaseScene = null;
+
+const dummyInvisibleHitMat = new THREE.MeshBasicMaterial({
+  transparent: true,
+  opacity: 0,
+  depthWrite: false,
+  colorWrite: false
+});
+const dummyHitboxDebugMat = new THREE.MeshBasicMaterial({
+  color: 0x38e8ff,
+  wireframe: true,
+  transparent: true,
+  opacity: 0.55,
+  depthWrite: false
+});
+
+function getDummyZoneMult(hitZone) {
+  const d = CONFIG.dummy || DEFAULT_CONFIG.dummy;
+  if (hitZone === 'head') return { hp: d.dummyMultHeadHp ?? 1.5, stamina: d.dummyMultHeadStam ?? 1.5 };
+  if (hitZone === 'neck') return { hp: d.dummyMultNeckHp ?? 1.25, stamina: d.dummyMultNeckStam ?? 1.35 };
+  if (hitZone === 'upperBody') return { hp: d.dummyMultUpperBodyHp ?? 1.0, stamina: d.dummyMultUpperBodyStam ?? 0.65 };
+  if (hitZone === 'lowerBody') return { hp: d.dummyMultLowerBodyHp ?? 0.9, stamina: d.dummyMultLowerBodyStam ?? 0.85 };
+  if (hitZone === 'upperLimb') return { hp: d.dummyMultUpperLimbHp ?? 0.65, stamina: d.dummyMultUpperLimbStam ?? 0.85 };
+  if (hitZone === 'lowerLimb') return { hp: d.dummyMultLowerLimbHp ?? 0.85, stamina: d.dummyMultLowerLimbStam ?? 1.8 };
+  return { hp: d.dummyMultUpperBodyHp ?? 1.0, stamina: d.dummyMultUpperBodyStam ?? 0.65 };
+}
+
+function getDummyImpulseMult(hitZone) {
+  const d = CONFIG.dummy || DEFAULT_CONFIG.dummy;
+  if (hitZone === 'head') return d.dummyImpHead ?? 1.35;
+  if (hitZone === 'neck') return d.dummyImpNeck ?? 1.20;
+  if (hitZone === 'upperBody') return d.dummyImpUpperBody ?? 1.00;
+  if (hitZone === 'lowerBody') return d.dummyImpLowerBody ?? 0.90;
+  if (hitZone === 'upperLimb') return d.dummyImpUpperLimb ?? 0.75;
+  if (hitZone === 'lowerLimb') return d.dummyImpLowerLimb ?? 1.15;
+  return 1.0;
+}
+
+function getDummyArmorReduction(armorLv) {
+  const d = CONFIG.dummy || DEFAULT_CONFIG.dummy;
+  if (armorLv === 1) return { hpRed: THREE.MathUtils.clamp(d.dummyArmor1HpRed ?? 0.20, 0, 0.95), stamRed: THREE.MathUtils.clamp(d.dummyArmor1StamRed ?? 0.05, 0, 0.95) };
+  if (armorLv === 2) return { hpRed: THREE.MathUtils.clamp(d.dummyArmor2HpRed ?? 0.35, 0, 0.95), stamRed: THREE.MathUtils.clamp(d.dummyArmor2StamRed ?? 0.15, 0, 0.95) };
+  if (armorLv === 3) return { hpRed: THREE.MathUtils.clamp(d.dummyArmor3HpRed ?? 0.65, 0, 0.95), stamRed: THREE.MathUtils.clamp(d.dummyArmor3StamRed ?? 0.35, 0, 0.95) };
+  return { hpRed: 0, stamRed: 0 };
+}
+
+// 16 个略大于肢体的胶囊碰撞箱定义（含头、脖子、上半身、下半身、大臂/小臂/手、大腿/小腿/脚）
+const DUMMY_HITBOX_SPECS = [
+  { id: 'head',      part: 'head',      zone: 'head',      r: 0.13,  len: 0.08, sx: 1.0,  sy: 1.0, sz: 1.05, localPos: [0, 0.01, 0],      localRot: [0, 0, 0],           boneA: 'mixamorigHead',          boneB: 'mixamorigHeadTop_End',    boneExt: 0.14 },
+  { id: 'neck',      part: 'torso',     zone: 'neck',      r: 0.078, len: 0.06, sx: 1.0,  sy: 1.0, sz: 1.0,  localPos: [0, 0.225, 0],     localRot: [0, 0, 0],           boneA: 'mixamorigNeck',          boneB: 'mixamorigHead',           boneExt: 0.0 },
+  { id: 'torso',     part: 'torso',     zone: 'upperBody', r: 0.195, len: 0.15, sx: 1.05, sy: 1.0, sz: 0.78, localPos: [0, 0.01, 0],      localRot: [0, 0, 0],           boneA: 'mixamorigSpine1',        boneB: 'mixamorigNeck',           boneExt: 0.0 },
+  { id: 'pelvis',    part: 'pelvis',    zone: 'lowerBody', r: 0.16,  len: 0.07, sx: 1.05, sy: 1.0, sz: 0.78, localPos: [0, 0.0, 0],       localRot: [0, 0, 0],           boneA: 'mixamorigHips',          boneB: 'mixamorigSpine1',         boneExt: 0.0 },
+  { id: 'upperArmL', part: 'upperArmL', zone: 'upperLimb', r: 0.07,  len: 0.18, sx: 1.0,  sy: 1.0, sz: 1.0,  localPos: [0, 0.0, 0],       localRot: [0, 0, 0],           boneA: 'mixamorigRightArm',      boneB: 'mixamorigRightForeArm',   boneExt: 0.0 },
+  { id: 'lowerArmL', part: 'lowerArmL', zone: 'upperLimb', r: 0.062, len: 0.17, sx: 1.0,  sy: 1.0, sz: 1.0,  localPos: [0, 0.025, 0],     localRot: [0, 0, 0],           boneA: 'mixamorigRightForeArm',  boneB: 'mixamorigRightHand',      boneExt: 0.0 },
+  { id: 'handL',     part: 'lowerArmL', zone: 'upperLimb', r: 0.065, len: 0.06, sx: 1.0,  sy: 1.0, sz: 1.0,  localPos: [0, -0.115, 0.01], localRot: [0, 0, 0],           boneA: 'mixamorigRightHand',     boneB: 'mixamorigRightHandMiddle1', boneExt: 0.07 },
+  { id: 'upperArmR', part: 'upperArmR', zone: 'upperLimb', r: 0.07,  len: 0.18, sx: 1.0,  sy: 1.0, sz: 1.0,  localPos: [0, 0.0, 0],       localRot: [0, 0, 0],           boneA: 'mixamorigLeftArm',       boneB: 'mixamorigLeftForeArm',    boneExt: 0.0 },
+  { id: 'lowerArmR', part: 'lowerArmR', zone: 'upperLimb', r: 0.062, len: 0.17, sx: 1.0,  sy: 1.0, sz: 1.0,  localPos: [0, 0.025, 0],     localRot: [0, 0, 0],           boneA: 'mixamorigLeftForeArm',   boneB: 'mixamorigLeftHand',       boneExt: 0.0 },
+  { id: 'handR',     part: 'lowerArmR', zone: 'upperLimb', r: 0.065, len: 0.06, sx: 1.0,  sy: 1.0, sz: 1.0,  localPos: [0, -0.115, 0.01], localRot: [0, 0, 0],           boneA: 'mixamorigLeftHand',      boneB: 'mixamorigLeftHandMiddle1', boneExt: 0.07 },
+  { id: 'upperLegL', part: 'upperLegL', zone: 'lowerLimb', r: 0.092, len: 0.27, sx: 1.0,  sy: 1.0, sz: 1.0,  localPos: [0, 0.0, 0],       localRot: [0, 0, 0],           boneA: 'mixamorigRightUpLeg',    boneB: 'mixamorigRightLeg',       boneExt: 0.0 },
+  { id: 'lowerLegL', part: 'lowerLegL', zone: 'lowerLimb', r: 0.078, len: 0.25, sx: 1.0,  sy: 1.0, sz: 1.0,  localPos: [0, 0.04, 0],      localRot: [0, 0, 0],           boneA: 'mixamorigRightLeg',      boneB: 'mixamorigRightFoot',      boneExt: 0.0 },
+  { id: 'footL',     part: 'lowerLegL', zone: 'lowerLimb', r: 0.068, len: 0.11, sx: 1.0,  sy: 1.0, sz: 1.0,  localPos: [0, -0.18, 0.03],  localRot: [Math.PI / 2, 0, 0], boneA: 'mixamorigRightFoot',     boneB: 'mixamorigRightToeBase',   boneExt: 0.06 },
+  { id: 'upperLegR', part: 'upperLegR', zone: 'lowerLimb', r: 0.092, len: 0.27, sx: 1.0,  sy: 1.0, sz: 1.0,  localPos: [0, 0.0, 0],       localRot: [0, 0, 0],           boneA: 'mixamorigLeftUpLeg',     boneB: 'mixamorigLeftLeg',        boneExt: 0.0 },
+  { id: 'lowerLegR', part: 'lowerLegR', zone: 'lowerLimb', r: 0.078, len: 0.25, sx: 1.0,  sy: 1.0, sz: 1.0,  localPos: [0, 0.04, 0],      localRot: [0, 0, 0],           boneA: 'mixamorigLeftLeg',       boneB: 'mixamorigLeftFoot',       boneExt: 0.0 },
+  { id: 'footR',     part: 'lowerLegR', zone: 'lowerLimb', r: 0.068, len: 0.11, sx: 1.0,  sy: 1.0, sz: 1.0,  localPos: [0, -0.18, 0.03],  localRot: [Math.PI / 2, 0, 0], boneA: 'mixamorigLeftFoot',      boneB: 'mixamorigLeftToeBase',    boneExt: 0.06 }
+];
+
+const dummyJointDarkMat = new THREE.MeshStandardMaterial({
+  color: 0x252a33,
+  roughness: 0.38,
+  metalness: 0.55
+});
+const dummyVisorMat = new THREE.MeshStandardMaterial({
+  color: 0x1e232b,
+  roughness: 0.26,
+  metalness: 0.62
+});
+const dummyAccentRedMat = new THREE.MeshStandardMaterial({
+  color: 0xd94836,
+  emissive: 0x3a0c06,
+  roughness: 0.4,
+  metalness: 0.15
+});
+const dummyAccentAmberMat = new THREE.MeshStandardMaterial({
+  color: 0xe69d28,
+  emissive: 0x331f04,
+  roughness: 0.42,
+  metalness: 0.15
+});
+
+const DUMMY_CUSTOM_LIVE_KEY = '面板当前配置';
+
+function getDummyLoadoutOptions() {
+  const d = CONFIG.dummy || DEFAULT_CONFIG.dummy;
+  const keys = Object.keys((d && d.dummyLoadouts) || {});
+  return [DUMMY_CUSTOM_LIVE_KEY, ...keys];
+}
+
+function getDummyPresetName(dummyEntry) {
+  const d = CONFIG.dummy || DEFAULT_CONFIG.dummy;
+  if (!dummyEntry || dummyEntry.index == null) return DUMMY_CUSTOM_LIVE_KEY;
+  const key = `dummy${dummyEntry.index + 1}Preset`;
+  return d[key] || DUMMY_CUSTOM_LIVE_KEY;
+}
+
+function getDummyLoadout(dummyEntry) {
+  const d = CONFIG.dummy || DEFAULT_CONFIG.dummy;
+  const pname = getDummyPresetName(dummyEntry);
+  if (!pname || pname === DUMMY_CUSTOM_LIVE_KEY) return null;
+  return (d.dummyLoadouts && d.dummyLoadouts[pname]) || null;
+}
+
+function getDummyMaxStats(dummyEntry) {
+  const d = CONFIG.dummy || DEFAULT_CONFIG.dummy;
+  const lo = getDummyLoadout(dummyEntry);
+  return {
+    maxHp: Math.max(10, (lo && Number.isFinite(lo.maxHp)) ? lo.maxHp : (d.dummyMaxHp ?? 100)),
+    maxStamina: Math.max(10, (lo && Number.isFinite(lo.maxStamina)) ? lo.maxStamina : (d.dummyMaxStamina ?? 100))
+  };
+}
+
+function getDummyArmorLevel(hitZone, dummyEntry) {
+  const d = CONFIG.dummy || DEFAULT_CONFIG.dummy;
+  const lo = getDummyLoadout(dummyEntry);
+  if (lo) {
+    if (hitZone === 'head') return THREE.MathUtils.clamp(Math.round(lo.armorHead ?? 0), 0, 3);
+    if (hitZone === 'neck') return THREE.MathUtils.clamp(Math.round(lo.armorNeck ?? 0), 0, 3);
+    if (hitZone === 'upperBody') return THREE.MathUtils.clamp(Math.round(lo.armorUpperBody ?? 0), 0, 3);
+    if (hitZone === 'lowerBody') return THREE.MathUtils.clamp(Math.round(lo.armorLowerBody ?? 0), 0, 3);
+    if (hitZone === 'upperLimb') return THREE.MathUtils.clamp(Math.round(lo.armorUpperLimb ?? 0), 0, 3);
+    if (hitZone === 'lowerLimb') return THREE.MathUtils.clamp(Math.round(lo.armorLowerLimb ?? 0), 0, 3);
+    return 0;
+  }
+  if (hitZone === 'head') return THREE.MathUtils.clamp(Math.round(d.dummyArmorHead ?? 0), 0, 3);
+  if (hitZone === 'neck') return THREE.MathUtils.clamp(Math.round(d.dummyArmorNeck ?? 0), 0, 3);
+  if (hitZone === 'upperBody') return THREE.MathUtils.clamp(Math.round(d.dummyArmorUpperBody ?? 1), 0, 3);
+  if (hitZone === 'lowerBody') return THREE.MathUtils.clamp(Math.round(d.dummyArmorLowerBody ?? 0), 0, 3);
+  if (hitZone === 'upperLimb') return THREE.MathUtils.clamp(Math.round(d.dummyArmorUpperLimb ?? 0), 0, 3);
+  if (hitZone === 'lowerLimb') return THREE.MathUtils.clamp(Math.round(d.dummyArmorLowerLimb ?? 0), 0, 3);
+  return 0;
+}
+
+function buildDummyPartVisuals(name, shellMat, neckMat) {
+  const group = new THREE.Group();
+  const hitMeshes = [];
+  const decorMeshes = [];
+
+  const addHit = (geo, mat, px = 0, py = 0, pz = 0, sx = 1, sy = 1, sz = 1, rx = 0, ry = 0, rz = 0) => {
+    const m = new THREE.Mesh(geo, mat);
+    m.position.set(px, py, pz);
+    m.scale.set(sx, sy, sz);
+    if (rx || ry || rz) m.rotation.set(rx, ry, rz);
+    m.castShadow = true;
+    m.receiveShadow = true;
+    group.add(m);
+    hitMeshes.push(m);
+    return m;
+  };
+  const addDecor = (geo, mat, px = 0, py = 0, pz = 0, sx = 1, sy = 1, sz = 1, rx = 0, ry = 0, rz = 0) => {
+    const m = new THREE.Mesh(geo, mat);
+    m.position.set(px, py, pz);
+    m.scale.set(sx, sy, sz);
+    if (rx || ry || rz) m.rotation.set(rx, ry, rz);
+    m.castShadow = true;
+    m.receiveShadow = true;
+    group.add(m);
+    decorMeshes.push(m);
+    return m;
+  };
+
+  if (name === 'head') {
+    addHit(new THREE.CapsuleGeometry(0.09, 0.055, 8, 16), shellMat, 0, 0.005, 0, 0.96, 1.0, 1.05);
+    addHit(new THREE.BoxGeometry(0.154, 0.038, 0.036), dummyVisorMat, 0, 0.018, 0.082);
+    addDecor(new THREE.BoxGeometry(0.052, 0.012, 0.008), dummyAccentRedMat, 0, 0.018, 0.101);
+    addDecor(new THREE.CylinderGeometry(0.03, 0.03, 0.024, 10), dummyJointDarkMat, -0.09, 0.005, 0, 1, 1, 1, 0, 0, Math.PI / 2);
+    addDecor(new THREE.CylinderGeometry(0.03, 0.03, 0.024, 10), dummyJointDarkMat,  0.09, 0.005, 0, 1, 1, 1, 0, 0, Math.PI / 2);
+    addDecor(new THREE.SphereGeometry(0.042, 10, 8), dummyJointDarkMat, 0, -0.105, -0.005);
+  } else if (name === 'torso') {
+    addHit(new THREE.CylinderGeometry(0.168, 0.136, 0.25, 16), shellMat, 0, 0.08, 0, 1.0, 1.0, 0.62);
+    addHit(new THREE.CylinderGeometry(0.135, 0.126, 0.18, 14), shellMat, 0, -0.125, 0, 1.0, 1.0, 0.62);
+    addHit(new THREE.BoxGeometry(0.16, 0.19, 0.016), dummyJointDarkMat, 0, 0.08, 0.101);
+    addDecor(new THREE.CylinderGeometry(0.036, 0.036, 0.01, 14), dummyAccentAmberMat, 0, 0.09, 0.108, 1, 1, 1, Math.PI / 2, 0, 0);
+    addDecor(new THREE.SphereGeometry(0.048, 10, 8), dummyJointDarkMat, -0.19, 0.155, 0);
+    addDecor(new THREE.SphereGeometry(0.048, 10, 8), dummyJointDarkMat,  0.19, 0.155, 0);
+    // 独立脖子网格（使用独立 neckMat，支持换护甲颜色与受击闪烁）
+    addHit(new THREE.CylinderGeometry(0.05, 0.056, 0.085, 12), neckMat || shellMat, 0, 0.22, 0);
+  } else if (name === 'pelvis') {
+    addHit(new THREE.CylinderGeometry(0.132, 0.112, 0.17, 14), shellMat, 0, 0, 0, 1.0, 1.0, 0.66);
+    addDecor(new THREE.SphereGeometry(0.056, 10, 8), dummyJointDarkMat, 0, 0.09, 0);
+    addDecor(new THREE.SphereGeometry(0.048, 10, 8), dummyJointDarkMat, -0.10, -0.068, 0);
+    addDecor(new THREE.SphereGeometry(0.048, 10, 8), dummyJointDarkMat,  0.10, -0.068, 0);
+  } else if (name === 'upperArmL' || name === 'upperArmR') {
+    addHit(new THREE.CapsuleGeometry(0.045, 0.18, 6, 12), shellMat, 0, 0, 0);
+    addDecor(new THREE.SphereGeometry(0.04, 10, 8), dummyJointDarkMat, 0, -0.135, 0);
+  } else if (name === 'lowerArmL' || name === 'lowerArmR') {
+    addHit(new THREE.CapsuleGeometry(0.038, 0.165, 6, 12), shellMat, 0, 0.026, 0);
+    // 拳击握拳手部
+    addHit(new THREE.SphereGeometry(0.046, 10, 8), shellMat, 0, -0.115, 0.008, 0.92, 1.12, 0.92);
+  } else if (name === 'upperLegL' || name === 'upperLegR') {
+    addHit(new THREE.CapsuleGeometry(0.064, 0.29, 6, 14), shellMat, 0, 0, 0);
+    addDecor(new THREE.SphereGeometry(0.052, 10, 8), dummyJointDarkMat, 0, -0.21, 0);
+  } else if (name === 'lowerLegL' || name === 'lowerLegR') {
+    addHit(new THREE.CapsuleGeometry(0.051, 0.26, 6, 14), shellMat, 0, 0.038, 0);
+    addHit(new THREE.BoxGeometry(0.088, 0.086, 0.156), shellMat, 0, -0.182, 0.024);
+  }
+
+  return { group, hitMeshes, decorMeshes };
+}
+
+function createDummyPart(dummyEntry, spec) {
+  const { name, zone, pos, halfExtents, radius, mass, targetQuat } = spec;
+  const q0 = targetQuat ? targetQuat.clone() : new THREE.Quaternion();
+  const shape = radius
+    ? new CANNON.Sphere(radius)
+    : new CANNON.Box(new CANNON.Vec3(halfExtents[0], halfExtents[1], halfExtents[2]));
+  const body = new CANNON.Body({
+    mass,
+    shape,
+    position: new CANNON.Vec3(pos[0], pos[1], pos[2]),
+    quaternion: new CANNON.Quaternion(q0.x, q0.y, q0.z, q0.w),
+    linearDamping: 0.22,
+    angularDamping: 0.36,
+    collisionFilterGroup: 2,
+    collisionFilterMask: 3 // 1(地面) | 2(非相邻肢体自碰撞，相邻关节已设 collideConnected=false)
+  });
+  cannonWorld.addBody(body);
+
+  const baseColor =
+    zone === 'head' ? 0xd8c8b4 :
+    name === 'torso' ? 0xb8afa2 :
+    name === 'pelvis' ? 0x8f8a82 :
+    zone === 'upperLimb' ? 0x9aa2ad : 0x88919e;
+
+  const shellMat = new THREE.MeshStandardMaterial({
+    color: baseColor,
+    roughness: 0.52,
+    metalness: 0.12
+  });
+  const neckMat = name === 'torso'
+    ? new THREE.MeshStandardMaterial({ color: 0xcab8a3, roughness: 0.52, metalness: 0.12 })
+    : null;
+
+  const vis = buildDummyPartVisuals(name, shellMat, neckMat);
+  vis.group.position.set(pos[0], pos[1], pos[2]);
+  vis.group.quaternion.copy(q0);
+  scene.add(vis.group);
+  vis.group.updateMatrixWorld(true);
+
+  const partObj = {
+    name,
+    zone,
+    baseColor,
+    baseHalfExtents: halfExtents ? halfExtents.slice() : null,
+    baseRadius: radius || 0,
+    body,
+    group: vis.group,
+    shellMat,
+    neckMat,
+    hitMeshes: vis.hitMeshes,
+    hitMeshOrigMats: vis.hitMeshes.map((m) => m.material),
+    decorMeshes: vis.decorMeshes,
+    baseHomeOffset: new THREE.Vector3(pos[0] - dummyEntry.homeX, pos[1], pos[2] - dummyEntry.homeZ),
+    homeOffset: new THREE.Vector3(pos[0] - dummyEntry.homeX, pos[1], pos[2] - dummyEntry.homeZ),
+    targetQuat: q0,
+    intErr: new THREE.Vector3(),
+    flash: 0,
+    flinchTimer: 0
+  };
+
+  return partObj;
+}
+
+function connectDummyJoint(entry, bodyA, bodyB, pivotA, pivotB, limits) {
+  const c = new CANNON.PointToPointConstraint(
+    bodyA,
+    new CANNON.Vec3(pivotA[0], pivotA[1], pivotA[2]),
+    bodyB,
+    new CANNON.Vec3(pivotB[0], pivotB[1], pivotB[2]),
+    1e4
+  );
+  c.collideConnected = false;
+  cannonWorld.addConstraint(c);
+  if (limits) {
+    entry.joints.push({
+      constraint: c,
+      basePivotA: pivotA.slice(),
+      basePivotB: pivotB.slice(),
+      parentBody: bodyA,
+      childBody: bodyB,
+      ...limits
+    });
+  }
+}
+
+function createDummy(homeX, homeZ) {
+  const dCfg = CONFIG.dummy || DEFAULT_CONFIG.dummy;
+  const maxHp = dCfg.dummyMaxHp ?? 100;
+  const maxStam = dCfg.dummyMaxStamina ?? 100;
+
+  const entry = {
+    index: dummies.length,
+    homeX,
+    homeZ,
+    hp: maxHp,
+    stamina: maxStam,
+    state: 'alive', // 'alive' | 'stunned' | 'recovering' | 'dead'
+    pidGainScale: 1,
+    recoverTimer: 0,
+    stunTimer: 0,
+    stunDuration: 0,
+    stunChainCount: 0,
+    stunHits: 0,
+    deadTimer: 0,
+    lastDamageTime: -999,
+    firstHitTime: 0,
+    hitCount: 0,
+    parts: {},
+    partList: [],
+    joints: [],
+    hitboxes: [],
+    neckFlash: 0,
+    totalMass: 64.1,
+    xbotRoot: null,
+    xbotBoneOrder: null,
+    xbotHipsOffsetY: 0,
+    barEl: null
+  };
+
+  const initStats = getDummyMaxStats(entry);
+  entry.hp = initStats.maxHp;
+  entry.stamina = initStats.maxStamina;
+
+  // 双手一前一后稍稍分开的拳击防守站姿（左前手稍前探、右后手护下巴，左右自然错开不挤在一起）
+  const qUpL = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.85, 0.08, 0.10, 'XYZ'));
+  const qLoL = new THREE.Quaternion().setFromEuler(new THREE.Euler(-1.95, 0.05, 0.16, 'XYZ'));
+  const qUpR = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.42, -0.06, -0.14, 'XYZ'));
+  const qLoR = new THREE.Quaternion().setFromEuler(new THREE.Euler(-2.35, -0.05, -0.20, 'XYZ'));
+
+  const calcArmPos = (shX, shY, shZ, qUp, qLo) => {
+    const sh = new THREE.Vector3(shX, shY, shZ);
+    const upCenter = sh.clone().sub(new THREE.Vector3(0, 0.135, 0).applyQuaternion(qUp));
+    const elbow = upCenter.clone().add(new THREE.Vector3(0, -0.135, 0).applyQuaternion(qUp));
+    const loCenter = elbow.clone().sub(new THREE.Vector3(0, 0.145, 0).applyQuaternion(qLo));
+    return { up: [upCenter.x, upCenter.y, upCenter.z], lo: [loCenter.x, loCenter.y, loCenter.z] };
+  };
+  const armL = calcArmPos(homeX - 0.225, 1.405, homeZ, qUpL, qLoL);
+  const armR = calcArmPos(homeX + 0.225, 1.405, homeZ, qUpR, qLoR);
+
+  // 11 块刚体：靴底紧贴地面 y = 0.000，双手拳击防守姿势置胸前
+  const specs = [
+    { name: 'pelvis',    zone: 'lowerBody', pos: [homeX, 0.94, homeZ],         halfExtents: [0.135, 0.09, 0.088],  mass: 12 },
+    { name: 'torso',     zone: 'upperBody', pos: [homeX, 1.25, homeZ],         halfExtents: [0.165, 0.21, 0.10],   mass: 18 },
+    { name: 'head',      zone: 'head',      pos: [homeX, 1.59, homeZ],         radius: 0.11,                       mass: 4.5 },
+    { name: 'upperArmL', zone: 'upperLimb', pos: armL.up,                      halfExtents: [0.048, 0.135, 0.048], mass: 2.5, targetQuat: qUpL },
+    { name: 'lowerArmL', zone: 'upperLimb', pos: armL.lo,                      halfExtents: [0.042, 0.145, 0.042], mass: 1.8, targetQuat: qLoL },
+    { name: 'upperArmR', zone: 'upperLimb', pos: armR.up,                      halfExtents: [0.048, 0.135, 0.048], mass: 2.5, targetQuat: qUpR },
+    { name: 'lowerArmR', zone: 'upperLimb', pos: armR.lo,                      halfExtents: [0.042, 0.145, 0.042], mass: 1.8, targetQuat: qLoR },
+    { name: 'upperLegL', zone: 'lowerLimb', pos: [homeX - 0.10,  0.66, homeZ], halfExtents: [0.066, 0.21,  0.066], mass: 6.5 },
+    { name: 'lowerLegL', zone: 'lowerLimb', pos: [homeX - 0.10,  0.225, homeZ],halfExtents: [0.055, 0.225, 0.058], mass: 4.0 },
+    { name: 'upperLegR', zone: 'lowerLimb', pos: [homeX + 0.10,  0.66, homeZ], halfExtents: [0.066, 0.21,  0.066], mass: 6.5 },
+    { name: 'lowerLegR', zone: 'lowerLimb', pos: [homeX + 0.10,  0.225, homeZ],halfExtents: [0.055, 0.225, 0.058], mass: 4.0 }
+  ];
+
+  let totalMass = 0;
+  for (const s of specs) {
+    const p = createDummyPart(entry, s);
+    entry.parts[s.name] = p;
+    entry.partList.push(p);
+    totalMass += s.mass;
+  }
+  entry.totalMass = totalMass;
+
+  // 创建 16 个世界空间胶囊碰撞箱（含头、脖子、上半身、下半身、大小臂、手、大小腿、脚），持续精确跟随对应骨骼
+  const showHb = !!(dCfg.dummyShowHitboxes);
+  for (const hs of DUMMY_HITBOX_SPECS) {
+    const part = entry.parts[hs.part];
+    if (!part) continue;
+    const geo = new THREE.CapsuleGeometry(hs.r, hs.len, 6, 12);
+    const mesh = new THREE.Mesh(geo, showHb ? dummyHitboxDebugMat : dummyInvisibleHitMat);
+    mesh.scale.set(hs.sx, hs.sy, hs.sz);
+    mesh.castShadow = false;
+    mesh.receiveShadow = false;
+    const lv = getDummyArmorLevel(hs.zone, entry);
+    mesh.userData = {
+      isTarget: true,
+      isDummy: true,
+      isHead: hs.zone === 'head',
+      surface: lv > 0 ? (hs.zone === 'head' ? 'targetHead' : 'target') : 'flesh',
+      dummyEntry: entry,
+      hitZone: hs.zone,
+      cannonBody: part.body,
+      partName: hs.part,
+      partRef: part
+    };
+    scene.add(mesh);
+    collidables.push(mesh);
+    entry.hitboxes.push({
+      spec: hs,
+      part,
+      mesh,
+      localPos: new THREE.Vector3(hs.localPos[0], hs.localPos[1], hs.localPos[2]),
+      localQuat: new THREE.Quaternion().setFromEuler(new THREE.Euler(hs.localRot[0], hs.localRot[1], hs.localRot[2], 'XYZ')),
+      boneA: null,
+      boneB: null
+    });
+  }
+
+  const P = entry.parts;
+  // 10 组解剖学关节限位（+Z 朝向玩家，+X 为视角右侧）：
+  connectDummyJoint(entry, P.pelvis.body,    P.torso.body,     [0, 0.095, 0],      [0, -0.215, 0], { minX: -0.35, maxX: 0.55, minY: -0.45, maxY: 0.45, minZ: -0.35, maxZ: 0.35 });
+  connectDummyJoint(entry, P.torso.body,     P.head.body,      [0, 0.225, 0],      [0, -0.115, 0], { minX: -0.55, maxX: 0.55, minY: -0.75, maxY: 0.75, minZ: -0.40, maxZ: 0.40 });
+  connectDummyJoint(entry, P.torso.body,     P.upperArmL.body, [-0.225, 0.155, 0], [0, 0.135, 0],  { minX: -1.85, maxX: 0.85, minY: -0.75, maxY: 0.75, minZ: -1.65, maxZ: 0.32 });
+  connectDummyJoint(entry, P.upperArmL.body, P.lowerArmL.body, [0, -0.135, 0],     [0, 0.145, 0],  { minX: -2.45, maxX: 0.02, minY: -0.45, maxY: 0.45, minZ: -0.25, maxZ: 0.25 });
+  connectDummyJoint(entry, P.torso.body,     P.upperArmR.body, [0.225, 0.155, 0],  [0, 0.135, 0],  { minX: -1.85, maxX: 0.85, minY: -0.75, maxY: 0.75, minZ: -0.32, maxZ: 1.65 });
+  connectDummyJoint(entry, P.upperArmR.body, P.lowerArmR.body, [0, -0.135, 0],     [0, 0.145, 0],  { minX: -2.45, maxX: 0.02, minY: -0.45, maxY: 0.45, minZ: -0.25, maxZ: 0.25 });
+  connectDummyJoint(entry, P.pelvis.body,    P.upperLegL.body, [-0.10, -0.07, 0],  [0, 0.21, 0],   { minX: -1.55, maxX: 0.55, minY: -0.45, maxY: 0.45, minZ: -0.85, maxZ: 0.10 });
+  connectDummyJoint(entry, P.upperLegL.body, P.lowerLegL.body, [0, -0.21, 0],      [0, 0.225, 0],  { minX: -0.02, maxX: 2.05, minY: -0.18, maxY: 0.18, minZ: -0.12, maxZ: 0.12 });
+  connectDummyJoint(entry, P.pelvis.body,    P.upperLegR.body, [0.10, -0.07, 0],   [0, 0.21, 0],   { minX: -1.55, maxX: 0.55, minY: -0.45, maxY: 0.45, minZ: -0.10, maxZ: 0.85 });
+  connectDummyJoint(entry, P.upperLegR.body, P.lowerLegR.body, [0, -0.21, 0],      [0, 0.225, 0],  { minX: -0.02, maxX: 2.05, minY: -0.18, maxY: 0.18, minZ: -0.12, maxZ: 0.12 });
+
+  // 创建头顶双血条 DOM（6 个部位护甲指示点）
+  if (dummyBarsLayer) {
+    const wrap = document.createElement('div');
+    wrap.className = 'dummy-bar-wrap';
+    wrap.innerHTML = `
+      <div class="dummy-stun-badge">STUNNED</div>
+      <div class="dummy-stun-bar"><div class="dummy-stun-fill"></div></div>
+      <div class="dummy-track"><div class="dummy-trail hp"></div><div class="dummy-fill-hp"></div></div>
+      <div class="dummy-track stamina"><div class="dummy-trail stam"></div><div class="dummy-fill-stam"></div></div>
+      <div class="dummy-armor-dots">
+        <span class="dummy-armor-dot" data-z="head"></span>
+        <span class="dummy-armor-dot" data-z="neck"></span>
+        <span class="dummy-armor-dot" data-z="upperBody"></span>
+        <span class="dummy-armor-dot" data-z="lowerBody"></span>
+        <span class="dummy-armor-dot" data-z="upperLimb"></span>
+        <span class="dummy-armor-dot" data-z="lowerLimb"></span>
+      </div>`;
+    dummyBarsLayer.appendChild(wrap);
+    entry.barEl = {
+      wrap,
+      stunBadge: wrap.querySelector('.dummy-stun-badge'),
+      stunBar: wrap.querySelector('.dummy-stun-bar'),
+      stunFill: wrap.querySelector('.dummy-stun-fill'),
+      hpTrail: wrap.querySelector('.dummy-trail.hp'),
+      hpFill: wrap.querySelector('.dummy-fill-hp'),
+      stamTrail: wrap.querySelector('.dummy-trail.stam'),
+      stamFill: wrap.querySelector('.dummy-fill-stam'),
+      dots: Array.from(wrap.querySelectorAll('.dummy-armor-dot'))
+    };
+  }
+
+  syncDummyHitboxes(entry, false);
+  dummies.push(entry);
+  return entry;
+}
+
+function setDummyPartVisible(p, visible, glbMode = false) {
+  p.group.visible = visible;
+  for (const m of p.hitMeshes) m.visible = visible && !glbMode;
+  for (const m of p.decorMeshes) m.visible = visible && !glbMode;
+}
+
+const _hbPosA = new THREE.Vector3();
+const _hbPosB = new THREE.Vector3();
+const _hbDir = new THREE.Vector3();
+const _hbUp = new THREE.Vector3(0, 1, 0);
+const _hbQ = new THREE.Quaternion();
+
+function syncDummyHitboxes(d, useGlb) {
+  const s = THREE.MathUtils.clamp((CONFIG.dummy && CONFIG.dummy.dummyScale) ?? 1.0, 0.5, 2.0);
+  for (const hb of d.hitboxes) {
+    if (useGlb && hb.boneA) {
+      hb.boneA.updateWorldMatrix(true, false);
+      _hbPosA.setFromMatrixPosition(hb.boneA.matrixWorld);
+      if (hb.boneB) {
+        hb.boneB.updateWorldMatrix(true, false);
+        _hbPosB.setFromMatrixPosition(hb.boneB.matrixWorld);
+      } else {
+        hb.boneA.getWorldQuaternion(_hbQ);
+        _hbPosB.copy(_hbPosA).add(_hbDir.set(0, (hb.spec.boneExt || 0.12) * s, 0).applyQuaternion(_hbQ));
+      }
+      _hbDir.subVectors(_hbPosB, _hbPosA);
+      const len = _hbDir.length();
+      if (len > 1e-4) {
+        _hbDir.divideScalar(len);
+        hb.mesh.position.copy(_hbPosA).addScaledVector(_hbDir, len * 0.5 + (hb.spec.boneExt || 0) * s * 0.25);
+        hb.mesh.quaternion.setFromUnitVectors(_hbUp, _hbDir);
+      } else {
+        hb.mesh.position.copy(_hbPosA);
+      }
+    } else {
+      const b = hb.part.body;
+      _hbQ.set(b.quaternion.x, b.quaternion.y, b.quaternion.z, b.quaternion.w);
+      hb.mesh.position.copy(hb.localPos).multiplyScalar(s).applyQuaternion(_hbQ).add(
+        _hbPosA.set(b.position.x, b.position.y, b.position.z)
+      );
+      hb.mesh.quaternion.copy(_hbQ).multiply(hb.localQuat);
+    }
+    hb.mesh.updateMatrixWorld(true);
+  }
+}
+
+const _xbotDir = new THREE.Vector3();
+const _xbotDown = new THREE.Vector3(0, -1, 0);
+const _xbotAlignQ = new THREE.Quaternion();
+const _xbotParentQ = new THREE.Quaternion();
+const _xbotTargetQ = new THREE.Quaternion();
+const _xbotBodyQ = new THREE.Quaternion();
+const _xbotPos = new THREE.Vector3();
+
+function alignBoneToDown(bone, childBone) {
+  if (!bone || !childBone || !bone.parent) return;
+  bone.updateWorldMatrix(true, false);
+  childBone.updateWorldMatrix(true, false);
+  const p0 = new THREE.Vector3().setFromMatrixPosition(bone.matrixWorld);
+  const p1 = new THREE.Vector3().setFromMatrixPosition(childBone.matrixWorld);
+  _xbotDir.subVectors(p1, p0);
+  if (_xbotDir.lengthSq() < 1e-8) return;
+  _xbotDir.normalize();
+  _xbotAlignQ.setFromUnitVectors(_xbotDir, _xbotDown);
+  bone.parent.getWorldQuaternion(_xbotParentQ);
+  const curWorldQ = new THREE.Quaternion();
+  bone.getWorldQuaternion(curWorldQ);
+  _xbotTargetQ.copy(_xbotAlignQ).multiply(curWorldQ);
+  bone.quaternion.copy(_xbotParentQ.invert().multiply(_xbotTargetQ));
+  bone.updateMatrixWorld(true);
+}
+
+function attachXbotToDummy(entry) {
+  if (!xbotBaseScene || entry.xbotRoot) return;
+  const clone = SkeletonUtils.clone(xbotBaseScene);
+  clone.position.set(0, 0, 0);
+  clone.quaternion.set(0, 0, 0, 1);
+  clone.traverse((obj) => {
+    if (obj.isMesh) {
+      obj.castShadow = true;
+      obj.receiveShadow = true;
+      obj.frustumCulled = false;
+    }
+  });
+  scene.add(clone);
+  clone.updateMatrixWorld(true);
+
+  // 将 Xbot 默认 T-pose 双臂自动旋至自然竖直下垂，与物理手臂刚体 1:1 对齐
+  const lArm = clone.getObjectByName('mixamorigLeftArm');
+  const lFore = clone.getObjectByName('mixamorigLeftForeArm');
+  const lHand = clone.getObjectByName('mixamorigLeftHand');
+  const rArm = clone.getObjectByName('mixamorigRightArm');
+  const rFore = clone.getObjectByName('mixamorigRightForeArm');
+  const rHand = clone.getObjectByName('mixamorigRightHand');
+  alignBoneToDown(lArm, lFore);
+  alignBoneToDown(lFore, lHand);
+  alignBoneToDown(rArm, rFore);
+  alignBoneToDown(rFore, rHand);
+  clone.updateMatrixWorld(true);
+
+  // 自顶向下父→子顺序映射（假人面朝 +Z：视角左 -X 为角色右肢 Right，视角右 +X 为角色左肢 Left）
+  const mapPairs = [
+    ['pelvis',    'mixamorigHips'],
+    ['torso',     'mixamorigSpine2'],
+    ['head',      'mixamorigHead'],
+    ['upperArmL', 'mixamorigRightArm'],
+    ['lowerArmL', 'mixamorigRightForeArm'],
+    ['upperArmR', 'mixamorigLeftArm'],
+    ['lowerArmR', 'mixamorigLeftForeArm'],
+    ['upperLegL', 'mixamorigRightUpLeg'],
+    ['lowerLegL', 'mixamorigRightLeg'],
+    ['upperLegR', 'mixamorigLeftUpLeg'],
+    ['lowerLegR', 'mixamorigLeftLeg']
+  ];
+  const boneOrder = [];
+  for (const [partName, boneName] of mapPairs) {
+    const bone = clone.getObjectByName(boneName);
+    if (!bone) continue;
+    const restWorldQuat = new THREE.Quaternion();
+    bone.getWorldQuaternion(restWorldQuat);
+    boneOrder.push({ partName, bone, restWorldQuat });
+  }
+
+  const hipsBone = clone.getObjectByName('mixamorigHips');
+  let hipsOffsetY = 0;
+  if (hipsBone) {
+    const hipsW = new THREE.Vector3().setFromMatrixPosition(hipsBone.matrixWorld);
+    hipsOffsetY = hipsW.y - 0.94;
+  }
+
+  entry.xbotRoot = clone;
+  entry.xbotBoneOrder = boneOrder;
+  entry.xbotHipsOffsetY = hipsOffsetY;
+  const curScale = THREE.MathUtils.clamp((CONFIG.dummy && CONFIG.dummy.dummyScale) ?? 1.0, 0.5, 2.0);
+  clone.scale.setScalar(curScale);
+  for (const hb of entry.hitboxes) {
+    hb.boneA = hb.spec.boneA ? clone.getObjectByName(hb.spec.boneA) : null;
+    hb.boneB = hb.spec.boneB ? clone.getObjectByName(hb.spec.boneB) : null;
+  }
+  applyDummyVisualMode();
+}
+
+function applyDummyScale() {
+  const s = THREE.MathUtils.clamp((CONFIG.dummy && CONFIG.dummy.dummyScale) ?? 1.0, 0.5, 2.0);
+  for (const d of dummies) {
+    for (const p of d.partList) {
+      p.homeOffset.copy(p.baseHomeOffset).multiplyScalar(s);
+      p.group.scale.setScalar(s);
+      const newShape = p.baseRadius
+        ? new CANNON.Sphere(p.baseRadius * s)
+        : new CANNON.Box(new CANNON.Vec3(p.baseHalfExtents[0] * s, p.baseHalfExtents[1] * s, p.baseHalfExtents[2] * s));
+      p.body.shapes.length = 0;
+      p.body.shapeOffsets.length = 0;
+      p.body.shapeOrientations.length = 0;
+      p.body.addShape(newShape);
+      p.body.updateMassProperties();
+      p.body.updateBoundingRadius();
+    }
+    for (const j of d.joints) {
+      if (j.constraint) {
+        j.constraint.pivotA.set(j.basePivotA[0] * s, j.basePivotA[1] * s, j.basePivotA[2] * s);
+        j.constraint.pivotB.set(j.basePivotB[0] * s, j.basePivotB[1] * s, j.basePivotB[2] * s);
+      }
+    }
+    for (const hb of d.hitboxes) {
+      hb.mesh.scale.set(hb.spec.sx * s, hb.spec.sy * s, hb.spec.sz * s);
+    }
+    if (d.xbotRoot) d.xbotRoot.scale.setScalar(s);
+    resetDummyPose(d);
+  }
+}
+
+function applyDummyHitboxVisuals() {
+  const showHb = !!(CONFIG.dummy && CONFIG.dummy.dummyShowHitboxes);
+  for (const d of dummies) {
+    for (const hb of d.hitboxes) {
+      hb.mesh.material = showHb ? dummyHitboxDebugMat : dummyInvisibleHitMat;
+    }
+  }
+}
+
+function applyDummyVisualMode() {
+  const wantGlb = !!(CONFIG.dummy && CONFIG.dummy.dummyUseGlbModel);
+  for (const d of dummies) {
+    const useGlb = wantGlb && !!d.xbotRoot;
+    if (d.xbotRoot) d.xbotRoot.visible = useGlb;
+    for (const p of d.partList) {
+      setDummyPartVisible(p, p.group.visible !== false, useGlb);
+    }
+    syncDummyHitboxes(d, useGlb);
+  }
+}
+
+function applyPartArmorColor(mat, baseColor, armorLv) {
+  if (!mat) return;
+  if (armorLv > 0) {
+    const spec = DUMMY_ARMOR_TABLE[armorLv];
+    mat.color.setHex(spec.color);
+    mat.emissive.setHex(spec.emissive);
+    mat.emissiveIntensity = 1.0;
+    mat.metalness = armorLv === 3 ? 0.62 : (armorLv === 2 ? 0.48 : 0.42);
+    mat.roughness = armorLv === 3 ? 0.30 : 0.38;
+  } else {
+    mat.color.setHex(baseColor);
+    mat.emissive.setHex(0x000000);
+    mat.emissiveIntensity = 0;
+    mat.metalness = 0.12;
+    mat.roughness = 0.52;
+  }
+}
+
+function refreshDummyArmorVisuals() {
+  for (const d of dummies) {
+    for (const p of d.partList) {
+      applyPartArmorColor(p.shellMat, p.baseColor, getDummyArmorLevel(p.zone, d));
+      if (p.neckMat) {
+        applyPartArmorColor(p.neckMat, 0xcab8a3, getDummyArmorLevel('neck', d));
+      }
+    }
+    for (const hb of d.hitboxes) {
+      const lv = getDummyArmorLevel(hb.spec.zone, d);
+      hb.mesh.userData.surface = lv > 0 ? (hb.spec.zone === 'head' ? 'targetHead' : 'target') : 'flesh';
+    }
+    if (d.barEl) {
+      for (const dot of d.barEl.dots) {
+        const lv = getDummyArmorLevel(dot.dataset.z, d);
+        dot.className = 'dummy-armor-dot' + (lv > 0 ? ` lv${lv}` : '');
+      }
+    }
+  }
+}
+
+function applyDummyLoadouts() {
+  refreshDummyArmorVisuals();
+  for (const d of dummies) {
+    const st = getDummyMaxStats(d);
+    d.hp = st.maxHp;
+    d.stamina = st.maxStamina;
+  }
+}
+
+let dummyHolesRef = null;
+function clearDummyAttachedHoles(d) {
+  if (!dummyHolesRef) return;
+  for (const h of dummyHolesRef) {
+    const p = h.parent;
+    if (p && p.userData && p.userData.dummyEntry === d) {
+      scene.add(h);
+      h.visible = false;
+      if (h.userData && h.userData.glow) {
+        h.userData.glow.active = false;
+        h.userData.glow.mesh.visible = false;
+      }
+    }
+  }
+}
+
+function resetDummyPose(d) {
+  const dCfg = CONFIG.dummy || DEFAULT_CONFIG.dummy;
+  const st = getDummyMaxStats(d);
+  d.hp = st.maxHp;
+  d.stamina = st.maxStamina;
+  d.state = 'alive';
+  d.pidGainScale = 1;
+  d.recoverTimer = 0;
+  d.stunTimer = 0;
+  d.stunDuration = 0;
+  d.stunChainCount = 0;
+  d.stunHits = 0;
+  d.deadTimer = 0;
+  d.hitCount = 0;
+  d.firstHitTime = 0;
+  d.neckFlash = 0;
+  clearDummyAttachedHoles(d);
+  const useGlb = !!(dCfg.dummyUseGlbModel && d.xbotRoot);
+  if (d.xbotRoot) d.xbotRoot.visible = useGlb;
+  for (const p of d.partList) {
+    const wx = d.homeX + p.homeOffset.x;
+    const wy = p.homeOffset.y;
+    const wz = d.homeZ + p.homeOffset.z;
+    p.body.position.set(wx, wy, wz);
+    p.body.quaternion.set(p.targetQuat.x, p.targetQuat.y, p.targetQuat.z, p.targetQuat.w);
+    p.body.velocity.set(0, 0, 0);
+    p.body.angularVelocity.set(0, 0, 0);
+    p.intErr.set(0, 0, 0);
+    p.flash = 0;
+    p.flinchTimer = 0;
+    setDummyPartVisible(p, true, useGlb);
+    p.group.position.set(wx, wy, wz);
+    p.group.quaternion.copy(p.targetQuat);
+    p.group.updateMatrixWorld(true);
+  }
+  syncDummyHitboxes(d, useGlb);
+}
+
+function resetAllDummies() {
+  for (const d of dummies) resetDummyPose(d);
+}
+
+// 创建 3 个假人靶位（避开中央枪模展示台）
+createDummy(-3.6, -11);
+createDummy(3.6, -11);
+createDummy(0, -18);
+refreshDummyArmorVisuals();
+if ((CONFIG.dummy && CONFIG.dummy.dummyScale) !== 1.0) applyDummyScale();
+
+function applyDummyHit(dummyEntry, hitZone, cannonBody, hitPoint, rayDir, partRef) {
+  if (!dummyEntry) {
+    return { ignoreFeedback: true, isHead: false, isArmor: false, isArmorBreak: false, isKill: false, ttkMs: 0, hits: 0, justStunned: false };
+  }
+  const dCfg = CONFIG.dummy || DEFAULT_CONFIG.dummy;
+  const zoneMult = getDummyZoneMult(hitZone);
+  const armorLv = getDummyArmorLevel(hitZone, dummyEntry);
+  const armorRed = getDummyArmorReduction(armorLv);
+
+  const baseHpDmg = dCfg.dummyBaseDamage ?? 30;
+  const baseStamDmg = dCfg.dummyBaseStaminaDamage ?? 28;
+  const finalHpDmg = baseHpDmg * zoneMult.hp * (1 - armorRed.hpRed);
+  const finalStamDmg = baseStamDmg * zoneMult.stamina * (1 - armorRed.stamRed);
+
+  // 施加受击物理冲量（按部位接收倍率计算实际接收冲量，并将该部位收到的%冲量转化为作用在上半身中心的冲量）
+  if (cannonBody && rayDir) {
+    const impScale = dCfg.dummyImpulseScale ?? 1.0;
+    const zoneImpMult = getDummyImpulseMult(hitZone);
+    const mag = Math.min(finalHpDmg * 0.36 * impScale * zoneImpMult, 32 * impScale);
+    const imp = new CANNON.Vec3(rayDir.x * mag, rayDir.y * mag + 0.28 * impScale * zoneImpMult, rayDir.z * mag);
+    const rel = new CANNON.Vec3(0, 0, 0);
+    if (hitPoint) {
+      rel.set(
+        hitPoint.x - cannonBody.position.x,
+        hitPoint.y - cannonBody.position.y,
+        hitPoint.z - cannonBody.position.z
+      );
+      const rLen = rel.length();
+      if (rLen > 0.24) rel.scale(0.24 / rLen, rel);
+    }
+    cannonBody.applyImpulse(imp, rel);
+
+    // 整体冲量转化：将该部位实际接收到的冲量 * dummyWholeBodyKnockbackMult 直接作用于上半身 (torso) 质心
+    const kbMult = THREE.MathUtils.clamp(dCfg.dummyWholeBodyKnockbackMult ?? 0.35, 0, 3.0);
+    const torsoBody = dummyEntry.parts.torso && dummyEntry.parts.torso.body;
+    if (kbMult > 0.001 && torsoBody) {
+      torsoBody.applyImpulse(new CANNON.Vec3(imp.x * kbMult, imp.y * kbMult, imp.z * kbMult), _zeroVec3);
+    }
+  }
+
+  if (hitZone === 'neck') {
+    dummyEntry.neckFlash = 1.0;
+  }
+  if (partRef) {
+    if (hitZone !== 'neck') partRef.flash = 1.0;
+    partRef.flinchTimer = 0.14;
+  }
+
+  if (dummyEntry.state === 'dead') {
+    return { ignoreFeedback: true, isHead: false, isArmor: false, isArmorBreak: false, isKill: false, ttkMs: 0, hits: 0, justStunned: false };
+  }
+
+  const now = performance.now();
+  if (dummyEntry.hitCount === 0) dummyEntry.firstHitTime = now;
+  dummyEntry.hitCount++;
+  dummyEntry.lastDamageTime = now;
+
+  dummyEntry.hp = Math.max(0, dummyEntry.hp - finalHpDmg);
+  dummyEntry.stamina = Math.max(0, dummyEntry.stamina - finalStamDmg);
+
+  const isHead = hitZone === 'head';
+  const isArmor = armorLv > 0;
+  let isKill = false;
+  let justStunned = false;
+  let ttkMs = 0;
+
+  if (dummyEntry.hp <= 0) {
+    dummyEntry.state = 'dead';
+    dummyEntry.pidGainScale = 0;
+    dummyEntry.deadTimer = 2.0; // 1.2s 倒地 + 0.8s 闪烁
+    isKill = true;
+    ttkMs = Math.round(now - dummyEntry.firstHitTime);
+  } else if (dummyEntry.stamina <= 0) {
+    if (dummyEntry.state !== 'stunned') {
+      const tBase = (dCfg.dummyStunBaseMs ?? 1800) / 1000;
+      const tMin = (dCfg.dummyStunMinMs ?? 450) / 1000;
+      const kChain = dCfg.dummyStunChainDecay ?? 0.35;
+      const dur = Math.max(tMin, tBase * Math.exp(-kChain * dummyEntry.stunChainCount));
+      dummyEntry.state = 'stunned';
+      dummyEntry.pidGainScale = 0;
+      dummyEntry.stunTimer = dur;
+      dummyEntry.stunDuration = dur;
+      dummyEntry.stunChainCount++;
+      dummyEntry.stunHits = 0;
+      justStunned = true;
+    } else {
+      const tExt = (dCfg.dummyStunExtMs ?? 600) / 1000;
+      const kHit = dCfg.dummyStunHitDecay ?? 0.45;
+      const ext = tExt * Math.exp(-kHit * dummyEntry.stunHits);
+      dummyEntry.stunTimer += ext;
+      dummyEntry.stunDuration = Math.max(dummyEntry.stunDuration, dummyEntry.stunTimer);
+      dummyEntry.stunHits++;
+    }
+  }
+
+  return { ignoreFeedback: false, isHead, isArmor, isArmorBreak: false, isKill, ttkMs, hits: dummyEntry.hitCount, justStunned };
+}
+
+const _tmpV3 = new THREE.Vector3();
+const _tmpProj = new THREE.Vector3();
+const _tmpQuat = new THREE.Quaternion();
+const _tmpInvQuat = new THREE.Quaternion();
+const _tmpErrQuat = new THREE.Quaternion();
+const _tmpErrLocal = new THREE.Vector3();
+const _tmpWLocal = new THREE.Vector3();
+const _tmpTorqueWorld = new THREE.Vector3();
+const _zeroVec3 = new CANNON.Vec3(0, 0, 0);
+
+function applyDummyPidSubstep(subDt) {
+  const dCfg = CONFIG.dummy || DEFAULT_CONFIG.dummy;
+  const kp = THREE.MathUtils.clamp(dCfg.dummyPidKp ?? 180, 20, 260);
+  const ki = THREE.MathUtils.clamp(dCfg.dummyPidKi ?? 12, 0, 40);
+  const kd = THREE.MathUtils.clamp(dCfg.dummyPidKd ?? 24, 4, 34);
+  const pSpring = THREE.MathUtils.clamp(dCfg.dummyPelvisSpring ?? 320, 40, 450);
+  const pDamp = THREE.MathUtils.clamp(dCfg.dummyPelvisDamp ?? 36, 4, 45);
+
+  for (const d of dummies) {
+    if (d.pidGainScale <= 0.001) continue;
+    const g = d.pidGainScale;
+
+    // 全身 11 刚体精确惯量归一化 Active Ragdoll PID：
+    // 平动按 b.mass 归一化、转动在局部坐标系按各轴主惯量 (b.inertia.x/y/z) 精确归一化，
+    // 确保细长四肢与躯干具有一致的临界阻尼响应，彻底消除盘腿、扭曲与浮空。
+    for (const p of d.partList) {
+      const b = p.body;
+      if (p.flinchTimer > 0) p.flinchTimer = Math.max(0, p.flinchTimer - subDt);
+      const flinchRelax = p.flinchTimer > 0 ? (1 - 0.85 * (p.flinchTimer / 0.14)) : 1.0;
+
+      const posK = pSpring * 0.45 * b.mass;
+      const posD = pDamp * 0.58 * b.mass;
+      const tx = d.homeX + p.homeOffset.x;
+      const ty = p.homeOffset.y;
+      const tz = d.homeZ + p.homeOffset.z;
+
+      const maxF = 180 * b.mass;
+      const fx = THREE.MathUtils.clamp(((tx - b.position.x) * posK - b.velocity.x * posD) * g * flinchRelax, -maxF, maxF);
+      const fy = THREE.MathUtils.clamp((b.mass * 9.82 + ((ty - b.position.y) * posK - b.velocity.y * posD) * flinchRelax) * g, -maxF, maxF);
+      const fz = THREE.MathUtils.clamp(((tz - b.position.z) * posK - b.velocity.z * posD) * g * flinchRelax, -maxF, maxF);
+      b.applyForce(new CANNON.Vec3(fx, fy, fz), _zeroVec3);
+
+      // 姿态误差轴角 (目标为 p.targetQuat，支持双手拳击防守姿势，确保 w >= 0 走最短弧)
+      _tmpQuat.set(b.quaternion.x, b.quaternion.y, b.quaternion.z, b.quaternion.w);
+      _tmpInvQuat.copy(_tmpQuat).invert();
+      _tmpErrQuat.copy(p.targetQuat).multiply(_tmpInvQuat);
+      if (_tmpErrQuat.w < 0) _tmpErrQuat.set(-_tmpErrQuat.x, -_tmpErrQuat.y, -_tmpErrQuat.z, -_tmpErrQuat.w);
+      const angle = 2 * Math.acos(THREE.MathUtils.clamp(_tmpErrQuat.w, -1, 1));
+
+      _tmpErrLocal.set(0, 0, 0);
+      if (angle > 0.0005) {
+        const s = Math.sqrt(Math.max(1e-6, 1 - _tmpErrQuat.w * _tmpErrQuat.w));
+        _tmpErrLocal.set((_tmpErrQuat.x / s) * angle, (_tmpErrQuat.y / s) * angle, (_tmpErrQuat.z / s) * angle);
+        _tmpErrLocal.applyQuaternion(_tmpInvQuat);
+        p.intErr.x = THREE.MathUtils.clamp(p.intErr.x + _tmpErrLocal.x * subDt, -0.35, 0.35);
+        p.intErr.y = THREE.MathUtils.clamp(p.intErr.y + _tmpErrLocal.y * subDt, -0.35, 0.35);
+        p.intErr.z = THREE.MathUtils.clamp(p.intErr.z + _tmpErrLocal.z * subDt, -0.35, 0.35);
+      }
+
+      // 将角速度转入刚体局部主轴坐标系，按各轴实际惯量 (b.inertia.x/y/z) 计算精确临界阻尼力矩，再转回世界系
+      _tmpWLocal.set(b.angularVelocity.x, b.angularVelocity.y, b.angularVelocity.z).applyQuaternion(_tmpInvQuat);
+      const sGain = g * flinchRelax;
+      const lx = (kp * _tmpErrLocal.x + ki * p.intErr.x - kd * _tmpWLocal.x) * b.inertia.x * sGain;
+      const ly = (kp * _tmpErrLocal.y + ki * p.intErr.y - kd * _tmpWLocal.y) * b.inertia.y * sGain;
+      const lz = (kp * _tmpErrLocal.z + ki * p.intErr.z - kd * _tmpWLocal.z) * b.inertia.z * sGain;
+      _tmpTorqueWorld.set(lx, ly, lz).applyQuaternion(_tmpQuat);
+      b.torque.x += _tmpTorqueWorld.x;
+      b.torque.y += _tmpTorqueWorld.y;
+      b.torque.z += _tmpTorqueWorld.z;
+    }
+  }
+}
+
+const _limParentQ = new THREE.Quaternion();
+const _limChildQ = new THREE.Quaternion();
+const _limRelQ = new THREE.Quaternion();
+const _limEuler = new THREE.Euler(0, 0, 0, 'XYZ');
+const _limRelW = new THREE.Vector3();
+const _limTorque = new THREE.Vector3();
+
+function enforceDummyJointLimits() {
+  const kLim = 210;
+  const dLim = 22;
+  for (const d of dummies) {
+    if (!d.joints) continue;
+    for (const j of d.joints) {
+      const pb = j.parentBody;
+      const cb = j.childBody;
+      _limParentQ.set(pb.quaternion.x, pb.quaternion.y, pb.quaternion.z, pb.quaternion.w);
+      _limChildQ.set(cb.quaternion.x, cb.quaternion.y, cb.quaternion.z, cb.quaternion.w);
+      _limRelQ.copy(_limParentQ).invert().multiply(_limChildQ);
+      if (_limRelQ.w < 0) _limRelQ.set(-_limRelQ.x, -_limRelQ.y, -_limRelQ.z, -_limRelQ.w);
+      _limEuler.setFromQuaternion(_limRelQ, 'XYZ');
+
+      let ex = 0, ey = 0, ez = 0;
+      if (_limEuler.x < j.minX) ex = j.minX - _limEuler.x;
+      else if (_limEuler.x > j.maxX) ex = j.maxX - _limEuler.x;
+      if (_limEuler.y < j.minY) ey = j.minY - _limEuler.y;
+      else if (_limEuler.y > j.maxY) ey = j.maxY - _limEuler.y;
+      if (_limEuler.z < j.minZ) ez = j.minZ - _limEuler.z;
+      else if (_limEuler.z > j.maxZ) ez = j.maxZ - _limEuler.z;
+
+      if (ex === 0 && ey === 0 && ez === 0) continue;
+
+      // 在父骨骼局部系计算相对角速度，按子骨骼惯量施加等大反向恢复力矩（无求解器爆炸）
+      _limRelW.set(
+        cb.angularVelocity.x - pb.angularVelocity.x,
+        cb.angularVelocity.y - pb.angularVelocity.y,
+        cb.angularVelocity.z - pb.angularVelocity.z
+      ).applyQuaternion(_limParentQ.clone().invert());
+
+      const iMin = Math.min(cb.inertia.x, cb.inertia.y, cb.inertia.z);
+      const tx = ex !== 0 ? (kLim * ex - dLim * _limRelW.x) * Math.min(cb.inertia.x, iMin * 4) : 0;
+      const ty = ey !== 0 ? (kLim * ey - dLim * _limRelW.y) * Math.min(cb.inertia.y, iMin * 4) : 0;
+      const tz = ez !== 0 ? (kLim * ez - dLim * _limRelW.z) * Math.min(cb.inertia.z, iMin * 4) : 0;
+
+      _limTorque.set(tx, ty, tz).applyQuaternion(_limParentQ);
+      cb.torque.x += _limTorque.x;
+      cb.torque.y += _limTorque.y;
+      cb.torque.z += _limTorque.z;
+      pb.torque.x -= _limTorque.x * 0.5;
+      pb.torque.y -= _limTorque.y * 0.5;
+      pb.torque.z -= _limTorque.z * 0.5;
+    }
+  }
+}
+
+cannonWorld.addEventListener('preStep', () => {
+  applyDummyPidSubstep(1 / 60);
+  enforceDummyJointLimits();
+});
+
+function updateDummies(dt) {
+  if (!dummies.length) return;
+  const clampedDt = Math.min(dt, 0.05);
+  cannonWorld.step(1 / 60, clampedDt, 3);
+
+  const now = performance.now();
+  const dCfg = CONFIG.dummy || DEFAULT_CONFIG.dummy;
+  const regenDelayMs = dCfg.dummyStaminaRegenDelayMs ?? 1800;
+  const regenRate = dCfg.dummyStaminaRegenRate ?? 65;
+  const curScale = THREE.MathUtils.clamp(dCfg.dummyScale ?? 1.0, 0.5, 2.0);
+
+  for (const d of dummies) {
+    const { maxStamina: maxStam } = getDummyMaxStats(d);
+    // 状态机更新
+    if (d.state === 'stunned') {
+      d.stunTimer -= clampedDt;
+      if (d.stunTimer <= 0) {
+        d.state = 'recovering';
+        d.recoverTimer = 0;
+        d.stamina = maxStam;
+      }
+    } else if (d.state === 'recovering') {
+      d.recoverTimer += clampedDt;
+      d.pidGainScale = Math.min(1, d.recoverTimer / 0.35);
+      if (d.pidGainScale >= 1) d.state = 'alive';
+    } else if (d.state === 'dead') {
+      d.deadTimer -= clampedDt;
+      if (d.deadTimer <= 0.8 && d.deadTimer > 0) {
+        const blink = Math.sin(now * 0.035) > 0;
+        const useGlb = !!(dCfg.dummyUseGlbModel && d.xbotRoot);
+        if (d.xbotRoot) d.xbotRoot.visible = useGlb && blink;
+        for (const p of d.partList) {
+          setDummyPartVisible(p, blink, useGlb);
+        }
+      }
+      if (d.deadTimer <= 0) {
+        resetDummyPose(d);
+      }
+    }
+
+    // 脱战体力恢复
+    if (d.state === 'alive' && d.stamina < maxStam && (now - d.lastDamageTime) > regenDelayMs) {
+      d.stamina = Math.min(maxStam, d.stamina + regenRate * clampedDt);
+      if (d.stamina >= maxStam) d.stunChainCount = 0;
+    }
+
+    // 防止物理数值异常飞出场地
+    const pbCheck = d.parts.pelvis.body.position;
+    if (!Number.isFinite(pbCheck.x) || !Number.isFinite(pbCheck.y) || !Number.isFinite(pbCheck.z) || Math.abs(pbCheck.x) > 40 || Math.abs(pbCheck.z) > 60 || pbCheck.y < -5 || pbCheck.y > 20) {
+      resetDummyPose(d);
+      continue;
+    }
+
+    // 1:1 同步每个刚体的 Three.js 部位组 + 对应部位命中闪烁
+    for (const p of d.partList) {
+      p.group.position.set(p.body.position.x, p.body.position.y, p.body.position.z);
+      p.group.quaternion.set(p.body.quaternion.x, p.body.quaternion.y, p.body.quaternion.z, p.body.quaternion.w);
+      p.group.updateMatrixWorld(true);
+
+      const lv = getDummyArmorLevel(p.zone, d);
+      if (p.flash > 0.002) {
+        p.flash *= Math.exp(-18 * clampedDt);
+        if (p.flash < 0.003) p.flash = 0;
+        p.shellMat.emissive.setHex(lv > 0 ? 0x4fd1ff : 0xff4a22);
+        p.shellMat.emissiveIntensity = (lv > 0 ? 0.3 : 0) + p.flash * 0.85;
+      } else {
+        const baseEm = lv > 0 ? DUMMY_ARMOR_TABLE[lv].emissive : 0x000000;
+        const baseInt = lv > 0 ? 1.0 : 0;
+        if (p.shellMat.emissiveIntensity !== baseInt) {
+          p.shellMat.emissive.setHex(baseEm);
+          p.shellMat.emissiveIntensity = baseInt;
+        }
+      }
+      if (p.neckMat) {
+        const nLv = getDummyArmorLevel('neck', d);
+        if (d.neckFlash > 0.002) {
+          d.neckFlash *= Math.exp(-18 * clampedDt);
+          if (d.neckFlash < 0.003) d.neckFlash = 0;
+          p.neckMat.emissive.setHex(nLv > 0 ? 0x4fd1ff : 0xff4a22);
+          p.neckMat.emissiveIntensity = (nLv > 0 ? 0.3 : 0) + d.neckFlash * 0.85;
+        } else {
+          const nEm = nLv > 0 ? DUMMY_ARMOR_TABLE[nLv].emissive : 0x000000;
+          const nInt = nLv > 0 ? 1.0 : 0;
+          if (p.neckMat.emissiveIntensity !== nInt) {
+            p.neckMat.emissive.setHex(nEm);
+            p.neckMat.emissiveIntensity = nInt;
+          }
+        }
+      }
+    }
+
+    // 全 11 骨骼实时物理驱动 Xbot.glb（仅在开启 GLB 开关且模型已加载时执行）
+    const useGlb = !!(dCfg.dummyUseGlbModel && d.xbotRoot && d.xbotRoot.visible);
+    if (useGlb && d.xbotBoneOrder) {
+      for (const item of d.xbotBoneOrder) {
+        const part = d.parts[item.partName];
+        if (!part || !item.bone.parent) continue;
+        const b = part.body;
+        if (item.partName === 'pelvis') {
+          _xbotPos.set(b.position.x, b.position.y + d.xbotHipsOffsetY * curScale, b.position.z);
+          item.bone.parent.updateWorldMatrix(true, false);
+          item.bone.parent.worldToLocal(_xbotPos);
+          item.bone.position.copy(_xbotPos);
+        }
+        item.bone.parent.getWorldQuaternion(_xbotParentQ);
+        _xbotBodyQ.set(b.quaternion.x, b.quaternion.y, b.quaternion.z, b.quaternion.w);
+        _xbotTargetQ.copy(_xbotBodyQ).multiply(item.restWorldQuat);
+        item.bone.quaternion.copy(_xbotParentQ.invert().multiply(_xbotTargetQ));
+        item.bone.updateMatrixWorld(false);
+      }
+    }
+
+    // 每帧同步全部 16 个胶囊碰撞箱（GLB 模式下直接对齐真实骨骼段，消除头/大臂/小臂/手/脚偏差）
+    syncDummyHitboxes(d, useGlb);
+  }
+}
+
+const _dummyCamPos = new THREE.Vector3();
+function updateDummyBars() {
+  if (!dummies.length) return;
+  const dCfg = CONFIG.dummy || DEFAULT_CONFIG.dummy;
+  const curScale = THREE.MathUtils.clamp(dCfg.dummyScale ?? 1.0, 0.5, 2.0);
+  camera.updateMatrixWorld(true);
+  camera.getWorldPosition(_dummyCamPos);
+  const fovFactor = 1.09 / Math.max(0.25, Math.tan(THREE.MathUtils.degToRad(camera.fov * 0.5)));
+
+  for (const d of dummies) {
+    if (!d.barEl) continue;
+    const { maxHp, maxStamina: maxStam } = getDummyMaxStats(d);
+    const showBars = (dCfg.dummyShowBars ?? true) && d.state !== 'dead';
+    if (!showBars) {
+      d.barEl.wrap.style.display = 'none';
+      continue;
+    }
+    const hb = d.parts.head.body;
+    _tmpV3.set(hb.position.x, hb.position.y + 0.21 * curScale, hb.position.z);
+    const dist = _dummyCamPos.distanceTo(_tmpV3);
+    _tmpProj.copy(_tmpV3).project(camera);
+    if (_tmpProj.z > 1 || _tmpProj.z < -1) {
+      d.barEl.wrap.style.display = 'none';
+      continue;
+    }
+    const barW = Math.round(THREE.MathUtils.clamp((680 / Math.max(dist, 2.5)) * fovFactor, 34, 78));
+    const sx = (_tmpProj.x * 0.5 + 0.5) * window.innerWidth;
+    const sy = (-_tmpProj.y * 0.5 + 0.5) * window.innerHeight;
+    d.barEl.wrap.style.display = 'flex';
+    d.barEl.wrap.style.width = `${barW}px`;
+    d.barEl.wrap.style.left = `${sx.toFixed(1)}px`;
+    d.barEl.wrap.style.top = `${sy.toFixed(1)}px`;
+    const hpPct = THREE.MathUtils.clamp((d.hp / maxHp) * 100, 0, 100);
+    const stamPct = THREE.MathUtils.clamp((d.stamina / maxStam) * 100, 0, 100);
+    d.barEl.hpFill.style.width = `${hpPct}%`;
+    d.barEl.hpTrail.style.width = `${hpPct}%`;
+    d.barEl.stamFill.style.width = `${stamPct}%`;
+    d.barEl.stamTrail.style.width = `${stamPct}%`;
+    if (d.state === 'stunned') {
+      d.barEl.stunBadge.style.display = 'block';
+      d.barEl.stunBar.style.display = 'block';
+      const stunPct = d.stunDuration > 0 ? THREE.MathUtils.clamp((d.stunTimer / d.stunDuration) * 100, 0, 100) : 0;
+      d.barEl.stunFill.style.width = `${stunPct}%`;
+    } else {
+      d.barEl.stunBadge.style.display = 'none';
+      d.barEl.stunBar.style.display = 'none';
+    }
   }
 }
 
@@ -2880,7 +4538,7 @@ const decalMats = {
 function getDecalSurfaceSize(surface) {
   if (surface === 'floor') return THREE.MathUtils.clamp(CONFIG.impact.decalFloorSize ?? 0.15, 0.04, 0.4);
   if (surface === 'wall') return THREE.MathUtils.clamp(CONFIG.impact.decalWallSize ?? 0.16, 0.04, 0.4);
-  if (surface === 'target') return THREE.MathUtils.clamp(CONFIG.impact.decalTargetSize ?? 0.11, 0.04, 0.4);
+  if (surface === 'target' || surface === 'flesh') return THREE.MathUtils.clamp(CONFIG.impact.decalTargetSize ?? 0.11, 0.04, 0.4);
   if (surface === 'targetHead') return THREE.MathUtils.clamp(CONFIG.impact.decalHeadSize ?? 0.10, 0.04, 0.4);
   return 0.14;
 }
@@ -2908,6 +4566,7 @@ function refreshDecalTextures() {
 const HOLE_MAX = 90;
 const holeGeo = new THREE.PlaneGeometry(1, 1);
 const holes = [];
+dummyHolesRef = holes;
 let holeIndex = 0;
 const _decalLook = new THREE.Vector3();
 const _decalGlowCurColor = new THREE.Color();
@@ -2950,7 +4609,7 @@ function spawnHole(point, normal, hitObj) {
   const m = holes[holeIndex++ % HOLE_MAX];
   const ud = hitObj && hitObj.userData ? hitObj.userData : null;
   const surface = (ud && ud.surface) ? ud.surface : (Math.abs(normal.y) > 0.7 ? 'floor' : 'wall');
-  const mat = decalMats[surface] || decalMats.wall;
+  const mat = decalMats[surface] || (surface === 'flesh' ? decalMats.target : decalMats.wall);
   mat.opacity = getDecalSurfaceOpacity(surface);
   const baseSize = getDecalSurfaceSize(surface);
 
@@ -3218,6 +4877,16 @@ function applyReticleMode() {
 
 /* ---------------- 加载 GLB 枪模（不阻塞启动） ---------------- */
 const gltfLoader = new GLTFLoader();
+// 非阻塞预加载 Xbot.glb，供 Dummy 面板「使用 Xbot GLB 模型」开关随时切换
+gltfLoader.load(
+  'Xbot.glb',
+  (gltf) => {
+    xbotBaseScene = gltf.scene;
+    for (const d of dummies) attachXbotToDummy(d);
+  },
+  undefined,
+  () => { /* 加载失败时自动维持自建程序化战术假人 */ }
+);
 let gunModel = null;
 const loadStatusEl = document.getElementById('load-status');
 
@@ -7412,10 +9081,11 @@ function updateHitmarker(dt) {
   }
 }
 
-function showKillBanner(html, isArmorBreak) {
+function showKillBanner(html, isArmorBreak, isStunned = false) {
   if (!CONFIG.impact.showKillFeed || !killBannerEl) return;
   killBannerEl.innerHTML = html;
   killBannerEl.classList.toggle('armor-break', !!isArmorBreak);
+  killBannerEl.classList.toggle('stunned', !!isStunned);
   killBannerEl.style.transition = 'none';
   killBannerEl.style.opacity = '1';
   killBannerEl.style.transform = 'translate(-50%, 6px)';
@@ -7950,16 +9620,119 @@ fCodHit.add(CONFIG.impact, 'hitmarkerEnabled').name('动态 Hitmarker 开关');
 fCodHit.add(CONFIG.impact, 'hitmarkerScale', 0.6, 1.8, 0.05).name('Hitmarker 尺寸倍率');
 fCodHit.add(CONFIG.impact, 'hitmarkerKick', 0, 2.0, 0.05).name('Hitmarker 弹射力度');
 fCodHit.add(CONFIG.impact, 'targetCombatEnabled').name('靶标血量与击倒').onChange(resetAllTargetsCombat);
+fCodHit.add(CONFIG.impact, 'targetInfiniteHp').name('钢靶无限血量（不倒下）').onChange(resetAllTargetsCombat);
 fCodHit.add(CONFIG.impact, 'targetMaxHp', 30, 300, 10).name('靶标血量').onChange(resetAllTargetsCombat);
 fCodHit.add(CONFIG.impact, 'targetArmorPlates', 0, 3, 1).name('靶标护甲片数 (50/片)').onChange(resetAllTargetsCombat);
 fCodHit.add(CONFIG.impact, 'targetBodyDamage', 10, 100, 5).name('躯干单发伤害');
 fCodHit.add(CONFIG.impact, 'targetHeadMult', 1.0, 3.0, 0.1).name('爆头伤害倍率');
 fCodHit.add(CONFIG.impact, 'targetRespawnMs', 400, 4000, 100).name('倒地复位时间 (ms)');
 fCodHit.add(CONFIG.impact, 'targetFlinchScale', 0, 2.5, 0.05).name('受击物理晃动幅度');
+fCodHit.add(CONFIG.impact, 'targetRightingStiffness', 40, 400, 5).name('钢靶回正刚度');
+fCodHit.add(CONFIG.impact, 'targetRightingDamping', 4, 60, 1).name('钢靶回正阻尼');
 fCodHit.add(CONFIG.impact, 'killPulseEnabled').name('击杀瞬间微脉冲');
 fCodHit.add(CONFIG.impact, 'killFovPulse', 0, 1.5, 0.05).name('击杀 FOV 脉冲 (°)');
 fCodHit.add(CONFIG.impact, 'showKillFeed').name('靶场 TTK/击杀提示');
 fCodHit.close();
+const fDummy = gui.addFolder('Dummy (布娃娃假人)');
+fDummy.add(CONFIG.dummy, 'showSteelTargets').name('显示现有钢靶').onChange(setSteelTargetsVisible);
+fDummy.add(CONFIG.dummy, 'dummyShowBars').name('显示头顶双血条');
+fDummy.add(CONFIG.dummy, 'dummyUseGlbModel').name('使用 Xbot GLB 模型').onChange(applyDummyVisualMode);
+fDummy.add(CONFIG.dummy, 'dummyShowHitboxes').name('显示胶囊碰撞箱').onChange(applyDummyHitboxVisuals);
+fDummy.add(CONFIG.dummy, 'dummyScale', 0.5, 2.0, 0.05).name('假人尺寸倍率').onChange(applyDummyScale);
+const fDummyLoadouts = fDummy.addFolder('假人装备预设 (Loadouts)');
+const dummyLoadoutOpts = getDummyLoadoutOptions();
+const dummyPresetCtrls = [
+  fDummyLoadouts.add(CONFIG.dummy, 'dummy1Preset', dummyLoadoutOpts).name('假人1 (左近) 预设').onChange(applyDummyLoadouts),
+  fDummyLoadouts.add(CONFIG.dummy, 'dummy2Preset', dummyLoadoutOpts).name('假人2 (右近) 预设').onChange(applyDummyLoadouts),
+  fDummyLoadouts.add(CONFIG.dummy, 'dummy3Preset', dummyLoadoutOpts).name('假人3 (中远) 预设').onChange(applyDummyLoadouts)
+];
+const dummyLoadoutSaveState = {
+  name: '自定义预设1',
+  saveCurrent: () => {
+    const nm = String(dummyLoadoutSaveState.name || '').trim();
+    if (!nm || nm === DUMMY_CUSTOM_LIVE_KEY) {
+      showToast('请输入有效的预设名称');
+      return;
+    }
+    if (!CONFIG.dummy.dummyLoadouts) CONFIG.dummy.dummyLoadouts = {};
+    CONFIG.dummy.dummyLoadouts[nm] = {
+      maxHp: CONFIG.dummy.dummyMaxHp ?? 100,
+      maxStamina: CONFIG.dummy.dummyMaxStamina ?? 100,
+      armorHead: CONFIG.dummy.dummyArmorHead ?? 0,
+      armorNeck: CONFIG.dummy.dummyArmorNeck ?? 0,
+      armorUpperBody: CONFIG.dummy.dummyArmorUpperBody ?? 0,
+      armorLowerBody: CONFIG.dummy.dummyArmorLowerBody ?? 0,
+      armorUpperLimb: CONFIG.dummy.dummyArmorUpperLimb ?? 0,
+      armorLowerLimb: CONFIG.dummy.dummyArmorLowerLimb ?? 0
+    };
+    const nextOpts = getDummyLoadoutOptions();
+    for (const c of dummyPresetCtrls) {
+      c.options(nextOpts);
+      c.updateDisplay();
+    }
+    saveConfig();
+    showToast(`已保存假人装备预设：${nm}`);
+  }
+};
+fDummyLoadouts.add(dummyLoadoutSaveState, 'name').name('新预设名称');
+fDummyLoadouts.add(dummyLoadoutSaveState, 'saveCurrent').name('保存当前调参为预设');
+fDummyLoadouts.close();
+fDummy.add(CONFIG.dummy, 'dummyArmorHead', 0, 3, 1).name('头部护甲等级 (0-3)').onChange(refreshDummyArmorVisuals);
+fDummy.add(CONFIG.dummy, 'dummyArmorNeck', 0, 3, 1).name('脖子护甲等级 (0-3)').onChange(refreshDummyArmorVisuals);
+fDummy.add(CONFIG.dummy, 'dummyArmorUpperBody', 0, 3, 1).name('上半身护甲等级 (0-3)').onChange(refreshDummyArmorVisuals);
+fDummy.add(CONFIG.dummy, 'dummyArmorLowerBody', 0, 3, 1).name('下半身护甲等级 (0-3)').onChange(refreshDummyArmorVisuals);
+fDummy.add(CONFIG.dummy, 'dummyArmorUpperLimb', 0, 3, 1).name('上肢护甲等级 (0-3)').onChange(refreshDummyArmorVisuals);
+fDummy.add(CONFIG.dummy, 'dummyArmorLowerLimb', 0, 3, 1).name('下肢护甲等级 (0-3)').onChange(refreshDummyArmorVisuals);
+const fDummyMult = fDummy.addFolder('部位伤害倍率 (Zone Mult)');
+fDummyMult.add(CONFIG.dummy, 'dummyMultHeadHp', 0.2, 4.0, 0.05).name('头部生命倍率');
+fDummyMult.add(CONFIG.dummy, 'dummyMultHeadStam', 0.2, 4.0, 0.05).name('头部体力倍率');
+fDummyMult.add(CONFIG.dummy, 'dummyMultNeckHp', 0.2, 4.0, 0.05).name('脖子生命倍率');
+fDummyMult.add(CONFIG.dummy, 'dummyMultNeckStam', 0.2, 4.0, 0.05).name('脖子体力倍率');
+fDummyMult.add(CONFIG.dummy, 'dummyMultUpperBodyHp', 0.2, 4.0, 0.05).name('上半身生命倍率');
+fDummyMult.add(CONFIG.dummy, 'dummyMultUpperBodyStam', 0.2, 4.0, 0.05).name('上半身体力倍率');
+fDummyMult.add(CONFIG.dummy, 'dummyMultLowerBodyHp', 0.2, 4.0, 0.05).name('下半身生命倍率');
+fDummyMult.add(CONFIG.dummy, 'dummyMultLowerBodyStam', 0.2, 4.0, 0.05).name('下半身体力倍率');
+fDummyMult.add(CONFIG.dummy, 'dummyMultUpperLimbHp', 0.2, 4.0, 0.05).name('上肢生命倍率');
+fDummyMult.add(CONFIG.dummy, 'dummyMultUpperLimbStam', 0.2, 4.0, 0.05).name('上肢体力倍率');
+fDummyMult.add(CONFIG.dummy, 'dummyMultLowerLimbHp', 0.2, 4.0, 0.05).name('下肢生命倍率');
+fDummyMult.add(CONFIG.dummy, 'dummyMultLowerLimbStam', 0.2, 4.0, 0.05).name('下肢体力倍率');
+fDummyMult.close();
+const fDummyArmorRed = fDummy.addFolder('护甲减伤比例 (Armor Red)');
+fDummyArmorRed.add(CONFIG.dummy, 'dummyArmor1HpRed', 0, 0.95, 0.05).name('1级甲生命减伤');
+fDummyArmorRed.add(CONFIG.dummy, 'dummyArmor1StamRed', 0, 0.95, 0.05).name('1级甲体力减伤');
+fDummyArmorRed.add(CONFIG.dummy, 'dummyArmor2HpRed', 0, 0.95, 0.05).name('2级甲生命减伤');
+fDummyArmorRed.add(CONFIG.dummy, 'dummyArmor2StamRed', 0, 0.95, 0.05).name('2级甲体力减伤');
+fDummyArmorRed.add(CONFIG.dummy, 'dummyArmor3HpRed', 0, 0.95, 0.05).name('3级甲生命减伤');
+fDummyArmorRed.add(CONFIG.dummy, 'dummyArmor3StamRed', 0, 0.95, 0.05).name('3级甲体力减伤');
+fDummyArmorRed.close();
+const fDummyImp = fDummy.addFolder('冲量与击退 (Impulse & KB)');
+fDummyImp.add(CONFIG.dummy, 'dummyImpulseScale', 0, 3.0, 0.05).name('全局冲量基准倍率');
+fDummyImp.add(CONFIG.dummy, 'dummyWholeBodyKnockbackMult', 0, 2.0, 0.05).name('冲量转上半身比例');
+fDummyImp.add(CONFIG.dummy, 'dummyImpHead', 0, 3.0, 0.05).name('头部冲量接收倍率');
+fDummyImp.add(CONFIG.dummy, 'dummyImpNeck', 0, 3.0, 0.05).name('脖子冲量接收倍率');
+fDummyImp.add(CONFIG.dummy, 'dummyImpUpperBody', 0, 3.0, 0.05).name('上半身冲量接收倍率');
+fDummyImp.add(CONFIG.dummy, 'dummyImpLowerBody', 0, 3.0, 0.05).name('下半身冲量接收倍率');
+fDummyImp.add(CONFIG.dummy, 'dummyImpUpperLimb', 0, 3.0, 0.05).name('上肢冲量接收倍率');
+fDummyImp.add(CONFIG.dummy, 'dummyImpLowerLimb', 0, 3.0, 0.05).name('下肢冲量接收倍率');
+fDummyImp.close();
+fDummy.add(CONFIG.dummy, 'dummyMaxHp', 30, 300, 10).name('最大生命值').onChange(resetAllDummies);
+fDummy.add(CONFIG.dummy, 'dummyMaxStamina', 30, 300, 10).name('最大体力值').onChange(resetAllDummies);
+fDummy.add(CONFIG.dummy, 'dummyBaseDamage', 5, 100, 5).name('基础生命伤害');
+fDummy.add(CONFIG.dummy, 'dummyBaseStaminaDamage', 5, 100, 5).name('基础体力伤害');
+fDummy.add(CONFIG.dummy, 'dummyPidKp', 20, 400, 5).name('PID 刚度 Kp');
+fDummy.add(CONFIG.dummy, 'dummyPidKi', 0, 50, 1).name('PID 积分 Ki');
+fDummy.add(CONFIG.dummy, 'dummyPidKd', 2, 80, 1).name('PID 阻尼 Kd');
+fDummy.add(CONFIG.dummy, 'dummyPelvisSpring', 50, 800, 10).name('骨盆归位刚度');
+fDummy.add(CONFIG.dummy, 'dummyPelvisDamp', 5, 100, 1).name('骨盆归位阻尼');
+fDummy.add(CONFIG.dummy, 'dummyStunBaseMs', 400, 4000, 100).name('首次击晕时长 (ms)');
+fDummy.add(CONFIG.dummy, 'dummyStunMinMs', 150, 1500, 50).name('连续击晕最短 (ms)');
+fDummy.add(CONFIG.dummy, 'dummyStunChainDecay', 0, 1.0, 0.05).name('连续击晕衰减 k_chain');
+fDummy.add(CONFIG.dummy, 'dummyStunExtMs', 0, 1500, 50).name('晕中延长基础 (ms)');
+fDummy.add(CONFIG.dummy, 'dummyStunHitDecay', 0, 1.5, 0.05).name('晕中延长衰减 k_hit');
+fDummy.add(CONFIG.dummy, 'dummyStaminaRegenDelayMs', 300, 5000, 100).name('体力恢复延迟 (ms)');
+fDummy.add(CONFIG.dummy, 'dummyStaminaRegenRate', 10, 200, 5).name('体力恢复速率 (/s)');
+fDummy.add({ reset: resetAllDummies }, 'reset').name('立即重置全部假人');
+fDummy.close();
 const fDecal = fImpact.addFolder('弹孔与命中余晖 (Decal)');
 fDecal.add(CONFIG.impact, 'decalGlowEnabled').name('命中余晖圆点开关');
 fDecal.add(CONFIG.impact, 'decalGlowFloor').name('地面命中余晖');
@@ -8020,6 +9793,12 @@ function switchPreset(label) {
   applyHoloStyle();
   applyReticleMode();
   applyPivotIndicator();
+  setSteelTargetsVisible(CONFIG.dummy ? CONFIG.dummy.showSteelTargets : true);
+  refreshDummyArmorVisuals();
+  applyDummyVisualMode();
+  applyDummyHitboxVisuals();
+  applyDummyScale();
+  applyDummyLoadouts();
   redrawCurves();
   saveConfig();
   showToast(`已切换预设：${label}`);
@@ -8113,6 +9892,12 @@ function applyImportedBundle(raw) {
   applyHoloStyle();
   applyReticleMode();
   applyPivotIndicator();
+  setSteelTargetsVisible(CONFIG.dummy ? CONFIG.dummy.showSteelTargets : true);
+  refreshDummyArmorVisuals();
+  applyDummyVisualMode();
+  applyDummyHitboxVisuals();
+  applyDummyScale();
+  applyDummyLoadouts();
   redrawCurves();
   saveConfig();
   showToast(`已导入全部预设（当前：${activePreset}）`);
@@ -8346,9 +10131,15 @@ window.addEventListener('keydown', (e) => {
   }
 });
 
-// 任意调参控件变化时实时写回当前预设并持久化，下次启动自动恢复
+// 任意调参控件变化时实时写回当前预设并持久化，同时保留控件已注册的 onChange 回调
 gui.controllersRecursive().forEach((c) => {
-  if (typeof c.property === 'string' && c.property !== 'preset') c.onChange(saveConfig);
+  if (typeof c.property === 'string' && c.property !== 'preset' && typeof c.object?.[c.property] !== 'function') {
+    const prevOnChange = c._onChange;
+    c.onChange((v) => {
+      if (typeof prevOnChange === 'function') prevOnChange.call(c, v);
+      saveConfig();
+    });
+  }
 });
 
 // 射速允许用数字框输入，但强制限制在 0.1 ~ 1200
@@ -8898,16 +10689,26 @@ function hitscan() {
 
   if (ud && ud.isTarget) {
     const isHead = !!ud.isHead;
-    if (ud.movingTarget) triggerMovingTargetSlow(ud.movingTarget);
-    const hitRes = onTargetHit(ud.targetEntry, isHead, hit.point);
-    showHitmarker(hitRes);
-    playHitSound(hitRes);
-    if (hitRes.isKill) {
-      triggerKillPulse();
-      const tag = isHead ? 'HEADSHOT KILL' : 'ELIMINATED';
-      showKillBanner(`<span class="kb-tag">${tag}</span> · ${hitRes.ttkMs}ms · ${hitRes.hits} HITS`, false);
-    } else if (hitRes.isArmorBreak) {
-      showKillBanner(`<span class="kb-tag">ARMOR BREAK</span>`, true);
+    let hitRes;
+    if (ud.isDummy) {
+      hitRes = applyDummyHit(ud.dummyEntry, ud.hitZone, ud.cannonBody, hit.point, raycaster.ray.direction, ud.partRef);
+      if (hitRes.justStunned) {
+        showKillBanner(`<span class="kb-tag">STUNNED</span>`, false, true);
+      }
+    } else {
+      if (ud.movingTarget) triggerMovingTargetSlow(ud.movingTarget);
+      hitRes = onTargetHit(ud.targetEntry, isHead, hit.point, raycaster.ray.direction);
+    }
+    if (!hitRes.ignoreFeedback) {
+      showHitmarker(hitRes);
+      playHitSound(hitRes);
+      if (hitRes.isKill) {
+        triggerKillPulse();
+        const tag = isHead ? 'HEADSHOT KILL' : 'ELIMINATED';
+        showKillBanner(`<span class="kb-tag">${tag}</span> · ${hitRes.ttkMs}ms · ${hitRes.hits} HITS`, false);
+      } else if (hitRes.isArmorBreak) {
+        showKillBanner(`<span class="kb-tag">ARMOR BREAK</span>`, true);
+      }
     }
   }
 
@@ -8940,16 +10741,26 @@ function hitscan() {
 
       if (ricUd && ricUd.isTarget) {
         const isHead = !!ricUd.isHead;
-        if (ricUd.movingTarget) triggerMovingTargetSlow(ricUd.movingTarget);
-        const ricRes = onTargetHit(ricUd.targetEntry, isHead, ricHit.point);
-        showHitmarker(ricRes);
-        playHitSound(ricRes);
-        if (ricRes.isKill) {
-          triggerKillPulse();
-          const tag = isHead ? 'RICOCHET HEADSHOT' : 'RICOCHET KILL';
-          showKillBanner(`<span class="kb-tag">${tag}</span> · ${ricRes.ttkMs}ms · ${ricRes.hits} HITS`, false);
-        } else if (ricRes.isArmorBreak) {
-          showKillBanner(`<span class="kb-tag">ARMOR BREAK</span>`, true);
+        let ricRes;
+        if (ricUd.isDummy) {
+          ricRes = applyDummyHit(ricUd.dummyEntry, ricUd.hitZone, ricUd.cannonBody, ricHit.point, _ricDir, ricUd.partRef);
+          if (ricRes.justStunned) {
+            showKillBanner(`<span class="kb-tag">STUNNED</span>`, false, true);
+          }
+        } else {
+          if (ricUd.movingTarget) triggerMovingTargetSlow(ricUd.movingTarget);
+          ricRes = onTargetHit(ricUd.targetEntry, isHead, ricHit.point, _ricDir);
+        }
+        if (!ricRes.ignoreFeedback) {
+          showHitmarker(ricRes);
+          playHitSound(ricRes);
+          if (ricRes.isKill) {
+            triggerKillPulse();
+            const tag = isHead ? 'RICOCHET HEADSHOT' : 'RICOCHET KILL';
+            showKillBanner(`<span class="kb-tag">${tag}</span> · ${ricRes.ttkMs}ms · ${ricRes.hits} HITS`, false);
+          } else if (ricRes.isArmorBreak) {
+            showKillBanner(`<span class="kb-tag">ARMOR BREAK</span>`, true);
+          }
         }
       }
     } else {
@@ -9534,6 +11345,7 @@ function update(dt) {
   applyTargetDimensions();
   updateMovingTargets(dt);
   updateTargets(dt);
+  updateDummies(dt);
   updateHitmarker(dt);
   const crouching = isCrouchHeld();
 
@@ -10051,6 +11863,7 @@ function update(dt) {
 
   /* ---- 12.15 实际预测命中点 ---- */
   updateImpactMarker();
+  updateDummyBars();
 }
 
 const bloomRT = new THREE.WebGLRenderTarget(
