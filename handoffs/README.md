@@ -19,3 +19,4 @@
 
 - `handoff-2026-12-02-preset-tuning.md` — 2026-12-02 至 2026-12-03：预设系统、AR (JE)、五/六预设、导出/导入、开火模式、pivot、玩家高度、移动惩罚、bobLength、移动靶与最终调参。
 - `handoff-2026-12-03-pattern-recoil-aim-sway-bob.md` — 下一步方向：CS 风格 pattern recoil、Aim sway、细化移动晃动。
+- `handoff-2026-12-11-ragdoll-dummy-target.md` — `hit-marker` 分支交接：已完成 COD 级命中反馈升级；下一步方向为基于 `Xbot.glb` + `cannon-es` 的人形布娃娃假人靶子（双血条、击晕双重指数回归、PID 回正、四部位 0–3 级着甲）。
