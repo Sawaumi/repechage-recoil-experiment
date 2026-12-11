@@ -593,32 +593,32 @@ const DEFAULT_CONFIG = {
     tracerEveryN: 5, // 每 N 发出现曳光 1-5
     tracerSpeed: 890, // 曳光飞行速度 (m/s)
     tracerLength: 24, // 曳光长度 (m)
-    tracerWidth: 0.028, // 曳光基准宽度 (m)
-    tracerDistScale: 1, // 远距宽度补偿倍率
+    tracerWidth: 0.024, // 曳光基准宽度 (m)
+    tracerDistScale: 1.8, // 远距宽度补偿倍率
     tracerOpacity: 1, // 曳光不透明度 0.1-1.0
     tracerColor: "#da1010", // 曳光颜色
-    tracerBrightness: 10, // 曳光亮度倍率 0.1-10.0
-    tracerHaloMult: 1.2, // 曳光外层红晕宽度倍率 1.0-6.0
-    tracerFadeMs: 600, // 命中后余晖衰减时长 (ms)
+    tracerBrightness: 5.6, // 曳光亮度倍率 0.1-10.0
+    tracerHaloMult: 2.2, // 曳光外层红晕宽度倍率 1.0-6.0
+    tracerFadeMs: 0, // 命中后余晖衰减时长 (ms)
     bloomEnabled: true, // 后处理泛光开关
-    bloomStrength: 0.4, // 泛光强度
-    bloomRadius: 0, // 泛光半径
-    bloomThreshold: 0.9, // 泛光阈值 (仅 HDR 自发光溢出)
+    bloomStrength: 0.55, // 泛光强度
+    bloomRadius: 1.2, // 泛光半径
+    bloomThreshold: 1.4, // 泛光阈值 (仅 HDR 自发光溢出)
     trailEnabled: true, // 全部子弹尾迹开关（独立于曳光）
     trailInstant: false, // 尾迹瞬间渲染开关 (true=瞬间全段, false=按速度飞行)
-    trailSpeed: 770, // 尾迹飞行速度 (m/s)
-    trailWidth: 0.016, // 尾迹基准宽度 (m)
+    trailSpeed: 720, // 尾迹飞行速度 (m/s)
+    trailWidth: 0.012, // 尾迹基准宽度 (m)
     trailOpacity: 0.25, // 尾迹不透明度 0.05-1.0
-    trailFadeMs: 420, // 尾迹消散时长 (ms)
+    trailFadeMs: 600, // 尾迹消散时长 (ms)
     bulletEnabled: true, // 非曳光弹体条带开关（仅在非曳光发时生效）
     bulletInstant: false, // 弹体瞬间渲染开关
-    bulletSpeed: 870, // 弹体飞行速度 (m/s)
-    bulletLength: 13, // 弹体条带长度 (m, 0=无限长度)
-    bulletWidth: 0.02, // 弹体基准宽度 (m)
-    bulletDistScale: 1, // 弹体远距宽度补偿倍率
+    bulletSpeed: 860, // 弹体飞行速度 (m/s)
+    bulletLength: 10, // 弹体条带长度 (m, 0=无限长度)
+    bulletWidth: 0.014, // 弹体基准宽度 (m)
+    bulletDistScale: 1.6, // 弹体远距宽度补偿倍率
     bulletOpacity: 1, // 弹体不透明度 0.05-1.0
     bulletBrightness: 1.4, // 弹体亮度倍率 0.1-10.0
-    bulletFadeMs: 600, // 弹体命中余晖 (ms)
+    bulletFadeMs: 0, // 弹体命中余晖 (ms)
     ricochetEnabled: true, // 大角度入射跳弹开关
     ricochetMinAngle: 60, // 跳弹最小入射角 (°)，与法线夹角 >= 此值触发跳弹
     targetBodyWidth: 0.85, // 靶子躯干宽度倍率
@@ -861,6 +861,7 @@ function buildFactoryPresets() {
           "tracerEveryN": 1,
           "tracerSpeed": 200,
           "tracerLength": 7,
+          "tracerWidth": 0.028,
           "tracerDistScale": 1.2,
           "tracerOpacity": 0.95,
           "tracerColor": "#ff4040",
@@ -878,6 +879,7 @@ function buildFactoryPresets() {
           "bulletSpeed": 800,
           "bulletLength": 8,
           "bulletWidth": 0.016,
+          "bulletDistScale": 1,
           "bulletOpacity": 0.85,
           "bulletBrightness": 1.5,
           "bulletFadeMs": 45,
@@ -1109,6 +1111,7 @@ function buildFactoryPresets() {
           "tracerEveryN": 1,
           "tracerSpeed": 200,
           "tracerLength": 7,
+          "tracerWidth": 0.028,
           "tracerDistScale": 1.2,
           "tracerOpacity": 0.95,
           "tracerColor": "#ff4040",
@@ -1126,6 +1129,7 @@ function buildFactoryPresets() {
           "bulletSpeed": 800,
           "bulletLength": 8,
           "bulletWidth": 0.016,
+          "bulletDistScale": 1,
           "bulletOpacity": 0.85,
           "bulletBrightness": 1.5,
           "bulletFadeMs": 45,
@@ -1352,6 +1356,7 @@ function buildFactoryPresets() {
           "tracerEveryN": 1,
           "tracerSpeed": 200,
           "tracerLength": 7,
+          "tracerWidth": 0.028,
           "tracerDistScale": 1.2,
           "tracerOpacity": 0.95,
           "tracerColor": "#ff4040",
@@ -1369,6 +1374,7 @@ function buildFactoryPresets() {
           "bulletSpeed": 800,
           "bulletLength": 8,
           "bulletWidth": 0.016,
+          "bulletDistScale": 1,
           "bulletOpacity": 0.85,
           "bulletBrightness": 1.5,
           "bulletFadeMs": 45,
@@ -1565,6 +1571,7 @@ function buildFactoryPresets() {
           "tracerEveryN": 1,
           "tracerSpeed": 200,
           "tracerLength": 7,
+          "tracerWidth": 0.028,
           "tracerDistScale": 1.2,
           "tracerOpacity": 0.95,
           "tracerColor": "#ff4040",
@@ -1582,6 +1589,7 @@ function buildFactoryPresets() {
           "bulletSpeed": 800,
           "bulletLength": 8,
           "bulletWidth": 0.016,
+          "bulletDistScale": 1,
           "bulletOpacity": 0.85,
           "bulletBrightness": 1.5,
           "bulletFadeMs": 45,
@@ -1808,6 +1816,7 @@ function buildFactoryPresets() {
           "tracerEveryN": 1,
           "tracerSpeed": 200,
           "tracerLength": 7,
+          "tracerWidth": 0.028,
           "tracerDistScale": 1.2,
           "tracerOpacity": 0.95,
           "tracerColor": "#ff4040",
@@ -1825,6 +1834,7 @@ function buildFactoryPresets() {
           "bulletSpeed": 800,
           "bulletLength": 8,
           "bulletWidth": 0.016,
+          "bulletDistScale": 1,
           "bulletOpacity": 0.85,
           "bulletBrightness": 1.5,
           "bulletFadeMs": 45,
@@ -4347,6 +4357,7 @@ const tracerHaloTexture = makeTracerHaloTexture();
       mesh,
       haloMesh,
       active: false,
+      justSpawned: false,
       age: 0,
       delay: 0,
       instant: false,
@@ -4383,20 +4394,33 @@ function getMuzzleTracerStart(out, camPos) {
   return out;
 }
 
+function resolveMuzzleStart(out, rayOrigin, rayDir, hitPoint) {
+  getMuzzleTracerStart(out, rayOrigin);
+  const hitDist = rayOrigin.distanceTo(hitPoint);
+  if (hitDist < 0.08) return false;
+  const startDistFromCam = rayOrigin.distanceTo(out);
+  if (startDistFromCam >= hitDist * 0.85) {
+    _trAxis.subVectors(out, rayOrigin);
+    if (_trAxis.lengthSq() > 1e-6) _trAxis.normalize();
+    else _trAxis.copy(rayDir).normalize();
+    out.copy(rayOrigin).addScaledVector(_trAxis, Math.min(startDistFromCam, hitDist * 0.35));
+  }
+  return out.distanceTo(hitPoint) >= 0.05;
+}
+
 function spawnTracer(rayOrigin, rayDir, hitPoint) {
   if (!CONFIG.impact.tracerEnabled) return null;
   tracerShotCounter++;
   const everyN = Math.max(1, Math.round(CONFIG.impact.tracerEveryN ?? 1));
   if ((tracerShotCounter - 1) % everyN !== 0) return null;
 
-  getMuzzleTracerStart(_trStart, rayOrigin);
-
+  if (!resolveMuzzleStart(_trStart, rayOrigin, rayDir, hitPoint)) return null;
   _trEnd.copy(hitPoint);
   const totalDist = _trStart.distanceTo(_trEnd);
-  if (totalDist < 0.25) return null;
 
   const tr = acquirePoolItem(tracerPool);
   tr.active = true;
+  tr.justSpawned = true;
   tr.age = 0;
   tr.delay = 0;
   tr.instant = !!CONFIG.impact.tracerInstant;
@@ -4407,10 +4431,10 @@ function spawnTracer(rayOrigin, rayDir, hitPoint) {
   const cfgLen = infiniteLength ? Infinity : THREE.MathUtils.clamp(rawCfgLen, 0.5, 300);
   tr.infiniteLength = infiniteLength;
   // 长度=0 时为无限长度（与尾迹一致，尾端锚定起点，前端飞抵落点后整体淡出）
-  tr.length = (tr.instant || infiniteLength) ? totalDist : Math.min(cfgLen, Math.max(0.8, totalDist * 0.72));
+  tr.length = (tr.instant || infiniteLength) ? totalDist : cfgLen;
   tr.initialLead = tr.instant
     ? totalDist
-    : (infiniteLength ? Math.min(totalDist * 0.35, 0.65) : Math.min(totalDist * 0.45, Math.max(0.55, tr.length * 0.25)));
+    : (infiniteLength ? Math.min(totalDist * 0.35, 0.65) : Math.min(totalDist * 0.45, Math.min(tr.length, Math.max(0.55, tr.length * 0.25))));
   tr.totalDist = totalDist;
   const rawFadeSec = THREE.MathUtils.clamp((CONFIG.impact.tracerFadeMs ?? 35) / 1000, 0, 0.6);
   tr.fadeSec = (tr.instant || infiniteLength) ? Math.max(0.055, rawFadeSec) : rawFadeSec;
@@ -4453,14 +4477,15 @@ function spawnRicochetTracer(startPoint, endPoint, parentTracer, camPos) {
   tr.active = true;
   tr.age = 0;
   tr.delay = parentTracer.instant ? 0 : parentTracer.arrivalSec;
+  tr.justSpawned = tr.delay <= 0;
   tr.instant = !!parentTracer.instant;
   tr.infiniteLength = !!parentTracer.infiniteLength;
   tr.followMuzzle = false;
   tr.speed = parentTracer.speed;
-  tr.length = (tr.instant || tr.infiniteLength) ? totalDist : Math.min(parentTracer.cfgLen, Math.max(0.8, totalDist * 0.72));
+  tr.length = (tr.instant || tr.infiniteLength) ? totalDist : parentTracer.cfgLen;
   tr.initialLead = tr.instant
     ? totalDist
-    : (tr.infiniteLength ? Math.min(totalDist * 0.35, 0.65) : Math.min(totalDist * 0.25, 0.35));
+    : (tr.infiniteLength ? Math.min(totalDist * 0.35, 0.65) : Math.min(totalDist * 0.25, Math.min(tr.length, 0.35)));
   tr.totalDist = totalDist;
   tr.fadeSec = parentTracer.fadeSec;
   tr.opacity0 = parentTracer.opacity0;
@@ -4616,7 +4641,9 @@ function updateTracers(dt) {
   camera.getWorldPosition(_trCamPos);
   for (const tr of tracerPool) {
     if (!tr.active) continue;
-    if (tr.delay > 0) {
+    if (tr.justSpawned) {
+      tr.justSpawned = false;
+    } else if (tr.delay > 0) {
       tr.delay -= dt;
       if (tr.delay > 0) continue;
       tr.age = -tr.delay;
@@ -4685,6 +4712,7 @@ const bulletTrailTexture = makeBulletTrailTexture();
     bulletTrailPool.push({
       mesh,
       active: false,
+      justSpawned: false,
       age: 0,
       delay: 0,
       instant: true,
@@ -4703,12 +4731,13 @@ const bulletTrailTexture = makeBulletTrailTexture();
 function spawnBulletTrailSegment(startPoint, endPoint, delaySec = 0) {
   if (!CONFIG.impact.trailEnabled) return null;
   const totalDist = startPoint.distanceTo(endPoint);
-  if (totalDist < 0.25) return null;
+  if (totalDist < 0.05) return null;
 
   const bt = acquirePoolItem(bulletTrailPool);
   bt.active = true;
   bt.age = 0;
   bt.delay = Math.max(0, delaySec);
+  bt.justSpawned = bt.delay <= 0;
   bt.instant = CONFIG.impact.trailInstant !== false;
   bt.speed = THREE.MathUtils.clamp(CONFIG.impact.trailSpeed ?? 600, 40, 1600);
   bt.totalDist = totalDist;
@@ -4734,7 +4763,7 @@ function spawnBulletTrailSegment(startPoint, endPoint, delaySec = 0) {
 
 function spawnBulletTrail(rayOrigin, rayDir, hitPoint) {
   if (!CONFIG.impact.trailEnabled) return null;
-  getMuzzleTracerStart(_trStart, rayOrigin);
+  if (!resolveMuzzleStart(_trStart, rayOrigin, rayDir, hitPoint)) return null;
   _trEnd.copy(hitPoint);
   return spawnBulletTrailSegment(_trStart, _trEnd, 0);
 }
@@ -4793,7 +4822,9 @@ function updateBulletTrails(dt) {
   camera.getWorldPosition(_trCamPos);
   for (const bt of bulletTrailPool) {
     if (!bt.active) continue;
-    if (bt.delay > 0) {
+    if (bt.justSpawned) {
+      bt.justSpawned = false;
+    } else if (bt.delay > 0) {
       bt.delay -= dt;
       if (bt.delay > 0) continue;
       bt.age = -bt.delay;
@@ -4861,6 +4892,7 @@ const bulletStreakTexture = makeBulletStreakTexture();
     bulletPool.push({
       mesh,
       active: false,
+      justSpawned: false,
       age: 0,
       delay: 0,
       instant: false,
@@ -4882,13 +4914,13 @@ const bulletStreakTexture = makeBulletStreakTexture();
 
 function spawnBullet(rayOrigin, rayDir, hitPoint) {
   if (!CONFIG.impact.bulletEnabled) return null;
-  getMuzzleTracerStart(_trStart, rayOrigin);
+  if (!resolveMuzzleStart(_trStart, rayOrigin, rayDir, hitPoint)) return null;
   _trEnd.copy(hitPoint);
   const totalDist = _trStart.distanceTo(_trEnd);
-  if (totalDist < 0.25) return null;
 
   const b = acquirePoolItem(bulletPool);
   b.active = true;
+  b.justSpawned = true;
   b.age = 0;
   b.delay = 0;
   b.instant = !!CONFIG.impact.bulletInstant;
@@ -4897,10 +4929,10 @@ function spawnBullet(rayOrigin, rayDir, hitPoint) {
   const infiniteLength = rawCfgLen <= 0;
   const cfgLen = infiniteLength ? Infinity : THREE.MathUtils.clamp(rawCfgLen, 0.5, 300);
   b.infiniteLength = infiniteLength;
-  b.length = (b.instant || infiniteLength) ? totalDist : Math.min(cfgLen, Math.max(0.8, totalDist * 0.72));
+  b.length = (b.instant || infiniteLength) ? totalDist : cfgLen;
   b.initialLead = b.instant
     ? totalDist
-    : (infiniteLength ? Math.min(totalDist * 0.35, 0.65) : Math.min(totalDist * 0.45, Math.max(0.55, b.length * 0.25)));
+    : (infiniteLength ? Math.min(totalDist * 0.35, 0.65) : Math.min(totalDist * 0.45, Math.min(b.length, Math.max(0.55, b.length * 0.25))));
   b.totalDist = totalDist;
   const rawFadeSec = THREE.MathUtils.clamp((CONFIG.impact.bulletFadeMs ?? 45) / 1000, 0, 0.6);
   b.fadeSec = (b.instant || infiniteLength) ? Math.max(0.055, rawFadeSec) : rawFadeSec;
@@ -4937,13 +4969,14 @@ function spawnRicochetBullet(startPoint, endPoint, parentBullet, camPos) {
   b.active = true;
   b.age = 0;
   b.delay = parentBullet.instant ? 0 : parentBullet.arrivalSec;
+  b.justSpawned = b.delay <= 0;
   b.instant = !!parentBullet.instant;
   b.infiniteLength = !!parentBullet.infiniteLength;
   b.speed = parentBullet.speed;
-  b.length = (b.instant || b.infiniteLength) ? totalDist : Math.min(parentBullet.cfgLen, Math.max(0.8, totalDist * 0.72));
+  b.length = (b.instant || b.infiniteLength) ? totalDist : parentBullet.cfgLen;
   b.initialLead = b.instant
     ? totalDist
-    : (b.infiniteLength ? Math.min(totalDist * 0.35, 0.65) : Math.min(totalDist * 0.25, 0.35));
+    : (b.infiniteLength ? Math.min(totalDist * 0.35, 0.65) : Math.min(totalDist * 0.25, Math.min(b.length, 0.35)));
   b.totalDist = totalDist;
   b.fadeSec = parentBullet.fadeSec;
   b.opacity0 = parentBullet.opacity0;
@@ -5041,7 +5074,9 @@ function updateBullets(dt) {
   camera.getWorldPosition(_trCamPos);
   for (const b of bulletPool) {
     if (!b.active) continue;
-    if (b.delay > 0) {
+    if (b.justSpawned) {
+      b.justSpawned = false;
+    } else if (b.delay > 0) {
       b.delay -= dt;
       if (b.delay > 0) continue;
       b.age = -b.delay;
