@@ -331,6 +331,8 @@ AR (JE) 的出厂默认（`DEFAULT_CONFIG`）：
     "impactMetalVol2": 1,
     "impactMetalVol3": 1,
     "impactMetalVol4": 1,
+    "impactMetalRing": 0.65,
+    "impactArmorPlateVolume": 1,
     "impactConcreteVolume": 0.45,
     "impactConcreteVol1": 1,
     "impactConcreteVol2": 0.8,
@@ -1086,10 +1088,14 @@ raycaster.setFromCamera(rayTarget, camera)
   - **触发范围与混音避让**：钢靶不触发 `playHitSound`（仅播 3D 世界材质弹着音）；假人命中时通过 `shotBusGain` 在 `3ms` 内按 `hitDuckingAmount` 真实压低全部枪声层（主干声 / 尾音 / 低频冲击 / 枪机 Foley）并在 `52ms` 内回弹，弹壳与 3D 表面弹着不受避让；连发新命中会在 `6ms` 内快速截断上一发主命中声部；
   - **普通命中 / 护甲分级 / 爆头与有甲爆头**：无甲命中叠加实录肉感拍击 + `290Hz → 105Hz` 紧凑肉感底托 + `1850Hz` 确认音头；护甲命中按 `armorLevel`（1/2/3 级）对播速、低通截止与低频板体冲击做轻脆 → 扎实 → 低沉厚重分级；爆头采用脆裂瞬态 + 阻尼高频点状共鸣（`2150Hz → 1620Hz`）+ `460Hz → 155Hz` 冲击底托，若目标同时带甲（`isHead && isArmor`）则叠加紧致头盔/护甲脆击瞬态；开启 `hitComboPitch` 时，`0.65s` 内连中最多 8 层逐发提升 `+2.5%` 音高，且仅作用于中高频确认与脆裂层，低频底托保持固定音高不发薄；
   - **独立非截断错峰确认层**：破甲（`isArmorBreak`，错峰 `15ms`、`hit_armor_break.wav` 碎裂爆发）、击杀确认（`isKill`，错峰 `16ms`、`hit_kill.wav` + `95Hz → 38Hz` 低频落槌 + 干脆收尾瞬态）与假人击晕（`justStunned`，错峰 `18ms`、`215Hz → 72Hz` 暗哑失衡闷击 + `550Hz` 低通冲击，击杀时覆盖击晕）直连 `masterGain`，不被连发截断。
-- **表面材质弹着音（`surfaceImpactEnabled`）**：命中 `collidables` 时按 `userData.surface` 触发对应材质声学建模，支持相对相机的世界空间左右声像（`pan ∈ [-0.85, +0.85]`）、距离衰减与可选声速延迟（`impactDistanceDelay`，按 `distance / 343` 秒模拟远近回响，上限 `180ms`），最大并发 8 个活跃声部：
-  - **地面 / 墙体（`floor` / `wall`）**：`1400–2200Hz` 带通噪声瞬态（`35ms`）+ `160Hz → 55Hz` 低频闷响（`45ms`）+ `2800Hz` 高通碎屑尾音（`90ms`），并带 18% 概率极轻跳弹哨音（`2600Hz → 1400Hz`）；
-  - **钢靶躯干（`target`）**：`2800Hz` 带通金属拍击瞬态（`20ms`）+ 3 个非谐波钢板共振模态（`980Hz` / `1640Hz` / `2510Hz`，带 `±4%` 抖动）；
-  - **钢靶头部（`targetHead`）**：`4200Hz` 高频金属瞬态（`22ms`）+ 更高更紧的 3 模态钢板回响（`1480Hz` / `2420Hz` / `3890Hz`）。
+- **表面材质弹着音（`surfaceImpactEnabled`）**：命中 `collidables` 时按命中表面与假人护甲等级区分声学路径，支持 3D HRTF 空间定位、空气高频吸收、距离衰减与可选声速延迟（`impactDistanceDelay`，按 `distance / 343` 秒，上限 `180ms`）；最大并发 8 个活跃声部，**满额采用 Voice Stealing**（12ms 平滑淡出截断最早声部，全自动连发永不哑火）；短时间（`0.22s` 窗口内）连续命中金属时，动态压低前序活跃金属声部尾音并收紧程序化共鸣衰减时长（`0.26s → 0.11s`），保证单点有余韵、扫射颗粒分明：
+  - **钢靶（`target` / `targetHead` 共用同一套 AR500 钢靶混合音色，不做躯干/头部区分）**：
+    - 轮播 4 条紧致裁剪的免版税 AR500 钢靶实录（`audio/impact_metal_01..04.wav`，44.1kHz 单声道 0.42–0.50s，出处见 `audio/CREDITS.md`）作为主体骨架，叠加极短程序化高频拍击瞬态（`4.8–6.2kHz` 噪声脉冲）与 3 个非谐波钢板共鸣模态（`1180Hz` / `1890Hz` / `3120Hz`，带 `±3.5%` 抖动，混比由 `impactMetalRing` 控制）；
+    - 在输出前串联温和 `2600Hz` 陷波（`-3dB`）错位避让 2D `playHitSound` 核心确认频段；大角度跳弹同时触发时自动收敛正面钝击能量（`×0.58`）；采样未解码前静默回退至程序化 AR500 合成。
+  - **假人有甲部位（1–3 级身体/四肢护甲、1–2 级头甲）**：低中频防弹插板闷响（`210Hz → 72Hz` 陶瓷/凯夫拉吸能闷击 + `1100–1600Hz` 硬板拍击 + `3200Hz` 极短微裂纹瞬态，无金属铃声），受 `impactArmorPlateVolume` 控制。
+  - **假人 3 级头甲（仅最高级重甲头盔）**：复用干脆金属采样，经 `520Hz` 高通 + 播速提升至 `1.28–1.38×` + `0.24s` 紧凑门控，叠加头盔高频共振模态（`1920Hz` / `3260Hz`），塑造紧凑厚实的防弹头盔金属“铛”声以突出重甲防护（受 `impactArmorPlateVolume` 控制）。
+  - **地面 / 墙体（`floor` / `wall`）**：轮播 `audio/impact_concrete_01..03.wav`（采样未解码前静默回退至带通噪声瞬态）。
+  - **大角度跳弹（`playRicochetSound`）**：入射角 `>= ricochetMinAngle` 时触发；金属表面（钢靶 / 3 级头甲）强化 `4800Hz` 锐利金属刮擦瞬态并抬高跳弹啸叫（`3400–4500Hz` 起音）与高频反弹泛音（`5600Hz → 2300Hz`），与普通墙面/地面跳弹拉开差异。
 - **独立开关与音量（`CONFIG.audio`）**：
   - `shotEnabled` / `shotVolume`：枪声总开关与总音量；
   - `mainShotEnabled` / `mainShotVolume` / `mainShotLowShelfDb` / `mainShotDelayMs`：主枪声干声层开关、音量倍率、低频架式增益（dB）与延迟（ms）；
@@ -1102,7 +1108,7 @@ raycaster.setFromCamera(rayTarget, camera)
   - `killConfirmEnabled` / `killConfirmVolume`：击杀确认音开关与音量（`0–1.5`）；
   - `stunSoundEnabled` / `stunSoundVolume`：假人击晕音开关与音量（`0–1.5`）；
   - `hitDuckingEnabled` / `hitDuckingAmount`：命中时枪声总线微避让开关与避让深度（`0–0.6`）；
-  - `surfaceImpactEnabled` / `surfaceImpactVolume`：表面材质弹着音开关与总音量（`0–2`）；子分组「弹着材质与单音效音量」提供各材质音量（`impactMetalVolume` / `impactConcreteVolume` / `ricochetVolume`）与各采样独立音量（`impactMetalVol1..4`、`impactConcreteVol1..3`），最终增益按「总音量 × 材质音量 × 单音效音量」叠加；
+  - `surfaceImpactEnabled` / `surfaceImpactVolume`：表面材质弹着音开关与总音量（`0–2`）；子分组「弹着材质与单音效音量」提供钢靶音量与单采样音量（`impactMetalVolume` / `impactMetalVol1..4`）、钢板共鸣混合强度（`impactMetalRing`）、假人护甲插板/头甲音量（`impactArmorPlateVolume`）、混凝土音量与单采样音量（`impactConcreteVolume` / `impactConcreteVol1..3`）及跳弹音量（`ricochetVolume`），最终增益按「总音量 × 材质音量 × 单音效音量」叠加；
   - `impactDistanceDelay` / `hitComboPitch`：弹着声速延迟开关与连中音高递增开关；
   - 开关关闭或音量为 0 时直接不创建对应层音频节点。
 
@@ -1133,7 +1139,7 @@ raycaster.setFromCamera(rayTarget, camera)
 
 `new GUI({ title: '手感调参面板 (ESC解锁调节)', width: 320 })`；`maxHeight: 100vh`、纵向滚动；对 `pointerdown / mousedown / click / contextmenu / wheel` 阻止冒泡（**不拦截 mouseup**，否则滑块会黏住）。
 
-七个文件夹，共 **144 个滑块 + 30 个复选框 + 10 个下拉 + 1 个曲线编辑器**：
+七个文件夹，共 **146 个滑块 + 30 个复选框 + 10 个下拉 + 1 个曲线编辑器**：
 
 - 悬浮任意控件时，在鼠标旁显示该控件对应的代码路径（如 `CONFIG.viewmodel.kickZ`）；位移 / 旋转逼近的 a/b/c 显示当前所选函数实际写入的键（如 `CONFIG.viewmodel.envelopeApproachPosF1A`）。
 - 面板顶部内置搜索栏，支持按中文显示名与英文变量名模糊匹配，点击结果或按 Enter 自动展开所属文件夹、滚动定位并高亮目标控件。
@@ -1377,6 +1383,8 @@ raycaster.setFromCamera(rayTarget, camera)
 | `surfaceImpactVolume` | 材质弹着总音量 | 0 | 2 | 0.05 |
 | `impactMetalVolume` | 钢靶总音量 | 0 | 2 | 0.05 |
 | `impactMetalVol1`–`4` | 钢靶音效 #1–#4 音量 | 0 | 2 | 0.05 |
+| `impactMetalRing` | 钢板共鸣混合强度 | 0 | 2 | 0.05 |
+| `impactArmorPlateVolume` | 假人护甲插板音量 | 0 | 2 | 0.05 |
 | `impactConcreteVolume` | 混凝土总音量 | 0 | 2 | 0.05 |
 | `impactConcreteVol1`–`3` | 混凝土音效 #1–#3 音量 | 0 | 2 | 0.05 |
 | `ricochetVolume` | 跳弹音效音量 | 0 | 2 | 0.05 |
@@ -1490,7 +1498,7 @@ raycaster.setFromCamera(rayTarget, camera)
 推送前逐项确认，并更新本文件：
 
 1. 行为 / 参数 / 默认值是否与第 2.1 节一致；
-2. 面板滑块数量与范围是否与第 13 节一致（当前 144 滑块 + 30 复选框 + 10 下拉 + 曲线编辑器），六个预设是否与 2.3 节一致；
+2. 面板滑块数量与范围是否与第 13 节一致（当前 146 滑块 + 30 复选框 + 10 下拉 + 曲线编辑器），六个预设是否与 2.3 节一致；
 3. 新增或删除的交互、HUD、场景元素是否写入对应章节；
 4. 预设列表、localStorage key、迁移/合并规则与保存时机是否与第 2.2 / 2.3 节一致；
 5. `AGENTS.md` 的验证项是否仍成立（控制台无报错、canvas 正常、滑块齐全、预设可切换、交互符合本文件）。
