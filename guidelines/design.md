@@ -435,9 +435,9 @@ AR (JE) 的出厂默认（`DEFAULT_CONFIG`）：
     "dummyUseGlbModel": false,
     "dummyShowHitboxes": false,
     "dummyScale": 1.2,
-    "dummy1Preset": "light",
-    "dummy2Preset": "无甲靶",
-    "dummy3Preset": "heavy",
+    "dummy1Preset": "半甲靶",
+    "dummy2Preset": "中甲靶",
+    "dummy3Preset": "重甲靶",
     "dummyLoadouts": {
       "无甲靶": {
         "maxHp": 100,
@@ -449,13 +449,23 @@ AR (JE) 的出厂默认（`DEFAULT_CONFIG`）：
         "armorUpperLimb": 0,
         "armorLowerLimb": 0
       },
+      "半甲靶": {
+        "maxHp": 100,
+        "maxStamina": 100,
+        "armorHead": 0,
+        "armorNeck": 0,
+        "armorUpperBody": 1,
+        "armorLowerBody": 0,
+        "armorUpperLimb": 0,
+        "armorLowerLimb": 0
+      },
       "轻甲靶": {
         "maxHp": 100,
         "maxStamina": 100,
         "armorHead": 1,
         "armorNeck": 0,
         "armorUpperBody": 1,
-        "armorLowerBody": 1,
+        "armorLowerBody": 0,
         "armorUpperLimb": 0,
         "armorLowerLimb": 0
       },
@@ -465,55 +475,41 @@ AR (JE) 的出厂默认（`DEFAULT_CONFIG`）：
         "armorHead": 2,
         "armorNeck": 1,
         "armorUpperBody": 2,
-        "armorLowerBody": 2,
-        "armorUpperLimb": 1,
-        "armorLowerLimb": 1
-      },
-      "重甲靶": {
-        "maxHp": 120,
-        "maxStamina": 120,
-        "armorHead": 3,
-        "armorNeck": 2,
-        "armorUpperBody": 3,
-        "armorLowerBody": 3,
-        "armorUpperLimb": 2,
-        "armorLowerLimb": 2
-      },
-      "半甲靶 (头2/胸3)": {
-        "maxHp": 100,
-        "maxStamina": 100,
-        "armorHead": 2,
-        "armorNeck": 0,
-        "armorUpperBody": 3,
         "armorLowerBody": 1,
         "armorUpperLimb": 0,
         "armorLowerLimb": 0
       },
-      "heavy": {
-        "maxHp": 300,
-        "maxStamina": 150,
+      "重甲靶": {
+        "maxHp": 120,
+        "maxStamina": 120,
         "armorHead": 2,
         "armorNeck": 2,
+        "armorUpperBody": 3,
+        "armorLowerBody": 2,
+        "armorUpperLimb": 2,
+        "armorLowerLimb": 1
+      },
+      "超重甲靶": {
+        "maxHp": 140,
+        "maxStamina": 140,
+        "armorHead": 3,
+        "armorNeck": 3,
         "armorUpperBody": 3,
         "armorLowerBody": 3,
         "armorUpperLimb": 3,
         "armorLowerLimb": 2
-      },
-      "light": {
-        "maxHp": 300,
-        "maxStamina": 150,
-        "armorHead": 0,
-        "armorNeck": 0,
-        "armorUpperBody": 1,
-        "armorLowerBody": 0,
-        "armorUpperLimb": 0,
-        "armorLowerLimb": 0
       }
     },
-    "dummyMaxHp": 300,
-    "dummyMaxStamina": 150,
-    "dummyBaseDamage": 70,
-    "dummyBaseStaminaDamage": 40,
+    "dummyMaxHp": 100,
+    "dummyMaxStamina": 100,
+    "dummyBaseDamage": 35,
+    "dummyBaseStaminaDamage": 28,
+    "dummyWeaponPen": 1,
+    "dummyArmorDamage": 25,
+    "dummyArmorDurabilityEnabled": true,
+    "dummyArmor1Durability": 75,
+    "dummyArmor2Durability": 125,
+    "dummyArmor3Durability": 260,
     "dummyImpulseScale": 0.9,
     "dummyWholeBodyKnockbackMult": 0.95,
     "dummyImpHead": 1,
@@ -528,30 +524,30 @@ AR (JE) 的出厂默认（`DEFAULT_CONFIG`）：
     "dummyArmorLowerBody": 0,
     "dummyArmorUpperLimb": 0,
     "dummyArmorLowerLimb": 0,
-    "dummyMultHeadHp": 2.75,
-    "dummyMultHeadStam": 1.2,
-    "dummyMultNeckHp": 4,
-    "dummyMultNeckStam": 1.2,
-    "dummyMultUpperBodyHp": 0.95,
-    "dummyMultUpperBodyStam": 1.2,
-    "dummyMultLowerBodyHp": 1.5,
-    "dummyMultLowerBodyStam": 0.75,
-    "dummyMultUpperLimbHp": 0.5,
-    "dummyMultUpperLimbStam": 0.45,
-    "dummyMultLowerLimbHp": 0.55,
-    "dummyMultLowerLimbStam": 1.6,
-    "dummyArmor1HpRed": 0.35,
-    "dummyArmor1StamRed": 0.25,
-    "dummyArmor2HpRed": 0.65,
-    "dummyArmor2StamRed": 0.35,
-    "dummyArmor3HpRed": 0.75,
-    "dummyArmor3StamRed": 0.75,
+    "dummyMultHeadHp": 3,
+    "dummyMultHeadStam": 1.4,
+    "dummyMultNeckHp": 3.3,
+    "dummyMultNeckStam": 1.4,
+    "dummyMultUpperBodyHp": 1,
+    "dummyMultUpperBodyStam": 1,
+    "dummyMultLowerBodyHp": 1.15,
+    "dummyMultLowerBodyStam": 1,
+    "dummyMultUpperLimbHp": 0.55,
+    "dummyMultUpperLimbStam": 0.55,
+    "dummyMultLowerLimbHp": 0.6,
+    "dummyMultLowerLimbStam": 1.65,
+    "dummyArmor1HpRed": 0.55,
+    "dummyArmor1StamRed": 0.1,
+    "dummyArmor2HpRed": 0.72,
+    "dummyArmor2StamRed": 0.15,
+    "dummyArmor3HpRed": 0.85,
+    "dummyArmor3StamRed": 0.25,
     "dummyPidKp": 180,
     "dummyPidKi": 10,
     "dummyPidKd": 21,
     "dummyPelvisSpring": 310,
     "dummyPelvisDamp": 61,
-    "dummyStunBaseMs": 1800,
+    "dummyStunBaseMs": 2400,
     "dummyStunMinMs": 450,
     "dummyStunChainDecay": 0.35,
     "dummyStunExtMs": 250,
@@ -1056,8 +1052,12 @@ raycaster.setFromCamera(rayTarget, camera)
 - 移动靶 4 个（两排）：z = -15 与 z = -25，每排 baseX = ±5，左右正弦往复，振幅 3.5m；z=-15 排速度 1.1、反相，z=-25 排速度 1.0、反相。每帧 `x = baseX + sin(t * speed + phase) * amplitude` 并 `group.updateMatrixWorld(true)`，保证移动中命中判定使用当前世界矩阵。
 - 布娃娃假人靶子（3 个）：位于 `(-3.6, 0, -11)`、`(3.6, 0, -11)`、`(0, 0, -18)`，与现有钢靶共存（面板提供 `showSteelTargets` 开关），整体尺寸支持通过 `dummyScale`（`0.5–2.0`）实时缩放（同步缩放刚体、关节枢轴、可视网格、Xbot 与 16 个胶囊碰撞箱并保持靴底贴地）。通过 `importmap` 引入 `cannon-es@0.20.0`，每个假人由 11 块刚体（`pelvis` / `torso` / `head` / `upperArmL/R` / `lowerArmL/R` / `upperLegL/R` / `lowerLegL/R`）与 `PointToPointConstraint` 球铰关节构成，默认呈**双手一前一后错开拳击防守站姿**，支持面板 `dummyUseGlbModel` 开关在**自建程序化战术关节假人**与**全 11 骨骼物理驱动的 `Xbot.glb`** 之间实时切换。
   - **关节旋转限位与肢体自碰撞**：`preStep` 阶段对 10 组人体关节施加基于相对局部欧拉角与惯量归一化的解剖学限位力矩，同时开启非相邻肢体刚体间的 `cannon-es` 自碰撞（`collisionFilterMask = 3` + 关节 `collideConnected = false`），使进入布娃娃倒地时姿态自然且不自穿模。
-  - **全骨骼跟随胶囊碰撞箱（含脖子、手、脚）**：覆盖头、脖子、上半身、下半身、左右大臂/小臂/手、左右大腿/小腿/脚共 16 个略大于肢体的 `THREE.CapsuleGeometry` 碰撞箱注册进 `collidables`；程序化模式下绑定对应刚体局部空间，`Xbot.glb` 模式下每帧直接读取真实骨骼起止点世界坐标与方向同步，确保头、脖子、大臂、小臂、手、脚零错位；面板提供 `dummyShowHitboxes` 线框显隐开关。
-  - **6 部位可调倍率、3 假人独立可保存装备预设与上半身中心冲量转化**：部位细分为 `head` / `neck` / `upperBody` / `lowerBody` / `upperLimb` / `lowerLimb`，各自支持独立 HP/体力伤害倍率、独立 `0/1/2/3` 级护甲（不叠加额外 3D 护甲建模，仅改变对应部位材质颜色，并保留对应部位受击闪烁高光）与独立受击冲量接收倍率；3 个假人各自可独立选择不同装备预设（内置无甲/轻甲/中甲/重甲/半甲及「面板当前配置」），并支持在面板命名保存当前调参为自定义装备预设；另提供**冲量转上半身比例**（`dummyWholeBodyKnockbackMult`），将命中部位实际收到的冲量按该比例直接作用于上半身（`torso`）质心。常态下由 `preStep` 精确惯量归一化 Active Ragdoll PID 维持拳击防守直立站姿，击晕/死亡关闭 PID 进入纯布娃娃倒地。
+  - **全骨骼跟随胶囊碰撞箱（含脖子、手、脚，消除头/颈/胸重叠）**：覆盖头、脖子、上半身、下半身、左右大臂/小臂/手、左右大腿/小腿/脚共 16 个略大于肢体的 `THREE.CapsuleGeometry` 碰撞箱注册进 `collidables`；程序化模式下绑定对应刚体局部空间并收紧 `head` 下缘与 `torso` 上缘以完整暴露独立 `neck` 碰撞箱，`Xbot.glb` 模式下 `torso` 锚定 `mixamorigSpine1 → mixamorigSpine2`、每帧直接读取真实骨骼起止点世界坐标与方向同步，确保头、脖子、大臂、小臂、手、脚零错位且互不遮挡；面板提供 `dummyShowHitboxes` 线框显隐开关。
+  - **6 部位倍率、穿甲与可击碎护甲耐久、随机装备刷新及末端冲量转化**：
+    - 部位细分为 `head` / `neck` / `upperBody` / `lowerBody` / `upperLimb` / `lowerLimb`，各自支持独立 HP/体力伤害倍率、独立 `0/1/2/3` 级护甲（不叠加额外 3D 护甲建模，仅改变对应部位材质颜色，并保留受击闪烁高光）与独立受击冲量接收倍率；
+    - **分级减伤 + 穿甲对抗 + 按部位独立护甲耐久破甲**：1/2/3 级护甲拥有可调基准耐久（默认 `75 / 125 / 260`，按部位乘以系数：头/颈 `0.40`、胸 `1.0`、腹 `0.85`、四肢 `0.70`）与 `dummyArmorDurabilityEnabled` 开关；武器通过 `dummyWeaponPen`（穿甲等级）与 `dummyArmorDamage`（基础破甲耐久伤害）与部位护甲等级对抗——击穿时大幅削弱 HP 减伤并加快磨甲，未击穿时保留全额 HP 减伤且耐力钝伤减伤远低于 HP 减伤；护甲耐久归零瞬间按残余耐久比例线性分摊本发溢出直伤、触发 `isArmorBreak` 破甲音效与 HUD 提示、该部位褪回 0 级无甲材质且头顶对应护甲圆点按耐久衰减至熄灭；
+    - **6 档标准化靶子与死亡随机刷新**：内置 `无甲靶` / `半甲靶` / `轻甲靶` / `中甲靶` / `重甲靶` / `超重甲靶`（100–140 HP / Stamina）及「面板当前配置」，默认场上 3 个假人为「左近半甲 / 右近中甲 / 中远重甲」；假人死亡倒地复位时（非「面板当前配置」下）从全部装备预设中随机抽取一种重新刷新，并支持面板命名保存自定义预设；
+    - **钝伤驱动冲量与末端冲量转化**：物理受击冲量由钝伤动能项（与耐力减伤联动、与 HP 减伤解耦）驱动，避免高甲靶受击纹丝不动；命中末端部位（`head` / `neck` / `upperLimb` / `lowerLimb`）时将大部分冲量（头 `75%`、颈 `65%`、四肢 `60%`）连同 `dummyWholeBodyKnockbackMult` 转化并直接作用于 `torso` 质心，既防止脖子/四肢产生夸张弹簧甩动，又给全身带来扎实大冲击反馈。常态下由 `preStep` 精确惯量归一化 Active Ragdoll PID 维持拳击防守直立站姿，击晕/死亡关闭 PID 进入纯布娃娃倒地。
 - 枪口火光与光源：M4 A2 鸟笼消焰器多瓣交叉星芒（正视 2 层星芒 + 3 片轴向火舌面，程序化 Canvas 纹理，`AdditiveBlending`，`toneMapped: false`），每发随机旋转/缩放/纹理变体并在开镜时略微缩放（`1.0 → 0.72`），持续 `36ms` 非线性衰减（星芒 `k^1.8`、轴向火舌 `k^1.9`）；`muzzleLight` 前移并抬高至 `(0, 0.018, -0.535)`，衰减期色温由白黄 `0xffe4ad` 过渡至深橙 `0xff6a1a`，强度 `k^2` 衰减并带每发随机微抖（`0.85–1.15×`）；每次开火同步喷出 5–7 颗带重力与速度朝向的枪口火星（20 个对象池，挂 `viewmodelRoot`，仅 viewmodel layer）。
 - 地图中央静态展示：`(0, 1.16, -9.5)` 放置 GLB 枪模 clone（旋转 `Y = π/2`，浅灰材质），下方 `(0, 0.5, -9.5)` 为 `0.30 × 1.00 × 0.30` 展示台；隐藏镜片、全息分化、`userData.isVfx` 特效网格（含火光、热辉等）、Sprite 与旋转中心，不参与碰撞。
 - 三层解耦烟雾：64 个 `THREE.Sprite` 对象池改挂 `viewmodelRoot`（脱离 `gun` 后坐力抖动，仅 viewmodel layer），使用 3 张程序化 128×128 絮状云团贴图与缓速旋转；分为枪口冲击烟（每发 2 团、高初速强空气阻力）、抛壳窗热烟（每发 1 团）、以及由 `barrelHeat` 驱动的停火/连发枪口与抛壳窗袅袅余烟。
@@ -1408,6 +1408,37 @@ raycaster.setFromCamera(rayTarget, camera)
 
 - `holoFollowsBullet` 未勾选：子弹按权重追全息红点（原逻辑）。
 - `holoFollowsBullet` 勾选：腰射保持原逻辑；开镜弹着点由 `impactFollowScreen` 在枪身枪管（0）与屏幕中心（1）之间混合；`holoBulletFollow` 控制全息准星整体跟随弹着点的权重（0 = 枪身基准，1 = 完全跟随）。
+
+### Dummy（默认折叠）
+
+| 参数 | 名称 | min | max | step |
+| :--- | :--- | :---: | :---: | :---: |
+| `showSteelTargets` | 显示现有钢靶 | — | — | 复选框 |
+| `dummyShowBars` | 显示头顶双血条 | — | — | 复选框 |
+| `dummyUseGlbModel` | 使用 Xbot GLB 模型 | — | — | 复选框 |
+| `dummyShowHitboxes` | 显示胶囊碰撞箱 | — | — | 复选框 |
+| `dummyScale` | 假人尺寸倍率 | 0.5 | 2.0 | 0.05 |
+| `dummy1Preset` / `2` / `3` | 假人 1/2/3 预设 | — | — | 下拉 |
+| `dummyArmorHead`..`LowerLimb` | 6 部位护甲等级 | 0 | 3 | 1 |
+| `dummyMult*Hp` / `Stam` | 6 部位 HP/体力倍率 | 0.2 | 4.0 | 0.05 |
+| `dummyArmorDurabilityEnabled` | 启用护甲耐久与破甲 | — | — | 复选框 |
+| `dummyArmor1/2/3Durability` | 1/2/3 级甲基准耐久 | 20 | 400 | 5 |
+| `dummyArmor1/2/3HpRed` | 1/2/3 级甲生命减伤 | 0 | 0.95 | 0.05 |
+| `dummyArmor1/2/3StamRed` | 1/2/3 级甲体力减伤 | 0 | 0.95 | 0.05 |
+| `dummyImpulseScale` | 全局冲量基准倍率 | 0 | 3.0 | 0.05 |
+| `dummyWholeBodyKnockbackMult` | 冲量转上半身比例 | 0 | 2.0 | 0.05 |
+| `dummyImpHead`..`LowerLimb` | 6 部位冲量接收倍率 | 0 | 3.0 | 0.05 |
+| `dummyMaxHp` / `dummyMaxStamina` | 最大生命 / 体力值 | 30 | 300 | 10 |
+| `dummyBaseDamage` / `dummyBaseStaminaDamage` | 基础生命 / 体力伤害 | 5 | 100 | 1 |
+| `dummyWeaponPen` | 武器穿甲等级 | 0 | 3.5 | 0.1 |
+| `dummyArmorDamage` | 武器破甲耐久伤害 | 5 | 100 | 1 |
+| `dummyPidKp` / `Ki` / `Kd` | PID 刚度 / 积分 / 阻尼 | 20/0/2 | 400/50/80 | 5/1/1 |
+| `dummyPelvisSpring` / `Damp` | 骨盆归位刚度 / 阻尼 | 50/5 | 800/100 | 10/1 |
+| `dummyStunBaseMs` / `MinMs` | 首次 / 最短击晕 (ms) | 400/150 | 4000/1500 | 100/50 |
+| `dummyStunChainDecay` / `HitDecay` | 连续 / 晕中衰减 | 0 | 1.0 / 1.5 | 0.05 |
+| `dummyStunExtMs` | 晕中延长基础 (ms) | 0 | 1500 | 50 |
+| `dummyStaminaRegenDelayMs` | 体力恢复延迟 (ms) | 300 | 5000 | 100 |
+| `dummyStaminaRegenRate` | 体力恢复速率 (/s) | 10 | 200 | 5 |
 
 ---
 
