@@ -747,9 +747,9 @@ const DEFAULT_CONFIG = {
     dummyUseGlbModel: false, // 使用外部 Xbot.glb 全骨骼驱动模型（关闭时使用自建程序化战术假人）
     dummyShowHitboxes: false, // 显示略大于肢体的胶囊碰撞箱线框（调试用）
     dummyScale: 1.2, // 假人整体尺寸倍率 (0.5-2.0)
-    dummy1Preset: "light", // 假人1 (左近) 装备预设
-    dummy2Preset: "无甲靶", // 假人2 (右近) 装备预设
-    dummy3Preset: "heavy", // 假人3 (中远) 装备预设
+    dummy1Preset: "半甲靶", // 假人1 (左近) 装备预设
+    dummy2Preset: "中甲靶", // 假人2 (右近) 装备预设
+    dummy3Preset: "重甲靶", // 假人3 (中远) 装备预设
     dummyLoadouts: {
       "无甲靶": {
         "maxHp": 100,
@@ -761,13 +761,23 @@ const DEFAULT_CONFIG = {
         "armorUpperLimb": 0,
         "armorLowerLimb": 0
       },
+      "半甲靶": {
+        "maxHp": 100,
+        "maxStamina": 100,
+        "armorHead": 0,
+        "armorNeck": 0,
+        "armorUpperBody": 1,
+        "armorLowerBody": 0,
+        "armorUpperLimb": 0,
+        "armorLowerLimb": 0
+      },
       "轻甲靶": {
         "maxHp": 100,
         "maxStamina": 100,
         "armorHead": 1,
         "armorNeck": 0,
         "armorUpperBody": 1,
-        "armorLowerBody": 1,
+        "armorLowerBody": 0,
         "armorUpperLimb": 0,
         "armorLowerLimb": 0
       },
@@ -777,55 +787,41 @@ const DEFAULT_CONFIG = {
         "armorHead": 2,
         "armorNeck": 1,
         "armorUpperBody": 2,
-        "armorLowerBody": 2,
-        "armorUpperLimb": 1,
-        "armorLowerLimb": 1
-      },
-      "重甲靶": {
-        "maxHp": 120,
-        "maxStamina": 120,
-        "armorHead": 3,
-        "armorNeck": 2,
-        "armorUpperBody": 3,
-        "armorLowerBody": 3,
-        "armorUpperLimb": 2,
-        "armorLowerLimb": 2
-      },
-      "半甲靶 (头2/胸3)": {
-        "maxHp": 100,
-        "maxStamina": 100,
-        "armorHead": 2,
-        "armorNeck": 0,
-        "armorUpperBody": 3,
         "armorLowerBody": 1,
         "armorUpperLimb": 0,
         "armorLowerLimb": 0
       },
-      "heavy": {
-        "maxHp": 300,
-        "maxStamina": 150,
+      "重甲靶": {
+        "maxHp": 120,
+        "maxStamina": 120,
         "armorHead": 2,
         "armorNeck": 2,
+        "armorUpperBody": 3,
+        "armorLowerBody": 2,
+        "armorUpperLimb": 2,
+        "armorLowerLimb": 1
+      },
+      "超重甲靶": {
+        "maxHp": 140,
+        "maxStamina": 140,
+        "armorHead": 3,
+        "armorNeck": 3,
         "armorUpperBody": 3,
         "armorLowerBody": 3,
         "armorUpperLimb": 3,
         "armorLowerLimb": 2
-      },
-      "light": {
-        "maxHp": 300,
-        "maxStamina": 150,
-        "armorHead": 0,
-        "armorNeck": 0,
-        "armorUpperBody": 1,
-        "armorLowerBody": 0,
-        "armorUpperLimb": 0,
-        "armorLowerLimb": 0
       }
     },
-    dummyMaxHp: 300, // 假人最大生命值（面板当前配置）
-    dummyMaxStamina: 150, // 假人最大体力值（面板当前配置）
-    dummyBaseDamage: 70, // 假人基础生命伤害
-    dummyBaseStaminaDamage: 40, // 假人基础体力伤害
+    dummyMaxHp: 100, // 假人最大生命值（面板当前配置）
+    dummyMaxStamina: 100, // 假人最大体力值（面板当前配置）
+    dummyBaseDamage: 35, // 假人基础生命伤害
+    dummyBaseStaminaDamage: 28, // 假人基础体力伤害
+    dummyWeaponPen: 1.0, // 武器穿甲等级 (0-3.5)
+    dummyArmorDamage: 25, // 武器基础破甲耐久伤害
+    dummyArmorDurabilityEnabled: true, // 启用部位护甲耐久与破甲
+    dummyArmor1Durability: 75, // 1级护甲基准耐久
+    dummyArmor2Durability: 125, // 2级护甲基准耐久
+    dummyArmor3Durability: 260, // 3级护甲基准耐久
     dummyImpulseScale: 0.9, // 全局受击冲量基准倍率
     dummyWholeBodyKnockbackMult: 0.95, // 整体冲量转化倍率（已接收冲量转化为全身位置击退）
     dummyImpHead: 1, // 头部冲量接收倍率
@@ -840,30 +836,30 @@ const DEFAULT_CONFIG = {
     dummyArmorLowerBody: 0, // 下半身护甲等级 0-3
     dummyArmorUpperLimb: 0, // 上肢护甲等级 0-3
     dummyArmorLowerLimb: 0, // 下肢护甲等级 0-3
-    dummyMultHeadHp: 2.75, // 头部生命伤害倍率
-    dummyMultHeadStam: 1.2, // 头部体力伤害倍率
-    dummyMultNeckHp: 4, // 脖子生命伤害倍率
-    dummyMultNeckStam: 1.2, // 脖子体力伤害倍率
-    dummyMultUpperBodyHp: 0.95, // 上半身生命伤害倍率
-    dummyMultUpperBodyStam: 1.2, // 上半身体力伤害倍率
-    dummyMultLowerBodyHp: 1.5, // 下半身生命伤害倍率
-    dummyMultLowerBodyStam: 0.75, // 下半身体力伤害倍率
-    dummyMultUpperLimbHp: 0.5, // 上肢生命伤害倍率
-    dummyMultUpperLimbStam: 0.45, // 上肢体力伤害倍率
-    dummyMultLowerLimbHp: 0.55, // 下肢生命伤害倍率
-    dummyMultLowerLimbStam: 1.6, // 下肢体力伤害倍率
-    dummyArmor1HpRed: 0.35, // 1级甲生命减伤比例 (0-0.95)
-    dummyArmor1StamRed: 0.25, // 1级甲体力减伤比例 (0-0.95)
-    dummyArmor2HpRed: 0.65, // 2级甲生命减伤比例 (0-0.95)
-    dummyArmor2StamRed: 0.35, // 2级甲体力减伤比例 (0-0.95)
-    dummyArmor3HpRed: 0.75, // 3级甲生命减伤比例 (0-0.95)
-    dummyArmor3StamRed: 0.75, // 3级甲体力减伤比例 (0-0.95)
+    dummyMultHeadHp: 3.0, // 头部生命伤害倍率
+    dummyMultHeadStam: 1.4, // 头部体力伤害倍率
+    dummyMultNeckHp: 3.3, // 脖子生命伤害倍率
+    dummyMultNeckStam: 1.4, // 脖子体力伤害倍率
+    dummyMultUpperBodyHp: 1.0, // 上半身生命伤害倍率
+    dummyMultUpperBodyStam: 1.0, // 上半身体力伤害倍率
+    dummyMultLowerBodyHp: 1.15, // 下半身生命伤害倍率
+    dummyMultLowerBodyStam: 1.0, // 下半身体力伤害倍率
+    dummyMultUpperLimbHp: 0.55, // 上肢生命伤害倍率
+    dummyMultUpperLimbStam: 0.55, // 上肢体力伤害倍率
+    dummyMultLowerLimbHp: 0.60, // 下肢生命伤害倍率
+    dummyMultLowerLimbStam: 1.65, // 下肢体力伤害倍率
+    dummyArmor1HpRed: 0.55, // 1级甲生命减伤比例 (0-0.95)
+    dummyArmor1StamRed: 0.10, // 1级甲体力减伤比例 (0-0.95)
+    dummyArmor2HpRed: 0.72, // 2级甲生命减伤比例 (0-0.95)
+    dummyArmor2StamRed: 0.15, // 2级甲体力减伤比例 (0-0.95)
+    dummyArmor3HpRed: 0.85, // 3级甲生命减伤比例 (0-0.95)
+    dummyArmor3StamRed: 0.25, // 3级甲体力减伤比例 (0-0.95)
     dummyPidKp: 180, // Active Ragdoll PID 刚度 Kp
     dummyPidKi: 10, // Active Ragdoll PID 积分 Ki
     dummyPidKd: 21, // Active Ragdoll PID 阻尼 Kd
     dummyPelvisSpring: 310, // 骨盆归位弹簧刚度
     dummyPelvisDamp: 61, // 骨盆归位阻尼
-    dummyStunBaseMs: 1800, // 首次击晕基础时长 (ms)
+    dummyStunBaseMs: 2400, // 首次击晕基础时长 (ms)
     dummyStunMinMs: 450, // 连续击晕最短时长 (ms)
     dummyStunChainDecay: 0.35, // 连续击晕指数衰减系数
     dummyStunExtMs: 250, // 晕中命中单次延长基础值 (ms)
@@ -3228,19 +3224,52 @@ function getDummyImpulseMult(hitZone) {
   return 1.0;
 }
 
+const DUMMY_ZONES = ['head', 'neck', 'upperBody', 'lowerBody', 'upperLimb', 'lowerLimb'];
+const DUMMY_ZONE_ARMOR_DUR_MULT = {
+  head: 0.40,
+  neck: 0.40,
+  upperBody: 1.00,
+  lowerBody: 0.85,
+  upperLimb: 0.70,
+  lowerLimb: 0.70
+};
+
 function getDummyArmorReduction(armorLv) {
   const d = CONFIG.dummy || DEFAULT_CONFIG.dummy;
-  if (armorLv === 1) return { hpRed: THREE.MathUtils.clamp(d.dummyArmor1HpRed ?? 0.20, 0, 0.95), stamRed: THREE.MathUtils.clamp(d.dummyArmor1StamRed ?? 0.05, 0, 0.95) };
-  if (armorLv === 2) return { hpRed: THREE.MathUtils.clamp(d.dummyArmor2HpRed ?? 0.35, 0, 0.95), stamRed: THREE.MathUtils.clamp(d.dummyArmor2StamRed ?? 0.15, 0, 0.95) };
-  if (armorLv === 3) return { hpRed: THREE.MathUtils.clamp(d.dummyArmor3HpRed ?? 0.65, 0, 0.95), stamRed: THREE.MathUtils.clamp(d.dummyArmor3StamRed ?? 0.35, 0, 0.95) };
-  return { hpRed: 0, stamRed: 0 };
+  if (armorLv <= 0) return { hpRed: 0, stamRed: 0, durMult: 1 };
+
+  let baseHpRed = 0;
+  let baseStamRed = 0;
+  if (armorLv === 1) {
+    baseHpRed = THREE.MathUtils.clamp(d.dummyArmor1HpRed ?? 0.55, 0, 0.95);
+    baseStamRed = THREE.MathUtils.clamp(d.dummyArmor1StamRed ?? 0.10, 0, 0.95);
+  } else if (armorLv === 2) {
+    baseHpRed = THREE.MathUtils.clamp(d.dummyArmor2HpRed ?? 0.72, 0, 0.95);
+    baseStamRed = THREE.MathUtils.clamp(d.dummyArmor2StamRed ?? 0.15, 0, 0.95);
+  } else if (armorLv === 3) {
+    baseHpRed = THREE.MathUtils.clamp(d.dummyArmor3HpRed ?? 0.85, 0, 0.95);
+    baseStamRed = THREE.MathUtils.clamp(d.dummyArmor3StamRed ?? 0.25, 0, 0.95);
+  }
+
+  const weaponPen = THREE.MathUtils.clamp(d.dummyWeaponPen ?? 1.0, 0, 3.5);
+  if (weaponPen >= armorLv) {
+    const over = weaponPen - armorLv;
+    const hpRed = THREE.MathUtils.clamp(baseHpRed * THREE.MathUtils.clamp(1 - over * 0.35, 0.25, 1.0), 0, 0.95);
+    const stamRed = THREE.MathUtils.clamp(baseStamRed * THREE.MathUtils.clamp(1 - over * 0.25, 0.35, 1.0), 0, 0.95);
+    const durMult = THREE.MathUtils.clamp(1 + over * 0.25, 1.0, 1.6);
+    return { hpRed, stamRed, durMult };
+  }
+
+  const under = armorLv - weaponPen;
+  const durMult = THREE.MathUtils.clamp(1 - under * 0.25, 0.35, 1.0);
+  return { hpRed: baseHpRed, stamRed: baseStamRed, durMult };
 }
 
 // 16 个略大于肢体的胶囊碰撞箱定义（含头、脖子、上半身、下半身、大臂/小臂/手、大腿/小腿/脚）
 const DUMMY_HITBOX_SPECS = [
-  { id: 'head',      part: 'head',      zone: 'head',      r: 0.13,  len: 0.08, sx: 1.0,  sy: 1.0, sz: 1.05, localPos: [0, 0.01, 0],      localRot: [0, 0, 0],           boneA: 'mixamorigHead',          boneB: 'mixamorigHeadTop_End',    boneExt: 0.14 },
-  { id: 'neck',      part: 'torso',     zone: 'neck',      r: 0.078, len: 0.06, sx: 1.0,  sy: 1.0, sz: 1.0,  localPos: [0, 0.225, 0],     localRot: [0, 0, 0],           boneA: 'mixamorigNeck',          boneB: 'mixamorigHead',           boneExt: 0.0 },
-  { id: 'torso',     part: 'torso',     zone: 'upperBody', r: 0.195, len: 0.15, sx: 1.05, sy: 1.0, sz: 0.78, localPos: [0, 0.01, 0],      localRot: [0, 0, 0],           boneA: 'mixamorigSpine1',        boneB: 'mixamorigNeck',           boneExt: 0.0 },
+  { id: 'head',      part: 'head',      zone: 'head',      r: 0.10,  len: 0.04,  sx: 1.0,  sy: 1.0, sz: 1.05, localPos: [0, 0.065, 0],     localRot: [0, 0, 0],           boneA: 'mixamorigHead',          boneB: 'mixamorigHeadTop_End',    boneExt: 0.12 },
+  { id: 'neck',      part: 'torso',     zone: 'neck',      r: 0.068, len: 0.014, sx: 1.0,  sy: 1.0, sz: 1.0,  localPos: [0, 0.225, 0],     localRot: [0, 0, 0],           boneA: 'mixamorigNeck',          boneB: 'mixamorigHead',           boneExt: 0.0 },
+  { id: 'torso',     part: 'torso',     zone: 'upperBody', r: 0.15,  len: 0.13,  sx: 1.12, sy: 1.0, sz: 0.72, localPos: [0, -0.055, 0],    localRot: [0, 0, 0],           boneA: 'mixamorigSpine1',        boneB: 'mixamorigSpine2',         boneExt: 0.04 },
   { id: 'pelvis',    part: 'pelvis',    zone: 'lowerBody', r: 0.16,  len: 0.07, sx: 1.05, sy: 1.0, sz: 0.78, localPos: [0, 0.0, 0],       localRot: [0, 0, 0],           boneA: 'mixamorigHips',          boneB: 'mixamorigSpine1',         boneExt: 0.0 },
   { id: 'upperArmL', part: 'upperArmL', zone: 'upperLimb', r: 0.07,  len: 0.18, sx: 1.0,  sy: 1.0, sz: 1.0,  localPos: [0, 0.0, 0],       localRot: [0, 0, 0],           boneA: 'mixamorigRightArm',      boneB: 'mixamorigRightForeArm',   boneExt: 0.0 },
   { id: 'lowerArmL', part: 'lowerArmL', zone: 'upperLimb', r: 0.062, len: 0.17, sx: 1.0,  sy: 1.0, sz: 1.0,  localPos: [0, 0.025, 0],     localRot: [0, 0, 0],           boneA: 'mixamorigRightForeArm',  boneB: 'mixamorigRightHand',      boneExt: 0.0 },
@@ -3290,6 +3319,7 @@ function getDummyLoadoutOptions() {
 function getDummyPresetName(dummyEntry) {
   const d = CONFIG.dummy || DEFAULT_CONFIG.dummy;
   if (!dummyEntry || dummyEntry.index == null) return DUMMY_CUSTOM_LIVE_KEY;
+  if (dummyEntry.runtimePreset) return dummyEntry.runtimePreset;
   const key = `dummy${dummyEntry.index + 1}Preset`;
   return d[key] || DUMMY_CUSTOM_LIVE_KEY;
 }
@@ -3301,6 +3331,16 @@ function getDummyLoadout(dummyEntry) {
   return (d.dummyLoadouts && d.dummyLoadouts[pname]) || null;
 }
 
+function pickRandomDummyPresetName(dummyEntry) {
+  const d = CONFIG.dummy || DEFAULT_CONFIG.dummy;
+  const slotKey = dummyEntry && dummyEntry.index != null ? `dummy${dummyEntry.index + 1}Preset` : null;
+  const cfgPreset = slotKey ? d[slotKey] : null;
+  if (cfgPreset === DUMMY_CUSTOM_LIVE_KEY) return DUMMY_CUSTOM_LIVE_KEY;
+  const keys = Object.keys((d && d.dummyLoadouts) || {});
+  if (!keys.length) return DUMMY_CUSTOM_LIVE_KEY;
+  return keys[Math.floor(Math.random() * keys.length)];
+}
+
 function getDummyMaxStats(dummyEntry) {
   const d = CONFIG.dummy || DEFAULT_CONFIG.dummy;
   const lo = getDummyLoadout(dummyEntry);
@@ -3310,7 +3350,7 @@ function getDummyMaxStats(dummyEntry) {
   };
 }
 
-function getDummyArmorLevel(hitZone, dummyEntry) {
+function getDummyBaseArmorLevel(hitZone, dummyEntry) {
   const d = CONFIG.dummy || DEFAULT_CONFIG.dummy;
   const lo = getDummyLoadout(dummyEntry);
   if (lo) {
@@ -3329,6 +3369,38 @@ function getDummyArmorLevel(hitZone, dummyEntry) {
   if (hitZone === 'upperLimb') return THREE.MathUtils.clamp(Math.round(d.dummyArmorUpperLimb ?? 0), 0, 3);
   if (hitZone === 'lowerLimb') return THREE.MathUtils.clamp(Math.round(d.dummyArmorLowerLimb ?? 0), 0, 3);
   return 0;
+}
+
+function getDummyZoneMaxArmorDurability(hitZone, armorLv) {
+  if (armorLv <= 0) return 0;
+  const d = CONFIG.dummy || DEFAULT_CONFIG.dummy;
+  const baseDur = armorLv === 1
+    ? Math.max(10, d.dummyArmor1Durability ?? 75)
+    : (armorLv === 2 ? Math.max(10, d.dummyArmor2Durability ?? 125) : Math.max(10, d.dummyArmor3Durability ?? 260));
+  const zoneMult = DUMMY_ZONE_ARMOR_DUR_MULT[hitZone] ?? 1.0;
+  return baseDur * zoneMult;
+}
+
+function initDummyArmorDurability(dummyEntry) {
+  if (!dummyEntry) return;
+  if (!dummyEntry.armorDurability) dummyEntry.armorDurability = {};
+  if (!dummyEntry.armorMaxDurability) dummyEntry.armorMaxDurability = {};
+  for (const z of DUMMY_ZONES) {
+    const baseLv = getDummyBaseArmorLevel(z, dummyEntry);
+    const maxDur = getDummyZoneMaxArmorDurability(z, baseLv);
+    dummyEntry.armorMaxDurability[z] = maxDur;
+    dummyEntry.armorDurability[z] = maxDur;
+  }
+}
+
+function getDummyArmorLevel(hitZone, dummyEntry) {
+  const baseLv = getDummyBaseArmorLevel(hitZone, dummyEntry);
+  if (baseLv <= 0) return 0;
+  const d = CONFIG.dummy || DEFAULT_CONFIG.dummy;
+  if (d.dummyArmorDurabilityEnabled !== false && dummyEntry && dummyEntry.armorDurability) {
+    if ((dummyEntry.armorDurability[hitZone] ?? 0) <= 0) return 0;
+  }
+  return baseLv;
 }
 
 function buildDummyPartVisuals(name, shellMat, neckMat) {
@@ -3490,6 +3562,9 @@ function createDummy(homeX, homeZ) {
 
   const entry = {
     index: dummies.length,
+    runtimePreset: null,
+    armorDurability: {},
+    armorMaxDurability: {},
     homeX,
     homeZ,
     hp: maxHp,
@@ -3517,9 +3592,11 @@ function createDummy(homeX, homeZ) {
     barEl: null
   };
 
+  entry.runtimePreset = dCfg[`dummy${entry.index + 1}Preset`] || DUMMY_CUSTOM_LIVE_KEY;
   const initStats = getDummyMaxStats(entry);
   entry.hp = initStats.maxHp;
   entry.stamina = initStats.maxStamina;
+  initDummyArmorDurability(entry);
 
   // 双手一前一后稍稍分开的拳击防守站姿（左前手稍前探、右后手护下巴，左右自然错开不挤在一起）
   const qUpL = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.85, 0.08, 0.10, 'XYZ'));
@@ -3856,33 +3933,53 @@ function applyPartArmorColor(mat, baseColor, armorLv) {
   }
 }
 
-function refreshDummyArmorVisuals() {
-  for (const d of dummies) {
-    for (const p of d.partList) {
-      applyPartArmorColor(p.shellMat, p.baseColor, getDummyArmorLevel(p.zone, d));
-      if (p.neckMat) {
-        applyPartArmorColor(p.neckMat, 0xcab8a3, getDummyArmorLevel('neck', d));
-      }
+function refreshDummyArmorVisualsForEntry(d) {
+  if (!d) return;
+  const dCfg = CONFIG.dummy || DEFAULT_CONFIG.dummy;
+  const durEnabled = dCfg.dummyArmorDurabilityEnabled !== false;
+  for (const p of d.partList) {
+    applyPartArmorColor(p.shellMat, p.baseColor, getDummyArmorLevel(p.zone, d));
+    if (p.neckMat) {
+      applyPartArmorColor(p.neckMat, 0xcab8a3, getDummyArmorLevel('neck', d));
     }
-    for (const hb of d.hitboxes) {
-      const lv = getDummyArmorLevel(hb.spec.zone, d);
-      hb.mesh.userData.surface = lv > 0 ? (hb.spec.zone === 'head' ? 'targetHead' : 'target') : 'flesh';
-    }
-    if (d.barEl) {
-      for (const dot of d.barEl.dots) {
-        const lv = getDummyArmorLevel(dot.dataset.z, d);
-        dot.className = 'dummy-armor-dot' + (lv > 0 ? ` lv${lv}` : '');
+  }
+  for (const hb of d.hitboxes) {
+    const lv = getDummyArmorLevel(hb.spec.zone, d);
+    hb.mesh.userData.surface = lv > 0 ? (hb.spec.zone === 'head' ? 'targetHead' : 'target') : 'flesh';
+  }
+  if (d.barEl) {
+    for (const dot of d.barEl.dots) {
+      const z = dot.dataset.z;
+      const lv = getDummyArmorLevel(z, d);
+      dot.className = 'dummy-armor-dot' + (lv > 0 ? ` lv${lv}` : '');
+      if (lv > 0 && durEnabled && d.armorMaxDurability && d.armorMaxDurability[z] > 0) {
+        const ratio = THREE.MathUtils.clamp((d.armorDurability[z] ?? 0) / d.armorMaxDurability[z], 0, 1);
+        dot.style.opacity = (0.35 + 0.65 * ratio).toFixed(2);
+      } else {
+        dot.style.opacity = '';
       }
     }
   }
 }
 
-function applyDummyLoadouts() {
-  refreshDummyArmorVisuals();
+function refreshDummyArmorVisuals() {
   for (const d of dummies) {
+    if (getDummyPresetName(d) === DUMMY_CUSTOM_LIVE_KEY) {
+      initDummyArmorDurability(d);
+    }
+    refreshDummyArmorVisualsForEntry(d);
+  }
+}
+
+function applyDummyLoadouts() {
+  const dCfg = CONFIG.dummy || DEFAULT_CONFIG.dummy;
+  for (const d of dummies) {
+    d.runtimePreset = dCfg[`dummy${d.index + 1}Preset`] || DUMMY_CUSTOM_LIVE_KEY;
+    initDummyArmorDurability(d);
     const st = getDummyMaxStats(d);
     d.hp = st.maxHp;
     d.stamina = st.maxStamina;
+    refreshDummyArmorVisualsForEntry(d);
   }
 }
 
@@ -3907,6 +4004,8 @@ function resetDummyPose(d) {
   const st = getDummyMaxStats(d);
   d.hp = st.maxHp;
   d.stamina = st.maxStamina;
+  initDummyArmorDurability(d);
+  refreshDummyArmorVisualsForEntry(d);
   d.state = 'alive';
   d.pidGainScale = 1;
   d.recoverTimer = 0;
@@ -3959,17 +4058,37 @@ function applyDummyHit(dummyEntry, hitZone, cannonBody, hitPoint, rayDir, partRe
   const zoneMult = getDummyZoneMult(hitZone);
   const armorLv = getDummyArmorLevel(hitZone, dummyEntry);
   const armorRed = getDummyArmorReduction(armorLv);
+  const durEnabled = dCfg.dummyArmorDurabilityEnabled !== false;
 
-  const baseHpDmg = dCfg.dummyBaseDamage ?? 30;
+  const baseHpDmg = dCfg.dummyBaseDamage ?? 35;
   const baseStamDmg = dCfg.dummyBaseStaminaDamage ?? 28;
-  const finalHpDmg = baseHpDmg * zoneMult.hp * (1 - armorRed.hpRed);
-  const finalStamDmg = baseStamDmg * zoneMult.stamina * (1 - armorRed.stamRed);
 
-  // 施加受击物理冲量（按部位接收倍率计算实际接收冲量，并将该部位收到的%冲量转化为作用在上半身中心的冲量）
+  // 按部位独立消耗护甲耐久；击穿该发按残余耐久比例线性分摊减伤与无甲溢出直伤
+  let armoredFrac = armorLv > 0 ? 1 : 0;
+  let isArmorBreak = false;
+  if (armorLv > 0 && durEnabled && dummyEntry.armorDurability) {
+    const rawArmorDmg = Math.max(0, (dCfg.dummyArmorDamage ?? 25) * armorRed.durMult);
+    const curDur = dummyEntry.armorDurability[hitZone] ?? 0;
+    if (rawArmorDmg >= curDur) {
+      armoredFrac = rawArmorDmg > 0 ? THREE.MathUtils.clamp(curDur / rawArmorDmg, 0, 1) : 0;
+      dummyEntry.armorDurability[hitZone] = 0;
+      isArmorBreak = true;
+    } else {
+      dummyEntry.armorDurability[hitZone] = curDur - rawArmorDmg;
+    }
+  }
+
+  const effHpMult = armoredFrac * (1 - armorRed.hpRed) + (1 - armoredFrac);
+  const effStamMult = armoredFrac * (1 - armorRed.stamRed) + (1 - armoredFrac);
+  const finalHpDmg = baseHpDmg * zoneMult.hp * effHpMult;
+  const finalStamDmg = baseStamDmg * zoneMult.stamina * effStamMult;
+
+  // 物理冲量与护甲 HP 减伤解耦，改由钝伤动能项驱动；命中末端部位时把大部分冲量转入 torso 质心，防止弹簧脖子并反馈全身冲击
   if (cannonBody && rayDir) {
-    const impScale = dCfg.dummyImpulseScale ?? 1.0;
+    const impScale = dCfg.dummyImpulseScale ?? 0.9;
     const zoneImpMult = getDummyImpulseMult(hitZone);
-    const mag = Math.min(finalHpDmg * 0.36 * impScale * zoneImpMult, 32 * impScale);
+    const kineticDmg = baseHpDmg * effStamMult;
+    const mag = Math.min(kineticDmg * 0.65 * impScale * zoneImpMult, 32 * impScale);
     const imp = new CANNON.Vec3(rayDir.x * mag, rayDir.y * mag + 0.28 * impScale * zoneImpMult, rayDir.z * mag);
     const rel = new CANNON.Vec3(0, 0, 0);
     if (hitPoint) {
@@ -3981,14 +4100,31 @@ function applyDummyHit(dummyEntry, hitZone, cannonBody, hitPoint, rayDir, partRe
       const rLen = rel.length();
       if (rLen > 0.24) rel.scale(0.24 / rLen, rel);
     }
-    cannonBody.applyImpulse(imp, rel);
 
-    // 整体冲量转化：将该部位实际接收到的冲量 * dummyWholeBodyKnockbackMult 直接作用于上半身 (torso) 质心
-    const kbMult = THREE.MathUtils.clamp(dCfg.dummyWholeBodyKnockbackMult ?? 0.35, 0, 3.0);
+    const extremitySplit =
+      hitZone === 'head' ? 0.25 :
+      hitZone === 'neck' ? 0.35 :
+      (hitZone === 'upperLimb' || hitZone === 'lowerLimb') ? 0.40 : 1.0;
+    const transferFrac = 1.0 - extremitySplit;
+
+    cannonBody.applyImpulse(
+      new CANNON.Vec3(imp.x * extremitySplit, imp.y * extremitySplit, imp.z * extremitySplit),
+      rel
+    );
+
+    const kbMult = THREE.MathUtils.clamp(dCfg.dummyWholeBodyKnockbackMult ?? 0.95, 0, 3.0);
     const torsoBody = dummyEntry.parts.torso && dummyEntry.parts.torso.body;
-    if (kbMult > 0.001 && torsoBody) {
-      torsoBody.applyImpulse(new CANNON.Vec3(imp.x * kbMult, imp.y * kbMult, imp.z * kbMult), _zeroVec3);
+    const torsoRatio = transferFrac + kbMult;
+    if (torsoRatio > 0.001 && torsoBody) {
+      torsoBody.applyImpulse(
+        new CANNON.Vec3(imp.x * torsoRatio, imp.y * torsoRatio, imp.z * torsoRatio),
+        _zeroVec3
+      );
     }
+  }
+
+  if (armorLv > 0 && durEnabled) {
+    refreshDummyArmorVisualsForEntry(dummyEntry);
   }
 
   if (hitZone === 'neck') {
@@ -4025,7 +4161,7 @@ function applyDummyHit(dummyEntry, hitZone, cannonBody, hitPoint, rayDir, partRe
     ttkMs = Math.round(now - dummyEntry.firstHitTime);
   } else if (dummyEntry.stamina <= 0) {
     if (dummyEntry.state !== 'stunned') {
-      const tBase = (dCfg.dummyStunBaseMs ?? 1800) / 1000;
+      const tBase = (dCfg.dummyStunBaseMs ?? 2400) / 1000;
       const tMin = (dCfg.dummyStunMinMs ?? 450) / 1000;
       const kChain = dCfg.dummyStunChainDecay ?? 0.35;
       const dur = Math.max(tMin, tBase * Math.exp(-kChain * dummyEntry.stunChainCount));
@@ -4046,7 +4182,7 @@ function applyDummyHit(dummyEntry, hitZone, cannonBody, hitPoint, rayDir, partRe
     }
   }
 
-  return { ignoreFeedback: false, isHead, isArmor, armorLevel: armorLv, isArmorBreak: false, isKill, ttkMs, hits: dummyEntry.hitCount, justStunned };
+  return { ignoreFeedback: false, isHead, isArmor, armorLevel: armorLv, isArmorBreak, isKill, ttkMs, hits: dummyEntry.hitCount, justStunned };
 }
 
 const _tmpV3 = new THREE.Vector3();
@@ -4217,6 +4353,7 @@ function updateDummies(dt) {
         }
       }
       if (d.deadTimer <= 0) {
+        d.runtimePreset = pickRandomDummyPresetName(d);
         resetDummyPose(d);
       }
     }
@@ -9707,11 +9844,15 @@ fDummyMult.add(CONFIG.dummy, 'dummyMultUpperLimbStam', 0.2, 4.0, 0.05).name('上
 fDummyMult.add(CONFIG.dummy, 'dummyMultLowerLimbHp', 0.2, 4.0, 0.05).name('下肢生命倍率');
 fDummyMult.add(CONFIG.dummy, 'dummyMultLowerLimbStam', 0.2, 4.0, 0.05).name('下肢体力倍率');
 fDummyMult.close();
-const fDummyArmorRed = fDummy.addFolder('护甲减伤比例 (Armor Red)');
+const fDummyArmorRed = fDummy.addFolder('护甲减伤与耐久 (Armor Red & Dur)');
+fDummyArmorRed.add(CONFIG.dummy, 'dummyArmorDurabilityEnabled').name('启用护甲耐久与破甲').onChange(applyDummyLoadouts);
+fDummyArmorRed.add(CONFIG.dummy, 'dummyArmor1Durability', 20, 400, 5).name('1级甲基准耐久').onChange(applyDummyLoadouts);
 fDummyArmorRed.add(CONFIG.dummy, 'dummyArmor1HpRed', 0, 0.95, 0.05).name('1级甲生命减伤');
 fDummyArmorRed.add(CONFIG.dummy, 'dummyArmor1StamRed', 0, 0.95, 0.05).name('1级甲体力减伤');
+fDummyArmorRed.add(CONFIG.dummy, 'dummyArmor2Durability', 20, 400, 5).name('2级甲基准耐久').onChange(applyDummyLoadouts);
 fDummyArmorRed.add(CONFIG.dummy, 'dummyArmor2HpRed', 0, 0.95, 0.05).name('2级甲生命减伤');
 fDummyArmorRed.add(CONFIG.dummy, 'dummyArmor2StamRed', 0, 0.95, 0.05).name('2级甲体力减伤');
+fDummyArmorRed.add(CONFIG.dummy, 'dummyArmor3Durability', 20, 400, 5).name('3级甲基准耐久').onChange(applyDummyLoadouts);
 fDummyArmorRed.add(CONFIG.dummy, 'dummyArmor3HpRed', 0, 0.95, 0.05).name('3级甲生命减伤');
 fDummyArmorRed.add(CONFIG.dummy, 'dummyArmor3StamRed', 0, 0.95, 0.05).name('3级甲体力减伤');
 fDummyArmorRed.close();
@@ -9727,8 +9868,10 @@ fDummyImp.add(CONFIG.dummy, 'dummyImpLowerLimb', 0, 3.0, 0.05).name('下肢冲�
 fDummyImp.close();
 fDummy.add(CONFIG.dummy, 'dummyMaxHp', 30, 300, 10).name('最大生命值').onChange(resetAllDummies);
 fDummy.add(CONFIG.dummy, 'dummyMaxStamina', 30, 300, 10).name('最大体力值').onChange(resetAllDummies);
-fDummy.add(CONFIG.dummy, 'dummyBaseDamage', 5, 100, 5).name('基础生命伤害');
-fDummy.add(CONFIG.dummy, 'dummyBaseStaminaDamage', 5, 100, 5).name('基础体力伤害');
+fDummy.add(CONFIG.dummy, 'dummyBaseDamage', 5, 100, 1).name('基础生命伤害');
+fDummy.add(CONFIG.dummy, 'dummyBaseStaminaDamage', 5, 100, 1).name('基础体力伤害');
+fDummy.add(CONFIG.dummy, 'dummyWeaponPen', 0, 3.5, 0.1).name('武器穿甲等级');
+fDummy.add(CONFIG.dummy, 'dummyArmorDamage', 5, 100, 1).name('武器破甲耐久伤害');
 fDummy.add(CONFIG.dummy, 'dummyPidKp', 20, 400, 5).name('PID 刚度 Kp');
 fDummy.add(CONFIG.dummy, 'dummyPidKi', 0, 50, 1).name('PID 积分 Ki');
 fDummy.add(CONFIG.dummy, 'dummyPidKd', 2, 80, 1).name('PID 阻尼 Kd');
