@@ -29,3 +29,28 @@
 
 - **`impact_metal_01..04.wav`** (48 kHz, 32-bit float stereo WAV, 0.92–1.61s, 4 steel plate target impact takes)
   - **Source:** User-provided steel plate impact samples for target hits.
+
+- **`hit_body_01.wav` / `hit_body_02.wav`** (44.1 kHz, 16-bit mono PCM, 135ms & 125ms, trimmed & normalized to -1.5 dBFS from `bullet_impact_body_thump_02.wav` & `PM_BBI_Bullet_Impact_Hit_Body_Flesh_25.wav`)
+  - **Packs:** *Sonniss GDC 2017* (*Gamemaster Audio - Bullet Impact Sounds*) & *Sonniss GDC 2020* (*PMSFX - Bullet Bys & Impacts*)
+  - **Source:** https://sonniss.com/gameaudiogdc (Internet Archive mirrors: `sonniss-gdc-2017-game-audio-bundle-normalized` & `sonniss-gdc-2020-game-audio-bundle-normalized`)
+  - **License:** Sonniss GDC Royalty-Free License (free for commercial and non-commercial projects, no attribution required; AI/ML training prohibited).
+
+- **`hit_head_01.wav` / `hit_head_02.wav`** (44.1 kHz, 16-bit mono PCM, 130ms & 135ms, trimmed & normalized to -1.5 dBFS from `Impacts Soft - Short, Crack.wav` & `wood_breaking_cracking_snapping_breaking_peeling_bones_break_snap_crack_13.wav`)
+  - **Packs:** *Sonniss GDC 2017* (*Double Trouble Audio - Wood Impacts and Debris*) & *Sonniss GDC 2019* (*Matt Script - You Me & Debris*)
+  - **Source:** https://sonniss.com/gameaudiogdc (Internet Archive mirrors: `sonniss-gdc-2017-game-audio-bundle-normalized` & `sonniss-gdc-2019-game-audio-bundle-normalized`)
+  - **License:** Sonniss GDC Royalty-Free License (free for commercial and non-commercial projects, no attribution required; AI/ML training prohibited).
+
+- **`hit_armor_01.wav` / `hit_armor_02.wav`** (44.1 kHz, 16-bit mono PCM, 135ms & 145ms, trimmed & normalized to -1.4 dBFS from `punch_blocked_02.wav` & `IMPACT METAL Scratchy Short Punch_03.wav`)
+  - **Packs:** *Sonniss GDC 2017* (*Gamemaster Audio - Punch Sound Pack*) & *Sonniss GDC 2020* (*SmartSoundFX - Impacts, Hits & Whooshes*)
+  - **Source:** https://sonniss.com/gameaudiogdc (Internet Archive mirrors: `sonniss-gdc-2017-game-audio-bundle-normalized` & `sonniss-gdc-2020-game-audio-bundle-normalized`)
+  - **License:** Sonniss GDC Royalty-Free License (free for commercial and non-commercial projects, no attribution required; AI/ML training prohibited).
+
+- **`hit_armor_break.wav`** (44.1 kHz, 16-bit mono PCM, 240ms, trimmed & normalized to -1.5 dBFS from `PM_BBI_Bullet_Impact_Glass_1.wav`)
+  - **Pack:** *Sonniss GDC 2020* (*PMSFX - Bullet Bys & Impacts*)
+  - **Source:** https://sonniss.com/gameaudiogdc (Internet Archive mirror: `sonniss-gdc-2020-game-audio-bundle-normalized`)
+  - **License:** Sonniss GDC Royalty-Free License (free for commercial and non-commercial projects, no attribution required; AI/ML training prohibited).
+
+- **`hit_kill.wav`** (44.1 kHz, 16-bit mono PCM, 155ms, trimmed & normalized to -1.5 dBFS from `IMPACT_LOW_THUD_10.wav`)
+  - **Pack:** *Sonniss GDC 2020* (*Shapeforms - Hit & Punch*)
+  - **Source:** https://sonniss.com/gameaudiogdc (Internet Archive mirror: `sonniss-gdc-2020-game-audio-bundle-normalized`)
+  - **License:** Sonniss GDC Royalty-Free License (free for commercial and non-commercial projects, no attribution required; AI/ML training prohibited).

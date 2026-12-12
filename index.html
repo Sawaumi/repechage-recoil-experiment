@@ -648,9 +648,9 @@ const DEFAULT_CONFIG = {
     boltFoleyVolume: 1, // 枪机 Foley 音量倍率 0-2
     boltFoleyDelayMs: 14, // 枪机 Foley 延迟 (ms)
     hitEnabled: true, // 普通命中音开关
-    hitVolume: 0.45, // 普通命中音音量倍率 0-1
+    hitVolume: 0.85, // 普通命中音音量倍率 0-1.5
     headshotEnabled: true, // 爆头音开关
-    headshotVolume: 1, // 爆头音音量倍率 0-1
+    headshotVolume: 1, // 爆头音音量倍率 0-1.5
     surfaceImpactEnabled: true, // 表面材质弹着音开关
     surfaceImpactVolume: 1, // 材质弹着总音量倍率 0-2
     impactMetalVolume: 2, // 钢靶金属弹着总音量 0-2
@@ -665,13 +665,14 @@ const DEFAULT_CONFIG = {
     ricochetVolume: 0.5, // 大角度跳弹音效音量 0-2
     impactDistanceDelay: true, // 弹着声速延迟开关
     hitComboPitch: true, // 连中音高递增开关
-    hitSoundStyle: "mw", // 命中音效风格: 'mw' | 'classic'
     killConfirmEnabled: true, // 击杀确认音开关
-    killConfirmVolume: 0.9, // 击杀确认音量 0-1.5
+    killConfirmVolume: 0.95, // 击杀确认音量 0-1.5
+    stunSoundEnabled: true, // 假人击晕音开关
+    stunSoundVolume: 0.85, // 假人击晕音量 0-1.5
     armorSoundEnabled: true, // 护甲/破甲音开关
-    armorSoundVolume: 0.85, // 护甲/破甲音量 0-1.5
+    armorSoundVolume: 0.9, // 护甲/破甲音量 0-1.5
     hitDuckingEnabled: true, // 命中时枪声微避让开关
-    hitDuckingAmount: 0.26 // 命中枪声微避让深度 0-0.6
+    hitDuckingAmount: 0.3 // 命中枪声微避让深度 0-0.6
   },
   impact: {
     particlesEnabled: true, // 受击粒子开关
@@ -1109,7 +1110,6 @@ function buildFactoryPresets() {
           "subPunchVolume": 1,
           "subPunchDelayMs": 0,
           "boltFoleyDelayMs": 24,
-          "hitVolume": 1,
           "surfaceImpactVolume": 0.85,
           "impactMetalVolume": 1,
           "impactConcreteVolume": 1,
@@ -1415,7 +1415,6 @@ function buildFactoryPresets() {
           "subPunchVolume": 1,
           "subPunchDelayMs": 0,
           "boltFoleyDelayMs": 24,
-          "hitVolume": 1,
           "surfaceImpactVolume": 0.85,
           "impactMetalVolume": 1,
           "impactConcreteVolume": 1,
@@ -1716,7 +1715,6 @@ function buildFactoryPresets() {
           "subPunchVolume": 1,
           "subPunchDelayMs": 0,
           "boltFoleyDelayMs": 24,
-          "hitVolume": 1,
           "surfaceImpactVolume": 0.85,
           "impactMetalVolume": 1,
           "impactConcreteVolume": 1,
@@ -1987,7 +1985,6 @@ function buildFactoryPresets() {
           "subPunchVolume": 1,
           "subPunchDelayMs": 0,
           "boltFoleyDelayMs": 24,
-          "hitVolume": 1,
           "surfaceImpactVolume": 0.85,
           "impactMetalVolume": 1,
           "impactConcreteVolume": 1,
@@ -2288,7 +2285,6 @@ function buildFactoryPresets() {
           "subPunchVolume": 1,
           "subPunchDelayMs": 0,
           "boltFoleyDelayMs": 24,
-          "hitVolume": 1,
           "surfaceImpactVolume": 0.85,
           "impactMetalVolume": 1,
           "impactConcreteVolume": 1,
@@ -3968,7 +3964,7 @@ if ((CONFIG.dummy && CONFIG.dummy.dummyScale) !== 1.0) applyDummyScale();
 
 function applyDummyHit(dummyEntry, hitZone, cannonBody, hitPoint, rayDir, partRef) {
   if (!dummyEntry) {
-    return { ignoreFeedback: true, isHead: false, isArmor: false, isArmorBreak: false, isKill: false, ttkMs: 0, hits: 0, justStunned: false };
+    return { ignoreFeedback: true, isHead: false, isArmor: false, armorLevel: 0, isArmorBreak: false, isKill: false, ttkMs: 0, hits: 0, justStunned: false };
   }
   const dCfg = CONFIG.dummy || DEFAULT_CONFIG.dummy;
   const zoneMult = getDummyZoneMult(hitZone);
@@ -4015,7 +4011,7 @@ function applyDummyHit(dummyEntry, hitZone, cannonBody, hitPoint, rayDir, partRe
   }
 
   if (dummyEntry.state === 'dead') {
-    return { ignoreFeedback: true, isHead: false, isArmor: false, isArmorBreak: false, isKill: false, ttkMs: 0, hits: 0, justStunned: false };
+    return { ignoreFeedback: true, isHead: false, isArmor: false, armorLevel: 0, isArmorBreak: false, isKill: false, ttkMs: 0, hits: 0, justStunned: false };
   }
 
   const now = performance.now();
@@ -4061,7 +4057,7 @@ function applyDummyHit(dummyEntry, hitZone, cannonBody, hitPoint, rayDir, partRe
     }
   }
 
-  return { ignoreFeedback: false, isHead, isArmor, isArmorBreak: false, isKill, ttkMs, hits: dummyEntry.hitCount, justStunned };
+  return { ignoreFeedback: false, isHead, isArmor, armorLevel: armorLv, isArmorBreak: false, isKill, ttkMs, hits: dummyEntry.hitCount, justStunned };
 }
 
 const _tmpV3 = new THREE.Vector3();
@@ -7816,6 +7812,20 @@ const IMPACT_CONCRETE_URLS = [
   'audio/impact_concrete_02.wav',
   'audio/impact_concrete_03.wav'
 ];
+const HIT_BODY_URLS = [
+  'audio/hit_body_01.wav',
+  'audio/hit_body_02.wav'
+];
+const HIT_HEAD_URLS = [
+  'audio/hit_head_01.wav',
+  'audio/hit_head_02.wav'
+];
+const HIT_ARMOR_URLS = [
+  'audio/hit_armor_01.wav',
+  'audio/hit_armor_02.wav'
+];
+const HIT_ARMOR_BREAK_URL = 'audio/hit_armor_break.wav';
+const HIT_KILL_URL = 'audio/hit_kill.wav';
 // 跳过各采样的前置静音段，保留约 2-4ms 自然起振
 const IMPACT_START_OFFSETS = {
   'audio/impact_metal_01.wav': 0.018,
@@ -7834,7 +7844,12 @@ const ALL_AUDIO_URLS = [
   ...HK416_ONGUN_URLS,
   ...SHELL_DROP_URLS,
   ...IMPACT_METAL_URLS,
-  ...IMPACT_CONCRETE_URLS
+  ...IMPACT_CONCRETE_URLS,
+  ...HIT_BODY_URLS,
+  ...HIT_HEAD_URLS,
+  ...HIT_ARMOR_URLS,
+  HIT_ARMOR_BREAK_URL,
+  HIT_KILL_URL
 ];
 const SHOT_START_OFFSET = 0.006; // 跳过 Snake 5.56 前 6ms 前置底噪
 const BOLT_CYCLE_DELAY = 0.014;  // 击发后 14ms 触发快枪机瞬态
@@ -7856,6 +7871,9 @@ let boltVariantCursor = 0;
 let shellDropVariantCursor = 0;
 let metalImpactVariantCursor = 0;
 let concreteImpactVariantCursor = 0;
+let hitBodyCursor = 0;
+let hitHeadCursor = 0;
+let hitArmorCursor = 0;
 
 const _listenerPos = new THREE.Vector3();
 const _listenerForward = new THREE.Vector3();
@@ -8021,7 +8039,7 @@ function playFallbackShot(vol) {
   g.gain.setValueAtTime(0.9 * vol, t);
   g.gain.exponentialRampToValueAtTime(0.0015, t + 0.13);
   osc.connect(g);
-  g.connect(masterGain);
+  g.connect(shotBusGain);
   osc.start(t);
   osc.stop(t + 0.15);
 
@@ -8037,7 +8055,7 @@ function playFallbackShot(vol) {
   ng.gain.exponentialRampToValueAtTime(0.0015, t + 0.09);
   src.connect(bp);
   bp.connect(ng);
-  ng.connect(masterGain);
+  ng.connect(shotBusGain);
   src.start(t);
   src.stop(t + 0.1);
 }
@@ -8066,7 +8084,7 @@ function playShotSubPunch(t, vol) {
 
   osc.connect(lpf);
   lpf.connect(g);
-  g.connect(masterGain);
+  g.connect(shotBusGain);
   osc.start(startAt);
   osc.stop(startAt + 0.1);
 }
@@ -8121,9 +8139,9 @@ function playBoltFoley(t, vol) {
     const panner = audioCtx.createStereoPanner();
     panner.pan.setValueAtTime(0.14, startAt);
     g.connect(panner);
-    panner.connect(masterGain);
+    panner.connect(shotBusGain);
   } else {
-    g.connect(masterGain);
+    g.connect(shotBusGain);
   }
   src.start(startAt);
 
@@ -8272,7 +8290,7 @@ function playShotTail(t, vol, rate) {
   g.gain.setValueAtTime(baseGain, startAt);
 
   src.connect(g);
-  g.connect(masterGain);
+  g.connect(shotBusGain);
   const offset = Math.min(SHOT_START_OFFSET, Math.max(0, tailBuf.duration - 0.05));
   src.start(startAt, offset);
 
@@ -8348,7 +8366,7 @@ function playShotSound() {
 
       src.connect(lowShelf);
       lowShelf.connect(g);
-      g.connect(masterGain);
+      g.connect(shotBusGain);
       const offset = isSonniss ? 0 : Math.min(SHOT_START_OFFSET, Math.max(0, dryBuf.duration - 0.05));
       src.start(startAt, offset);
 
@@ -8398,14 +8416,14 @@ let activeHitVoiceGains = [];
 
 function duckShotBus() {
   if (!audioCtx || !shotBusGain || !CONFIG.audio.hitDuckingEnabled) return;
-  const depth = THREE.MathUtils.clamp(CONFIG.audio.hitDuckingAmount ?? 0.26, 0, 0.6);
+  const depth = THREE.MathUtils.clamp(CONFIG.audio.hitDuckingAmount ?? 0.3, 0, 0.6);
   if (depth <= 0.005) return;
   const t = audioCtx.currentTime;
   const targetGain = Math.max(0.3, 1.0 - depth);
   shotBusGain.gain.cancelScheduledValues(t);
   shotBusGain.gain.setValueAtTime(shotBusGain.gain.value, t);
   shotBusGain.gain.linearRampToValueAtTime(targetGain, t + 0.003);
-  shotBusGain.gain.exponentialRampToValueAtTime(1.0, t + 0.042);
+  shotBusGain.gain.exponentialRampToValueAtTime(1.0, t + 0.052);
 }
 
 function chokePreviousHitVoice(t) {
@@ -8414,19 +8432,126 @@ function chokePreviousHitVoice(t) {
     try {
       g.gain.cancelScheduledValues(t);
       g.gain.setValueAtTime(Math.max(0.0001, g.gain.value), t);
-      g.gain.linearRampToValueAtTime(0.0001, t + 0.005);
+      g.gain.linearRampToValueAtTime(0.0001, t + 0.006);
     } catch (_) {}
   }
   activeHitVoiceGains.length = 0;
+}
+
+const ARMOR_GRADE_PROFILES = {
+  1: { rate: 1.16, lpf: 9500, bpf: 2100, thudStart: 280, thudEnd: 115, tickFreq: 1920 },
+  2: { rate: 1.00, lpf: 6200, bpf: 1550, thudStart: 230, thudEnd: 90, tickFreq: 1620 },
+  3: { rate: 0.82, lpf: 3000, bpf: 1150, thudStart: 185, thudEnd: 72, tickFreq: 1340 }
+};
+
+function pickDecodedHitBuffer(urls, cursorKey) {
+  const ready = urls.map((u) => decodedAudioCache.get(u)).filter(Boolean);
+  if (!ready.length) return null;
+  let idx = 0;
+  if (cursorKey === 'body') {
+    idx = hitBodyCursor % ready.length;
+    hitBodyCursor = (hitBodyCursor + 1) % ready.length;
+  } else if (cursorKey === 'head') {
+    idx = hitHeadCursor % ready.length;
+    hitHeadCursor = (hitHeadCursor + 1) % ready.length;
+  } else if (cursorKey === 'armor') {
+    idx = hitArmorCursor % ready.length;
+    hitArmorCursor = (hitArmorCursor + 1) % ready.length;
+  }
+  return ready[idx];
+}
+
+function playHitBufferLayer(buf, startAt, opts) {
+  if (!buf || !audioCtx) return;
+  const { rate = 1, gain = 1, hpfFreq = 0, lpfFreq = 0, saturate = false, dest = masterGain } = opts || {};
+  if (gain <= 0.0001 || !dest) return;
+  const src = audioCtx.createBufferSource();
+  src.buffer = buf;
+  src.playbackRate.setValueAtTime(rate, startAt);
+
+  let tail = src;
+  if (hpfFreq > 0) {
+    const hpf = audioCtx.createBiquadFilter();
+    hpf.type = 'highpass';
+    hpf.frequency.setValueAtTime(hpfFreq, startAt);
+    tail.connect(hpf);
+    tail = hpf;
+  }
+  if (lpfFreq > 0) {
+    const lpf = audioCtx.createBiquadFilter();
+    lpf.type = 'lowpass';
+    lpf.frequency.setValueAtTime(lpfFreq, startAt);
+    tail.connect(lpf);
+    tail = lpf;
+  }
+  if (saturate && hitSaturatorCurve) {
+    const ws = audioCtx.createWaveShaper();
+    ws.curve = hitSaturatorCurve;
+    tail.connect(ws);
+    tail = ws;
+  }
+  const g = audioCtx.createGain();
+  g.gain.setValueAtTime(gain, startAt);
+  tail.connect(g);
+  g.connect(dest);
+  src.start(startAt);
+}
+
+function playHitNoiseBurst(startAt, opts) {
+  if (!noiseBuffer || !audioCtx) return;
+  const { filterType = 'bandpass', freq = 2400, q = 1.6, gain = 0.25, dur = 0.022, saturate = false, dest = masterGain } = opts || {};
+  if (gain <= 0.0001 || !dest) return;
+  const nSrc = audioCtx.createBufferSource();
+  nSrc.buffer = noiseBuffer;
+  const flt = audioCtx.createBiquadFilter();
+  flt.type = filterType;
+  flt.frequency.setValueAtTime(freq, startAt);
+  if (filterType === 'bandpass') flt.Q.setValueAtTime(q, startAt);
+  let tail = flt;
+  if (saturate && hitSaturatorCurve) {
+    const ws = audioCtx.createWaveShaper();
+    ws.curve = hitSaturatorCurve;
+    tail.connect(ws);
+    tail = ws;
+  }
+  const ng = audioCtx.createGain();
+  ng.gain.setValueAtTime(gain, startAt);
+  ng.gain.exponentialRampToValueAtTime(0.001, startAt + dur);
+  nSrc.connect(flt);
+  tail.connect(ng);
+  ng.connect(dest);
+  nSrc.start(startAt);
+  nSrc.stop(startAt + dur + 0.008);
+}
+
+function playHitSweepTone(startAt, opts) {
+  if (!audioCtx) return;
+  const { type = 'triangle', fStart = 300, fEnd = 100, sweepDur = 0.025, gain = 0.2, dur = 0.03, dest = masterGain } = opts || {};
+  if (gain <= 0.0001 || !dest) return;
+  const osc = audioCtx.createOscillator();
+  const g = audioCtx.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(fStart, startAt);
+  if (fEnd > 0 && fEnd !== fStart) {
+    osc.frequency.exponentialRampToValueAtTime(fEnd, startAt + sweepDur);
+  }
+  g.gain.setValueAtTime(gain, startAt);
+  g.gain.exponentialRampToValueAtTime(0.0008, startAt + dur);
+  osc.connect(g);
+  g.connect(dest);
+  osc.start(startAt);
+  osc.stop(startAt + dur + 0.008);
 }
 
 function playHitSound(opts) {
   if (!audioCtx || !masterGain) return;
   const o = typeof opts === 'boolean' ? { isHead: opts } : (opts || {});
   const isHead = !!o.isHead;
-  const isArmor = !!o.isArmor && !o.isKill;
+  const isArmor = !!o.isArmor;
+  const armorLv = THREE.MathUtils.clamp(o.armorLevel ?? o.armorLv ?? (isArmor ? 2 : 0), 0, 3);
   const isArmorBreak = !!o.isArmorBreak;
   const isKill = !!o.isKill;
+  const justStunned = !!o.justStunned && !isKill;
 
   const a = CONFIG.audio;
   const t = audioCtx.currentTime;
@@ -8439,231 +8564,289 @@ function playHitSound(opts) {
   lastTargetHitTime = t;
 
   const comboMult = a.hitComboPitch ? (1 + hitComboCount * 0.025) : 1;
-  const jitter = 1 + (Math.random() * 2 - 1) * 0.03;
-  const pitchMult = comboMult * jitter;
-  const isClassic = a.hitSoundStyle === 'classic';
+  const upperComboRate = 1 + (comboMult - 1) * 0.65;
+  const jitter = 1 + (Math.random() * 2 - 1) * 0.025;
 
   duckShotBus();
   chokePreviousHitVoice(t);
 
-  // 1. 主命中瞬态层（普通 / 护甲 / 爆头）
+  // 1. 主命中声部（连发快速截断，防高射速混叠）
+  const createMainBus = () => {
+    const bus = audioCtx.createGain();
+    bus.gain.setValueAtTime(1.0, t);
+    bus.connect(masterGain);
+    activeHitVoiceGains.push(bus);
+    return bus;
+  };
+
   if (isHead) {
     if (a.headshotEnabled) {
       const vol = Math.max(0, Math.min(1.5, a.headshotVolume ?? 1));
       if (vol > 0) {
-        const bus = audioCtx.createGain();
-        bus.gain.setValueAtTime(1.0, t);
-        bus.connect(masterGain);
-        activeHitVoiceGains.push(bus);
+        const bus = createMainBus();
+        const headBuf = pickDecodedHitBuffer(HIT_HEAD_URLS, 'head');
+        if (headBuf) {
+          playHitBufferLayer(headBuf, t, {
+            rate: jitter * upperComboRate,
+            gain: 0.72 * vol,
+            hpfFreq: 260,
+            saturate: true,
+            dest: bus
+          });
+        }
+        // 脆裂瞬态 + 阻尼高频点状共鸣（随连中升调，低频肉感底托保持原音高）
+        playHitNoiseBurst(t, {
+          freq: 3450 * comboMult * jitter,
+          q: 1.65,
+          gain: (headBuf ? 0.22 : 0.36) * vol,
+          dur: 0.022,
+          saturate: true,
+          dest: bus
+        });
+        playHitSweepTone(t, {
+          type: 'sine',
+          fStart: 2150 * comboMult * jitter,
+          fEnd: 1620 * comboMult,
+          sweepDur: 0.045,
+          gain: (headBuf ? 0.15 : 0.24) * vol,
+          dur: 0.055,
+          dest: bus
+        });
+        playHitSweepTone(t, {
+          type: 'triangle',
+          fStart: 460 * jitter,
+          fEnd: 155,
+          sweepDur: 0.024,
+          gain: 0.22 * vol,
+          dur: 0.028,
+          dest: bus
+        });
 
-        if (noiseBuffer) {
-          const nSrc = audioCtx.createBufferSource();
-          nSrc.buffer = noiseBuffer;
-          const bp = audioCtx.createBiquadFilter();
-          bp.type = 'bandpass';
-          bp.frequency.setValueAtTime((isClassic ? 4400 : 3900) * jitter, t);
-          bp.Q.setValueAtTime(isClassic ? 2.2 : 1.5, t);
-          const ng = audioCtx.createGain();
-          ng.gain.setValueAtTime(0.36 * vol, t);
-          ng.gain.exponentialRampToValueAtTime(0.001, t + (isClassic ? 0.018 : 0.026));
-          nSrc.connect(bp);
-          if (hitSaturatorCurve && !isClassic) {
-            const ws = audioCtx.createWaveShaper();
-            ws.curve = hitSaturatorCurve;
-            bp.connect(ws);
-            ws.connect(ng);
-          } else {
-            bp.connect(ng);
+        // 有甲爆头：叠加紧致头盔/护甲脆击瞬态（保留护甲信息）
+        if (isArmor && a.armorSoundEnabled) {
+          const avol = Math.max(0, Math.min(1.5, a.armorSoundVolume ?? 0.9));
+          if (avol > 0) {
+            const prof = ARMOR_GRADE_PROFILES[armorLv || 2];
+            const armorBuf = pickDecodedHitBuffer(HIT_ARMOR_URLS, 'armor');
+            if (armorBuf) {
+              playHitBufferLayer(armorBuf, t, {
+                rate: prof.rate * jitter * upperComboRate,
+                gain: 0.44 * avol,
+                hpfFreq: 900,
+                lpfFreq: prof.lpf,
+                dest: bus
+              });
+            } else {
+              playHitNoiseBurst(t, {
+                freq: prof.bpf * jitter,
+                q: 2.3,
+                gain: 0.20 * avol,
+                dur: 0.018,
+                dest: bus
+              });
+            }
           }
-          ng.connect(bus);
-          nSrc.start(t);
-          nSrc.stop(t + 0.032);
-        }
-
-        const pingFreqs = [2380 * pitchMult, 3590 * pitchMult];
-        const pingLevels = [0.24 * vol, 0.17 * vol];
-        for (let i = 0; i < 2; i++) {
-          const osc = audioCtx.createOscillator();
-          const g = audioCtx.createGain();
-          osc.type = 'sine';
-          osc.frequency.setValueAtTime(pingFreqs[i], t);
-          g.gain.setValueAtTime(pingLevels[i], t);
-          g.gain.exponentialRampToValueAtTime(0.0008, t + (isClassic ? 0.055 : 0.085));
-          osc.connect(g);
-          g.connect(bus);
-          osc.start(t);
-          osc.stop(t + 0.092);
-        }
-
-        if (!isClassic) {
-          const thump = audioCtx.createOscillator();
-          const tg = audioCtx.createGain();
-          thump.type = 'triangle';
-          thump.frequency.setValueAtTime(620 * jitter, t);
-          thump.frequency.exponentialRampToValueAtTime(190, t + 0.028);
-          tg.gain.setValueAtTime(0.24 * vol, t);
-          tg.gain.exponentialRampToValueAtTime(0.001, t + 0.03);
-          thump.connect(tg);
-          tg.connect(bus);
-          thump.start(t);
-          thump.stop(t + 0.035);
         }
       }
     }
   } else if (isArmor) {
     if (a.armorSoundEnabled) {
-      const vol = Math.max(0, Math.min(1.5, a.armorSoundVolume ?? 0.85));
+      const vol = Math.max(0, Math.min(1.5, a.armorSoundVolume ?? 0.9));
       if (vol > 0) {
-        const bus = audioCtx.createGain();
-        bus.gain.setValueAtTime(1.0, t);
-        bus.connect(masterGain);
-        activeHitVoiceGains.push(bus);
-
-        if (noiseBuffer) {
-          const nSrc = audioCtx.createBufferSource();
-          nSrc.buffer = noiseBuffer;
-          const bp = audioCtx.createBiquadFilter();
-          bp.type = 'bandpass';
-          bp.frequency.setValueAtTime(1450 * jitter, t);
-          bp.Q.setValueAtTime(2.6, t);
-          const ng = audioCtx.createGain();
-          ng.gain.setValueAtTime(0.26 * vol, t);
-          ng.gain.exponentialRampToValueAtTime(0.001, t + 0.018);
-          nSrc.connect(bp);
-          bp.connect(ng);
-          ng.connect(bus);
-          nSrc.start(t);
-          nSrc.stop(t + 0.024);
+        const bus = createMainBus();
+        const prof = ARMOR_GRADE_PROFILES[armorLv || 2];
+        const armorBuf = pickDecodedHitBuffer(HIT_ARMOR_URLS, 'armor');
+        if (armorBuf) {
+          playHitBufferLayer(armorBuf, t, {
+            rate: prof.rate * jitter,
+            gain: 0.74 * vol,
+            hpfFreq: 110,
+            lpfFreq: prof.lpf,
+            saturate: true,
+            dest: bus
+          });
+        } else {
+          playHitNoiseBurst(t, {
+            freq: prof.bpf * jitter,
+            q: 2.2,
+            gain: 0.28 * vol,
+            dur: 0.020,
+            saturate: true,
+            dest: bus
+          });
         }
-
-        const plateOsc = audioCtx.createOscillator();
-        const pg = audioCtx.createGain();
-        plateOsc.type = 'triangle';
-        plateOsc.frequency.setValueAtTime(880 * pitchMult, t);
-        plateOsc.frequency.exponentialRampToValueAtTime(340, t + 0.022);
-        pg.gain.setValueAtTime(0.22 * vol, t);
-        pg.gain.exponentialRampToValueAtTime(0.001, t + 0.024);
-        plateOsc.connect(pg);
-        pg.connect(bus);
-        plateOsc.start(t);
-        plateOsc.stop(t + 0.03);
+        // 分级板体冲击（低频不随连中上漂）+ 上端确认音头（随连中递增）
+        playHitSweepTone(t, {
+          type: 'triangle',
+          fStart: prof.thudStart * jitter,
+          fEnd: prof.thudEnd,
+          sweepDur: 0.024,
+          gain: (armorBuf ? 0.18 : 0.26) * vol,
+          dur: 0.028,
+          dest: bus
+        });
+        playHitSweepTone(t, {
+          type: 'sine',
+          fStart: prof.tickFreq * comboMult * jitter,
+          fEnd: prof.tickFreq * comboMult * 0.85,
+          sweepDur: 0.018,
+          gain: (armorBuf ? 0.12 : 0.19) * vol,
+          dur: 0.022,
+          dest: bus
+        });
       }
     }
-  } else {
-    if (a.hitEnabled) {
-      const vol = Math.max(0, Math.min(1.5, a.hitVolume ?? 0.45));
-      if (vol > 0) {
-        const bus = audioCtx.createGain();
-        bus.gain.setValueAtTime(1.0, t);
-        bus.connect(masterGain);
-        activeHitVoiceGains.push(bus);
-
-        if (noiseBuffer) {
-          const nSrc = audioCtx.createBufferSource();
-          nSrc.buffer = noiseBuffer;
-          const bp = audioCtx.createBiquadFilter();
-          bp.type = 'bandpass';
-          bp.frequency.setValueAtTime((isClassic ? 2850 : 2350) * jitter, t);
-          bp.Q.setValueAtTime(isClassic ? 2.6 : 1.7, t);
-          const ng = audioCtx.createGain();
-          ng.gain.setValueAtTime((isClassic ? 0.28 : 0.32) * vol, t);
-          ng.gain.exponentialRampToValueAtTime(0.001, t + (isClassic ? 0.012 : 0.017));
-          nSrc.connect(bp);
-          if (hitSaturatorCurve && !isClassic) {
-            const ws = audioCtx.createWaveShaper();
-            ws.curve = hitSaturatorCurve;
-            bp.connect(ws);
-            ws.connect(ng);
-          } else {
-            bp.connect(ng);
-          }
-          ng.connect(bus);
-          nSrc.start(t);
-          nSrc.stop(t + 0.024);
-        }
-
-        if (!isClassic) {
-          const bodyOsc = audioCtx.createOscillator();
-          const bg = audioCtx.createGain();
-          bodyOsc.type = 'triangle';
-          bodyOsc.frequency.setValueAtTime(340 * jitter, t);
-          bodyOsc.frequency.exponentialRampToValueAtTime(115, t + 0.025);
-          bg.gain.setValueAtTime(0.24 * vol, t);
-          bg.gain.exponentialRampToValueAtTime(0.001, t + 0.027);
-          bodyOsc.connect(bg);
-          bg.connect(bus);
-          bodyOsc.start(t);
-          bodyOsc.stop(t + 0.032);
-        }
-
-        const tickOsc = audioCtx.createOscillator();
-        const tg = audioCtx.createGain();
-        tickOsc.type = 'sine';
-        tickOsc.frequency.setValueAtTime((isClassic ? 2250 : 1720) * pitchMult, t);
-        tg.gain.setValueAtTime((isClassic ? 0.20 : 0.14) * vol, t);
-        tg.gain.exponentialRampToValueAtTime(0.0008, t + (isClassic ? 0.022 : 0.028));
-        tickOsc.connect(tg);
-        tg.connect(bus);
-        tickOsc.start(t);
-        tickOsc.stop(t + 0.034);
+  } else if (a.hitEnabled) {
+    const vol = Math.max(0, Math.min(1.5, a.hitVolume ?? 0.85));
+    if (vol > 0) {
+      const bus = createMainBus();
+      const bodyBuf = pickDecodedHitBuffer(HIT_BODY_URLS, 'body');
+      if (bodyBuf) {
+        playHitBufferLayer(bodyBuf, t, {
+          rate: jitter,
+          gain: 0.78 * vol,
+          hpfFreq: 75,
+          saturate: true,
+          dest: bus
+        });
+      } else {
+        playHitNoiseBurst(t, {
+          freq: 2250 * jitter,
+          q: 1.6,
+          gain: 0.30 * vol,
+          dur: 0.018,
+          saturate: true,
+          dest: bus
+        });
       }
+      // 紧致肉感底托（固定音高）+ 低存在感中高频确认点（随连中递增）
+      playHitSweepTone(t, {
+        type: 'triangle',
+        fStart: 290 * jitter,
+        fEnd: 105,
+        sweepDur: 0.022,
+        gain: (bodyBuf ? 0.18 : 0.26) * vol,
+        dur: 0.026,
+        dest: bus
+      });
+      playHitSweepTone(t, {
+        type: 'sine',
+        fStart: 1850 * comboMult * jitter,
+        fEnd: 1520 * comboMult,
+        sweepDur: 0.016,
+        gain: (bodyBuf ? 0.11 : 0.16) * vol,
+        dur: 0.020,
+        dest: bus
+      });
     }
   }
 
-  // 2. 破甲独立碎裂音（不被连发截断）
+  // 2. 破甲独立碎裂音（错峰 15ms，不被连发截断）
   if (isArmorBreak && a.armorSoundEnabled) {
-    const avol = Math.max(0, Math.min(1.5, a.armorSoundVolume ?? 0.85));
-    if (avol > 0 && noiseBuffer) {
-      const delays = [0, 0.018, 0.038];
-      const freqs = [3600, 5200, 6800];
-      for (let i = 0; i < 3; i++) {
-        const dtS = delays[i];
-        const nSrc = audioCtx.createBufferSource();
-        nSrc.buffer = noiseBuffer;
-        const hp = audioCtx.createBiquadFilter();
-        hp.type = 'bandpass';
-        hp.frequency.setValueAtTime(freqs[i] * jitter, t + dtS);
-        hp.Q.setValueAtTime(1.4, t + dtS);
-        const ng = audioCtx.createGain();
-        ng.gain.setValueAtTime(0.28 * avol * (1 - i * 0.18), t + dtS);
-        ng.gain.exponentialRampToValueAtTime(0.001, t + dtS + 0.055);
-        nSrc.connect(hp);
-        hp.connect(ng);
-        ng.connect(masterGain);
-        nSrc.start(t + dtS);
-        nSrc.stop(t + dtS + 0.065);
+    const avol = Math.max(0, Math.min(1.5, a.armorSoundVolume ?? 0.9));
+    if (avol > 0) {
+      const bt = t + 0.015;
+      const breakBuf = decodedAudioCache.get(HIT_ARMOR_BREAK_URL);
+      if (breakBuf) {
+        playHitBufferLayer(breakBuf, bt, {
+          rate: jitter,
+          gain: 0.72 * avol,
+          hpfFreq: 420,
+          saturate: true,
+          dest: masterGain
+        });
+        playHitSweepTone(bt, {
+          type: 'triangle',
+          fStart: 420 * jitter,
+          fEnd: 140,
+          sweepDur: 0.024,
+          gain: 0.20 * avol,
+          dur: 0.028,
+          dest: masterGain
+        });
+      } else {
+        const delays = [0, 0.018, 0.036];
+        const freqs = [3200, 4800, 6600];
+        for (let i = 0; i < 3; i++) {
+          playHitNoiseBurst(bt + delays[i], {
+            freq: freqs[i] * jitter,
+            q: 1.4,
+            gain: 0.28 * avol * (1 - i * 0.18),
+            dur: 0.055,
+            saturate: true,
+            dest: masterGain
+          });
+        }
       }
     }
   }
 
-  // 3. 击杀确认句号音（低频落槌 + 清脆上扬双音，不被连发截断）
+  // 3. 击杀确认句号音（错峰 16ms，紧凑低频落槌 + 干脆质感收尾，不被连发截断）
   if (isKill && a.killConfirmEnabled) {
-    const kvol = Math.max(0, Math.min(1.5, a.killConfirmVolume ?? 0.9));
+    const kvol = Math.max(0, Math.min(1.5, a.killConfirmVolume ?? 0.95));
     if (kvol > 0) {
       const kt = t + 0.016;
-      const thud = audioCtx.createOscillator();
-      const thudG = audioCtx.createGain();
-      thud.type = 'sine';
-      thud.frequency.setValueAtTime(98, kt);
-      thud.frequency.exponentialRampToValueAtTime(38, kt + 0.09);
-      thudG.gain.setValueAtTime(0.32 * kvol, kt);
-      thudG.gain.exponentialRampToValueAtTime(0.001, kt + 0.095);
-      thud.connect(thudG);
-      thudG.connect(masterGain);
-      thud.start(kt);
-      thud.stop(kt + 0.105);
+      const killBuf = decodedAudioCache.get(HIT_KILL_URL);
+      if (killBuf) {
+        playHitBufferLayer(killBuf, kt, {
+          rate: 1.04 * jitter,
+          gain: 0.56 * kvol,
+          hpfFreq: 180,
+          saturate: true,
+          dest: masterGain
+        });
+      } else {
+        playHitNoiseBurst(kt, {
+          freq: 2900 * jitter,
+          q: 1.8,
+          gain: 0.22 * kvol,
+          dur: 0.024,
+          saturate: true,
+          dest: masterGain
+        });
+      }
+      playHitSweepTone(kt, {
+        type: 'sine',
+        fStart: 95,
+        fEnd: 38,
+        sweepDur: 0.082,
+        gain: 0.34 * kvol,
+        dur: 0.090,
+        dest: masterGain
+      });
+      playHitSweepTone(kt, {
+        type: 'sine',
+        fStart: 2550 * jitter,
+        fEnd: 1580,
+        sweepDur: 0.016,
+        gain: 0.14 * kvol,
+        dur: 0.020,
+        dest: masterGain
+      });
+    }
+  }
 
-      const chime = audioCtx.createOscillator();
-      const chimeG = audioCtx.createGain();
-      chime.type = 'triangle';
-      chime.frequency.setValueAtTime(1480 * jitter, kt);
-      chime.frequency.exponentialRampToValueAtTime(2220 * jitter, kt + 0.045);
-      chimeG.gain.setValueAtTime(0.16 * kvol, kt);
-      chimeG.gain.exponentialRampToValueAtTime(0.0008, kt + 0.075);
-      chime.connect(chimeG);
-      chimeG.connect(masterGain);
-      chime.start(kt);
-      chime.stop(kt + 0.085);
+  // 4. 假人击晕失衡音（错峰 18ms，击杀时被覆盖；低沉暗哑闷击，无高亮收尾）
+  if (justStunned && a.stunSoundEnabled) {
+    const svol = Math.max(0, Math.min(1.5, a.stunSoundVolume ?? 0.85));
+    if (svol > 0) {
+      const st = t + 0.018;
+      playHitSweepTone(st, {
+        type: 'triangle',
+        fStart: 215 * jitter,
+        fEnd: 72,
+        sweepDur: 0.095,
+        gain: 0.34 * svol,
+        dur: 0.110,
+        dest: masterGain
+      });
+      playHitNoiseBurst(st, {
+        filterType: 'lowpass',
+        freq: 550,
+        gain: 0.26 * svol,
+        dur: 0.068,
+        dest: masterGain
+      });
     }
   }
 }
@@ -9538,7 +9721,6 @@ fAudio.add(CONFIG.audio, 'subPunchDelayMs', 0, 120, 1).name('低频冲击延迟 
 fAudio.add(CONFIG.audio, 'boltFoleyEnabled').name('枪机 Foley 开关');
 fAudio.add(CONFIG.audio, 'boltFoleyVolume', 0, 2, 0.05).name('枪机 Foley 音量');
 fAudio.add(CONFIG.audio, 'boltFoleyDelayMs', 0, 120, 1).name('枪机 Foley 延迟 (ms)');
-fAudio.add(CONFIG.audio, 'hitSoundStyle', { 'MW 现代厚重': 'mw', 'Classic 经典干脆': 'classic' }).name('命中音色风格');
 fAudio.add(CONFIG.audio, 'hitEnabled').name('命中音开关');
 fAudio.add(CONFIG.audio, 'hitVolume', 0, 1.5, 0.05).name('命中音量');
 fAudio.add(CONFIG.audio, 'headshotEnabled').name('爆头音开关');
@@ -9547,6 +9729,8 @@ fAudio.add(CONFIG.audio, 'armorSoundEnabled').name('护甲/破甲音开关');
 fAudio.add(CONFIG.audio, 'armorSoundVolume', 0, 1.5, 0.05).name('护甲/破甲音量');
 fAudio.add(CONFIG.audio, 'killConfirmEnabled').name('击杀确认音开关');
 fAudio.add(CONFIG.audio, 'killConfirmVolume', 0, 1.5, 0.05).name('击杀确认音量');
+fAudio.add(CONFIG.audio, 'stunSoundEnabled').name('假人击晕音开关');
+fAudio.add(CONFIG.audio, 'stunSoundVolume', 0, 1.5, 0.05).name('假人击晕音量');
 fAudio.add(CONFIG.audio, 'hitDuckingEnabled').name('命中枪声微避让');
 fAudio.add(CONFIG.audio, 'hitDuckingAmount', 0, 0.6, 0.02).name('微避让深度');
 fAudio.add(CONFIG.audio, 'surfaceImpactEnabled').name('材质弹着音开关');
@@ -10701,7 +10885,7 @@ function hitscan() {
     }
     if (!hitRes.ignoreFeedback) {
       showHitmarker(hitRes);
-      playHitSound(hitRes);
+      if (ud.isDummy) playHitSound(hitRes);
       if (hitRes.isKill) {
         triggerKillPulse();
         const tag = isHead ? 'HEADSHOT KILL' : 'ELIMINATED';
@@ -10753,7 +10937,7 @@ function hitscan() {
         }
         if (!ricRes.ignoreFeedback) {
           showHitmarker(ricRes);
-          playHitSound(ricRes);
+          if (ricUd.isDummy) playHitSound(ricRes);
           if (ricRes.isKill) {
             triggerKillPulse();
             const tag = isHead ? 'RICOCHET HEADSHOT' : 'RICOCHET KILL';
