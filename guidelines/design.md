@@ -1022,7 +1022,7 @@ raycaster.setFromCamera(rayTarget, camera)
     - 钢靶头部（`targetHead`）：无裂纹深黑金属凹坑 + 周围泛炭黑烟熏晕（`decalHeadSize` / `decalHeadOpacity` / `decalHeadScorch` / `decalHeadScorchRadius`）；
     - 命中余晖圆点：所有材质（含钢靶躯干与头部）的弹孔中心均叠加独立余晖圆点（`AdditiveBlending` + `toneMapped: false`），在 `decalGlowDurationMs` 时长内由初始热色 `decalGlowColorStart` 渐变至余温末色 `decalGlowColorEnd` 并衰减收缩，支持总开关、分材质开关（`decalGlowFloor` / `decalGlowWall` / `decalGlowTarget` / `decalGlowHead`）、时长、尺寸与亮度调节；
     - 命中静态/移动靶标时通过 `hit.object.attach()` 附着到靶标网格，弹孔与余晖圆点随移动靶同步移动。
-  - 靶标命中：`emissive` 闪白（强度 1.6，80ms 恢复）；Hitmarker 显示 120ms（躯干白、爆头红并放大 1.3）；
+  - 靶标命中：钢靶与假人部位受击闪白；Hitmarker（`#hitmarker`）为单层 4 线 X（见第 12 节），由 `hitmarkerEnabled` / `hitmarkerScale` / `hitmarkerKick` 控制开关、尺寸与弹簧外扩力度，钢靶在 Hitmarker 上按 1 级甲显示（不改变其音效判定）；
   - 命中音效：普通与爆头提示音（HUD 侧）采用三层合成并支持连中音高递增（`hitComboPitch`）；表面弹着音（`playSurfaceImpactSound`）与跳弹音（`playRicochetSound`）通过 `AudioListener`（每帧同步相机位置与朝向）+ `PannerNode`（HRTF 3D 点声源 + 距离反比衰减 + 空气高频吸收低通 + 可选声速延迟）直接锚定在 3D 命中点世界坐标播放（不在玩家处播放）；钢靶（躯干/头部通用）轮播 4 份钢板命中实录 `audio/impact_metal_01..04.wav`，墙面与地面轮播 3 份 Sonniss GDC 混凝土/岩石弹着实录 `audio/impact_concrete_01..03.wav`。
   - 受击粒子（`CONFIG.impact.particlesEnabled`）：命中时按 `userData.surface` 在世界空间（layer 0）生成对应粒子爆发，受 `particleScale` 缩放；法线自动对齐至子弹入射侧，按入射角做同角镜面反射 `R = I - 2(I·N)N`，再在 `N → R` 平面内按 `particleDirLerp`（`0` = 纯法线，`1` = 纯同角反射）做等角插值合成主迸发轴，并对穿透受击平面的粒子速度分量反射回表面上方以防斜射时粒子钻入墙体/地面：
     - 地面 / 墙体（`floor` / `wall`）：沿合成方向锥形迸发 6–10 粒灰暗水泥碎屑 + 2–3 粒微弱跳弹火星 + 2–3 团扩散粉尘云（复用 `smokeTextures`）+ 短促接触闪光（`24ms`）；
@@ -1105,7 +1105,14 @@ raycaster.setFromCamera(rayTarget, camera)
 - 动态十字准星：4 条短线，间距
   `gap = 5 + min(accumulatedPitch, 0.5) * 220 + min(hSpeed, 12) * 0.9`（px）；
   开镜时 `opacity = 1 - adsT` 淡出。
-- Hitmarker：中心 X 形短线，躯干白 / 爆头红。
+- Hitmarker（`#hitmarker`）：单层 4 线 X（无外圈双层 X 与彩色发光滤镜，仅保留轻度深色描边投影 `drop-shadow(0 0 1.5px rgba(0, 0, 0, .95))`），颜色与弹簧外扩动画正交解耦：
+  - **颜色**（优先级：击杀 > 3 级甲 > 1/2 级甲 > 无防护）：击杀金色 `#ffd24a`、3 级高额减伤护甲蓝色 `#4fd1ff`、1/2 级护甲（含钢靶 Hitmarker 显示）白色 `#ffffff`、无防护部位（0 级甲）红色 `#ff3b3b`。
+  - **弹簧动画档位**（优先级：击杀 > 爆头 > 无防护 > 护甲；保留 `hmState` 二阶弹簧外扩与 `hitmarkerScale` / `hitmarkerKick`）：
+    - 护甲收敛档（非击杀、非爆头的 1/2/3 级甲）：1/2 级初速 `65` / 3 级初速 `55`、`restSpread = 4.2`、臂长 `5.6`、线宽 `1.9`、时长 `115ms`；
+    - 无防护标准档（0 级甲躯干/四肢）：初速 `105`、`restSpread = 4.8`、臂长 `6.6`、线宽 `2.2`、时长 `130ms`；
+    - 爆头夸张档（非击杀爆头，沿用防护等级配色）：初速 `160`、`restSpread = 5.8`、臂长 `8.4`、线宽 `2.6`、时长 `175ms`；
+    - 击杀最夸张档（任意击杀，金色）：初速 `215`、`restSpread = 6.8`、臂长 `10.2`、线宽 `3.0`、时长 `260ms`。
+  - `#armor-break-badge`（破甲盾牌角标）、`#kill-vignette`（击杀红边）与 `#kill-banner`（TTK/击杀横幅，受 `showKillFeed` 控制）保持独立保留。
 - 屏幕中心空心十字：`#center-cross`，30×30 SVG 加号轮廓（`fill:none`、描边），固定在视口中心，不随 ADS 淡出；开关 `CONFIG.aim.showCenterCross`（默认 true），关闭时 `display:none`。
 - 预测命中点：见 9.1，开关 `showImpactPoint`。
 - 左下状态：`STAND / CROUCH` 与 `HIP / ADS`；第二行末尾的 `#load-status` 显示 `枪模加载 X%`，完成后清空，失败时显示 `枪模加载失败`。

@@ -31,7 +31,7 @@
   #crosshair .left  { width: 9px; height: 2px; left: calc(-1 * var(--gap) - 9px); top: -1px; }
   #crosshair .right { width: 9px; height: 2px; left: var(--gap); top: -1px; }
 
-  /* ---------- hitmarker (COD-style dynamic SVG) ---------- */
+  /* ---------- hitmarker (simplified single-layer SVG) ---------- */
   #hitmarker {
     position: fixed; left: 50%; top: 50%; width: 0; height: 0;
     opacity: 0; pointer-events: none; z-index: 15;
@@ -42,27 +42,16 @@
     width: 72px; height: 72px; overflow: visible;
   }
   #hitmarker .hm-arm {
-    stroke: #ffffff; stroke-width: 2.2; stroke-linecap: round;
+    stroke: #ff3b3b; stroke-width: 2.2; stroke-linecap: round;
     fill: none; paint-order: stroke;
     filter: drop-shadow(0 0 1.5px rgba(0, 0, 0, .95));
   }
-  #hitmarker .hm-head-arm {
-    stroke: #ff9d3b; stroke-width: 1.9; stroke-linecap: round;
-    fill: none; opacity: 0;
-    filter: drop-shadow(0 0 3px rgba(255, 110, 30, .9));
-  }
-  #hitmarker.armor .hm-arm {
-    stroke: #4fd1ff;
-    filter: drop-shadow(0 0 3px rgba(56, 182, 255, .9));
-  }
-  #hitmarker.head .hm-head-arm { opacity: 1; }
-  #hitmarker.kill .hm-arm {
-    stroke: #ff2e2e; stroke-width: 2.7;
-    filter: drop-shadow(0 0 5px rgba(255, 40, 40, .95));
-  }
-  #hitmarker.kill .hm-head-arm {
-    stroke: #ff3b3b;
-  }
+  #hitmarker.hm-armor .hm-arm { stroke: #ffffff; }
+  #hitmarker.hm-armor-heavy .hm-arm { stroke: #4fd1ff; }
+  #hitmarker.hm-kill .hm-arm { stroke: #ffd24a; }
+  #hitmarker.tier-armor .hm-arm { stroke-width: 1.9; }
+  #hitmarker.tier-head .hm-arm { stroke-width: 2.6; }
+  #hitmarker.tier-kill .hm-arm { stroke-width: 3.0; }
   #armor-break-badge {
     position: fixed; left: 50%; top: 50%;
     width: 18px; height: 18px;
@@ -342,10 +331,6 @@
     <line class="hm-arm" id="hm-a2" x1="5" y1="-5" x2="12" y2="-12"/>
     <line class="hm-arm" id="hm-a3" x1="-5" y1="5" x2="-12" y2="12"/>
     <line class="hm-arm" id="hm-a4" x1="5" y1="5" x2="12" y2="12"/>
-    <line class="hm-head-arm" id="hm-h1" x1="-10" y1="-10" x2="-17" y2="-17"/>
-    <line class="hm-head-arm" id="hm-h2" x1="10" y1="-10" x2="17" y2="-17"/>
-    <line class="hm-head-arm" id="hm-h3" x1="-10" y1="10" x2="-17" y2="17"/>
-    <line class="hm-head-arm" id="hm-h4" x1="10" y1="10" x2="17" y2="17"/>
   </svg>
 </div>
 <div id="armor-break-badge">
@@ -2953,7 +2938,7 @@ function resetAllTargetsCombat() {
 
 const _targetLocalHit = new THREE.Vector3();
 function onTargetHit(targetEntry, isHead, hitPoint, rayDir) {
-  if (!targetEntry) return { isHead, isArmor: false, isArmorBreak: false, isKill: false, ttkMs: 0, hits: 0 };
+  if (!targetEntry) return { isHead, isArmor: false, armorLevel: 1, isArmorBreak: false, isKill: false, ttkMs: 0, hits: 0 };
 
   // 计算实际水平入射方向 (dirX, dirZ)：+X 为右、+Z 为朝向玩家
   let dirX = 0;
@@ -3040,7 +3025,7 @@ function onTargetHit(targetEntry, isHead, hitPoint, rayDir) {
     targetEntry.flashIntensity = 0.62;
   }
 
-  return { isHead, isArmor, isArmorBreak, isKill, ttkMs, hits };
+  return { isHead, isArmor, armorLevel: 1, isArmorBreak, isKill, ttkMs, hits };
 }
 
 function updateTargets(dt) {
@@ -3968,7 +3953,7 @@ if ((CONFIG.dummy && CONFIG.dummy.dummyScale) !== 1.0) applyDummyScale();
 
 function applyDummyHit(dummyEntry, hitZone, cannonBody, hitPoint, rayDir, partRef) {
   if (!dummyEntry) {
-    return { ignoreFeedback: true, isHead: false, isArmor: false, isArmorBreak: false, isKill: false, ttkMs: 0, hits: 0, justStunned: false };
+    return { ignoreFeedback: true, isHead: false, isArmor: false, armorLevel: 0, isArmorBreak: false, isKill: false, ttkMs: 0, hits: 0, justStunned: false };
   }
   const dCfg = CONFIG.dummy || DEFAULT_CONFIG.dummy;
   const zoneMult = getDummyZoneMult(hitZone);
@@ -4015,7 +4000,7 @@ function applyDummyHit(dummyEntry, hitZone, cannonBody, hitPoint, rayDir, partRe
   }
 
   if (dummyEntry.state === 'dead') {
-    return { ignoreFeedback: true, isHead: false, isArmor: false, isArmorBreak: false, isKill: false, ttkMs: 0, hits: 0, justStunned: false };
+    return { ignoreFeedback: true, isHead: false, isArmor: false, armorLevel: 0, isArmorBreak: false, isKill: false, ttkMs: 0, hits: 0, justStunned: false };
   }
 
   const now = performance.now();
@@ -4061,7 +4046,7 @@ function applyDummyHit(dummyEntry, hitZone, cannonBody, hitPoint, rayDir, partRe
     }
   }
 
-  return { ignoreFeedback: false, isHead, isArmor, isArmorBreak: false, isKill, ttkMs, hits: dummyEntry.hitCount, justStunned };
+  return { ignoreFeedback: false, isHead, isArmor, armorLevel: armorLv, isArmorBreak: false, isKill, ttkMs, hits: dummyEntry.hitCount, justStunned };
 }
 
 const _tmpV3 = new THREE.Vector3();
@@ -8973,20 +8958,17 @@ const hmArms = [
   document.getElementById('hm-a3'),
   document.getElementById('hm-a4')
 ];
-const hmHeadArms = [
-  document.getElementById('hm-h1'),
-  document.getElementById('hm-h2'),
-  document.getElementById('hm-h3'),
-  document.getElementById('hm-h4')
-];
 const HM_SIGNS = [[-1, -1], [1, -1], [-1, 1], [1, 1]];
 
 const hmState = {
   active: false,
   timer: 0,
   duration: 0.13,
-  spread: 5.5,
+  spread: 4.8,
   spreadVel: 0,
+  restSpread: 4.8,
+  armLen: 6.6,
+  armorLevel: 0,
   isHead: false,
   isArmor: false,
   isKill: false
@@ -8999,26 +8981,63 @@ function showHitmarker(opts) {
   if (!CONFIG.impact.hitmarkerEnabled) return;
   const o = typeof opts === 'boolean' ? { isHead: opts } : (opts || {});
   const isHead = !!o.isHead;
-  const isArmor = !!o.isArmor && !o.isKill;
   const isArmorBreak = !!o.isArmorBreak;
   const isKill = !!o.isKill;
+  const armorLevel = typeof o.armorLevel === 'number' ? o.armorLevel : (o.isArmor ? 1 : 0);
+  const isArmor = armorLevel >= 1 && !isKill;
+
+  let duration = 0.13;
+  let baseKickVel = 105;
+  let minSpread = 5.0;
+  let restSpread = 4.8;
+  let armLen = 6.6;
+  let tierClass = '';
+
+  if (isKill) {
+    duration = 0.26;
+    baseKickVel = 215;
+    minSpread = 6.8;
+    restSpread = 6.8;
+    armLen = 10.2;
+    tierClass = 'tier-kill';
+  } else if (isHead) {
+    duration = 0.175;
+    baseKickVel = 160;
+    minSpread = 5.6;
+    restSpread = 5.8;
+    armLen = 8.4;
+    tierClass = 'tier-head';
+  } else if (armorLevel >= 1) {
+    duration = 0.115;
+    baseKickVel = armorLevel >= 3 ? 55 : 65;
+    minSpread = 4.2;
+    restSpread = 4.2;
+    armLen = 5.6;
+    tierClass = 'tier-armor';
+  }
 
   const kick = THREE.MathUtils.clamp(CONFIG.impact.hitmarkerKick ?? 1.0, 0, 2.0);
+  const wasActive = hmState.active;
   hmState.active = true;
   hmState.timer = 0;
   hmState.isHead = isHead;
   hmState.isArmor = isArmor;
   hmState.isKill = isKill;
-  hmState.duration = isKill ? 0.25 : (isHead ? 0.165 : 0.13);
+  hmState.armorLevel = armorLevel;
+  hmState.duration = duration;
+  hmState.restSpread = restSpread;
+  hmState.armLen = armLen;
 
   // 每次命中都注入向外急扩速度，形成连发节拍脉冲
-  const baseKickVel = isKill ? 155 : (isHead ? 130 : 105);
-  hmState.spread = Math.max(hmState.spread, isKill ? 6.5 : 5.0);
+  hmState.spread = wasActive ? Math.max(hmState.spread, minSpread) : minSpread;
   hmState.spreadVel = baseKickVel * kick;
 
-  hitmarkerEl.classList.toggle('head', isHead);
-  hitmarkerEl.classList.toggle('armor', isArmor);
-  hitmarkerEl.classList.toggle('kill', isKill);
+  hitmarkerEl.classList.toggle('hm-kill', isKill);
+  hitmarkerEl.classList.toggle('hm-armor-heavy', !isKill && armorLevel >= 3);
+  hitmarkerEl.classList.toggle('hm-armor', !isKill && armorLevel >= 1 && armorLevel < 3);
+  hitmarkerEl.classList.toggle('tier-kill', tierClass === 'tier-kill');
+  hitmarkerEl.classList.toggle('tier-head', tierClass === 'tier-head');
+  hitmarkerEl.classList.toggle('tier-armor', tierClass === 'tier-armor');
   hitmarkerEl.style.opacity = '1';
 
   if (isArmorBreak && armorBreakBadgeEl) {
@@ -9041,14 +9060,14 @@ function updateHitmarker(dt) {
   hmState.timer += dt;
 
   // 弹性回弹至基准间距
-  const restSpread = hmState.isKill ? 6.2 : (hmState.isHead ? 5.6 : 4.8);
+  const restSpread = hmState.restSpread;
   const acc = -520 * (hmState.spread - restSpread) - 28 * hmState.spreadVel;
   hmState.spreadVel += acc * dt;
   hmState.spread = Math.max(3.2, hmState.spread + hmState.spreadVel * dt);
 
   const scale = THREE.MathUtils.clamp(CONFIG.impact.hitmarkerScale ?? 1.0, 0.6, 1.8);
   const inner = hmState.spread * scale;
-  const len = (hmState.isKill ? 8.2 : 6.6) * scale;
+  const len = hmState.armLen * scale;
   const outer = inner + len;
 
   for (let i = 0; i < 4; i++) {
@@ -9058,15 +9077,6 @@ function updateHitmarker(dt) {
     hmArms[i].setAttribute('y1', (sy * inner).toFixed(2));
     hmArms[i].setAttribute('x2', (sx * outer).toFixed(2));
     hmArms[i].setAttribute('y2', (sy * outer).toFixed(2));
-
-    if (hmState.isHead) {
-      const hIn = outer + 2.5 * scale;
-      const hOut = hIn + 5.8 * scale;
-      hmHeadArms[i].setAttribute('x1', (sx * hIn).toFixed(2));
-      hmHeadArms[i].setAttribute('y1', (sy * hIn).toFixed(2));
-      hmHeadArms[i].setAttribute('x2', (sx * hOut).toFixed(2));
-      hmHeadArms[i].setAttribute('y2', (sy * hOut).toFixed(2));
-    }
   }
 
   const tNorm = hmState.timer / hmState.duration;
