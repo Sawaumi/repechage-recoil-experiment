@@ -331,6 +331,8 @@ AR (JE) 的出厂默认（`DEFAULT_CONFIG`）：
     "impactMetalVol2": 1,
     "impactMetalVol3": 1,
     "impactMetalVol4": 1,
+    "impactMetalRing": 0.65,
+    "impactArmorPlateVolume": 1,
     "impactConcreteVolume": 0.45,
     "impactConcreteVol1": 1,
     "impactConcreteVol2": 0.8,
@@ -435,9 +437,9 @@ AR (JE) 的出厂默认（`DEFAULT_CONFIG`）：
     "dummyUseGlbModel": false,
     "dummyShowHitboxes": false,
     "dummyScale": 1.2,
-    "dummy1Preset": "light",
-    "dummy2Preset": "无甲靶",
-    "dummy3Preset": "heavy",
+    "dummy1Preset": "半甲靶",
+    "dummy2Preset": "中甲靶",
+    "dummy3Preset": "重甲靶",
     "dummyLoadouts": {
       "无甲靶": {
         "maxHp": 100,
@@ -449,13 +451,23 @@ AR (JE) 的出厂默认（`DEFAULT_CONFIG`）：
         "armorUpperLimb": 0,
         "armorLowerLimb": 0
       },
+      "半甲靶": {
+        "maxHp": 100,
+        "maxStamina": 100,
+        "armorHead": 0,
+        "armorNeck": 0,
+        "armorUpperBody": 1,
+        "armorLowerBody": 0,
+        "armorUpperLimb": 0,
+        "armorLowerLimb": 0
+      },
       "轻甲靶": {
         "maxHp": 100,
         "maxStamina": 100,
         "armorHead": 1,
         "armorNeck": 0,
         "armorUpperBody": 1,
-        "armorLowerBody": 1,
+        "armorLowerBody": 0,
         "armorUpperLimb": 0,
         "armorLowerLimb": 0
       },
@@ -465,55 +477,41 @@ AR (JE) 的出厂默认（`DEFAULT_CONFIG`）：
         "armorHead": 2,
         "armorNeck": 1,
         "armorUpperBody": 2,
-        "armorLowerBody": 2,
-        "armorUpperLimb": 1,
-        "armorLowerLimb": 1
-      },
-      "重甲靶": {
-        "maxHp": 120,
-        "maxStamina": 120,
-        "armorHead": 3,
-        "armorNeck": 2,
-        "armorUpperBody": 3,
-        "armorLowerBody": 3,
-        "armorUpperLimb": 2,
-        "armorLowerLimb": 2
-      },
-      "半甲靶 (头2/胸3)": {
-        "maxHp": 100,
-        "maxStamina": 100,
-        "armorHead": 2,
-        "armorNeck": 0,
-        "armorUpperBody": 3,
         "armorLowerBody": 1,
         "armorUpperLimb": 0,
         "armorLowerLimb": 0
       },
-      "heavy": {
-        "maxHp": 300,
-        "maxStamina": 150,
+      "重甲靶": {
+        "maxHp": 120,
+        "maxStamina": 120,
         "armorHead": 2,
         "armorNeck": 2,
+        "armorUpperBody": 3,
+        "armorLowerBody": 2,
+        "armorUpperLimb": 2,
+        "armorLowerLimb": 1
+      },
+      "超重甲靶": {
+        "maxHp": 140,
+        "maxStamina": 140,
+        "armorHead": 3,
+        "armorNeck": 3,
         "armorUpperBody": 3,
         "armorLowerBody": 3,
         "armorUpperLimb": 3,
         "armorLowerLimb": 2
-      },
-      "light": {
-        "maxHp": 300,
-        "maxStamina": 150,
-        "armorHead": 0,
-        "armorNeck": 0,
-        "armorUpperBody": 1,
-        "armorLowerBody": 0,
-        "armorUpperLimb": 0,
-        "armorLowerLimb": 0
       }
     },
-    "dummyMaxHp": 300,
-    "dummyMaxStamina": 150,
-    "dummyBaseDamage": 70,
-    "dummyBaseStaminaDamage": 40,
+    "dummyMaxHp": 100,
+    "dummyMaxStamina": 100,
+    "dummyBaseDamage": 35,
+    "dummyBaseStaminaDamage": 28,
+    "dummyWeaponPen": 1,
+    "dummyArmorDamage": 25,
+    "dummyArmorDurabilityEnabled": true,
+    "dummyArmor1Durability": 75,
+    "dummyArmor2Durability": 125,
+    "dummyArmor3Durability": 260,
     "dummyImpulseScale": 0.9,
     "dummyWholeBodyKnockbackMult": 0.95,
     "dummyImpHead": 1,
@@ -528,30 +526,30 @@ AR (JE) 的出厂默认（`DEFAULT_CONFIG`）：
     "dummyArmorLowerBody": 0,
     "dummyArmorUpperLimb": 0,
     "dummyArmorLowerLimb": 0,
-    "dummyMultHeadHp": 2.75,
-    "dummyMultHeadStam": 1.2,
-    "dummyMultNeckHp": 4,
-    "dummyMultNeckStam": 1.2,
-    "dummyMultUpperBodyHp": 0.95,
-    "dummyMultUpperBodyStam": 1.2,
-    "dummyMultLowerBodyHp": 1.5,
-    "dummyMultLowerBodyStam": 0.75,
-    "dummyMultUpperLimbHp": 0.5,
-    "dummyMultUpperLimbStam": 0.45,
-    "dummyMultLowerLimbHp": 0.55,
-    "dummyMultLowerLimbStam": 1.6,
-    "dummyArmor1HpRed": 0.35,
-    "dummyArmor1StamRed": 0.25,
-    "dummyArmor2HpRed": 0.65,
-    "dummyArmor2StamRed": 0.35,
-    "dummyArmor3HpRed": 0.75,
-    "dummyArmor3StamRed": 0.75,
+    "dummyMultHeadHp": 3,
+    "dummyMultHeadStam": 1.4,
+    "dummyMultNeckHp": 3.3,
+    "dummyMultNeckStam": 1.4,
+    "dummyMultUpperBodyHp": 1,
+    "dummyMultUpperBodyStam": 1,
+    "dummyMultLowerBodyHp": 1.15,
+    "dummyMultLowerBodyStam": 1,
+    "dummyMultUpperLimbHp": 0.55,
+    "dummyMultUpperLimbStam": 0.55,
+    "dummyMultLowerLimbHp": 0.6,
+    "dummyMultLowerLimbStam": 1.65,
+    "dummyArmor1HpRed": 0.55,
+    "dummyArmor1StamRed": 0.1,
+    "dummyArmor2HpRed": 0.72,
+    "dummyArmor2StamRed": 0.15,
+    "dummyArmor3HpRed": 0.85,
+    "dummyArmor3StamRed": 0.25,
     "dummyPidKp": 180,
     "dummyPidKi": 10,
     "dummyPidKd": 21,
     "dummyPelvisSpring": 310,
     "dummyPelvisDamp": 61,
-    "dummyStunBaseMs": 1800,
+    "dummyStunBaseMs": 2400,
     "dummyStunMinMs": 450,
     "dummyStunChainDecay": 0.35,
     "dummyStunExtMs": 250,
@@ -1022,7 +1020,7 @@ raycaster.setFromCamera(rayTarget, camera)
     - 钢靶头部（`targetHead`）：无裂纹深黑金属凹坑 + 周围泛炭黑烟熏晕（`decalHeadSize` / `decalHeadOpacity` / `decalHeadScorch` / `decalHeadScorchRadius`）；
     - 命中余晖圆点：所有材质（含钢靶躯干与头部）的弹孔中心均叠加独立余晖圆点（`AdditiveBlending` + `toneMapped: false`），在 `decalGlowDurationMs` 时长内由初始热色 `decalGlowColorStart` 渐变至余温末色 `decalGlowColorEnd` 并衰减收缩，支持总开关、分材质开关（`decalGlowFloor` / `decalGlowWall` / `decalGlowTarget` / `decalGlowHead`）、时长、尺寸与亮度调节；
     - 命中静态/移动靶标时通过 `hit.object.attach()` 附着到靶标网格，弹孔与余晖圆点随移动靶同步移动。
-  - 靶标命中：`emissive` 闪白（强度 1.6，80ms 恢复）；Hitmarker 显示 120ms（躯干白、爆头红并放大 1.3）；
+  - 靶标命中：钢靶与假人部位受击闪白；Hitmarker（`#hitmarker`）为单层 4 线 X（见第 12 节），由 `hitmarkerEnabled` / `hitmarkerScale` / `hitmarkerKick` 控制开关、尺寸与弹簧外扩力度，钢靶在 Hitmarker 上按 1 级甲显示（不改变其音效判定）；
   - 命中音效：普通与爆头提示音（HUD 侧）采用三层合成并支持连中音高递增（`hitComboPitch`）；表面弹着音（`playSurfaceImpactSound`）与跳弹音（`playRicochetSound`）通过 `AudioListener`（每帧同步相机位置与朝向）+ `PannerNode`（HRTF 3D 点声源 + 距离反比衰减 + 空气高频吸收低通 + 可选声速延迟）直接锚定在 3D 命中点世界坐标播放（不在玩家处播放）；钢靶（躯干/头部通用）轮播 4 份钢板命中实录 `audio/impact_metal_01..04.wav`，墙面与地面轮播 3 份 Sonniss GDC 混凝土/岩石弹着实录 `audio/impact_concrete_01..03.wav`。
   - 受击粒子（`CONFIG.impact.particlesEnabled`）：命中时按 `userData.surface` 在世界空间（layer 0）生成对应粒子爆发，受 `particleScale` 缩放；法线自动对齐至子弹入射侧，按入射角做同角镜面反射 `R = I - 2(I·N)N`，再在 `N → R` 平面内按 `particleDirLerp`（`0` = 纯法线，`1` = 纯同角反射）做等角插值合成主迸发轴，并对穿透受击平面的粒子速度分量反射回表面上方以防斜射时粒子钻入墙体/地面：
     - 地面 / 墙体（`floor` / `wall`）：沿合成方向锥形迸发 6–10 粒灰暗水泥碎屑 + 2–3 粒微弱跳弹火星 + 2–3 团扩散粉尘云（复用 `smokeTextures`）+ 短促接触闪光（`24ms`）；
@@ -1056,8 +1054,12 @@ raycaster.setFromCamera(rayTarget, camera)
 - 移动靶 4 个（两排）：z = -15 与 z = -25，每排 baseX = ±5，左右正弦往复，振幅 3.5m；z=-15 排速度 1.1、反相，z=-25 排速度 1.0、反相。每帧 `x = baseX + sin(t * speed + phase) * amplitude` 并 `group.updateMatrixWorld(true)`，保证移动中命中判定使用当前世界矩阵。
 - 布娃娃假人靶子（3 个）：位于 `(-3.6, 0, -11)`、`(3.6, 0, -11)`、`(0, 0, -18)`，与现有钢靶共存（面板提供 `showSteelTargets` 开关），整体尺寸支持通过 `dummyScale`（`0.5–2.0`）实时缩放（同步缩放刚体、关节枢轴、可视网格、Xbot 与 16 个胶囊碰撞箱并保持靴底贴地）。通过 `importmap` 引入 `cannon-es@0.20.0`，每个假人由 11 块刚体（`pelvis` / `torso` / `head` / `upperArmL/R` / `lowerArmL/R` / `upperLegL/R` / `lowerLegL/R`）与 `PointToPointConstraint` 球铰关节构成，默认呈**双手一前一后错开拳击防守站姿**，支持面板 `dummyUseGlbModel` 开关在**自建程序化战术关节假人**与**全 11 骨骼物理驱动的 `Xbot.glb`** 之间实时切换。
   - **关节旋转限位与肢体自碰撞**：`preStep` 阶段对 10 组人体关节施加基于相对局部欧拉角与惯量归一化的解剖学限位力矩，同时开启非相邻肢体刚体间的 `cannon-es` 自碰撞（`collisionFilterMask = 3` + 关节 `collideConnected = false`），使进入布娃娃倒地时姿态自然且不自穿模。
-  - **全骨骼跟随胶囊碰撞箱（含脖子、手、脚）**：覆盖头、脖子、上半身、下半身、左右大臂/小臂/手、左右大腿/小腿/脚共 16 个略大于肢体的 `THREE.CapsuleGeometry` 碰撞箱注册进 `collidables`；程序化模式下绑定对应刚体局部空间，`Xbot.glb` 模式下每帧直接读取真实骨骼起止点世界坐标与方向同步，确保头、脖子、大臂、小臂、手、脚零错位；面板提供 `dummyShowHitboxes` 线框显隐开关。
-  - **6 部位可调倍率、3 假人独立可保存装备预设与上半身中心冲量转化**：部位细分为 `head` / `neck` / `upperBody` / `lowerBody` / `upperLimb` / `lowerLimb`，各自支持独立 HP/体力伤害倍率、独立 `0/1/2/3` 级护甲（不叠加额外 3D 护甲建模，仅改变对应部位材质颜色，并保留对应部位受击闪烁高光）与独立受击冲量接收倍率；3 个假人各自可独立选择不同装备预设（内置无甲/轻甲/中甲/重甲/半甲及「面板当前配置」），并支持在面板命名保存当前调参为自定义装备预设；另提供**冲量转上半身比例**（`dummyWholeBodyKnockbackMult`），将命中部位实际收到的冲量按该比例直接作用于上半身（`torso`）质心。常态下由 `preStep` 精确惯量归一化 Active Ragdoll PID 维持拳击防守直立站姿，击晕/死亡关闭 PID 进入纯布娃娃倒地。
+  - **全骨骼跟随胶囊碰撞箱（含脖子、手、脚，消除头/颈/胸重叠）**：覆盖头、脖子、上半身、下半身、左右大臂/小臂/手、左右大腿/小腿/脚共 16 个略大于肢体的 `THREE.CapsuleGeometry` 碰撞箱注册进 `collidables`；程序化模式下绑定对应刚体局部空间并收紧 `head` 下缘与 `torso` 上缘以完整暴露独立 `neck` 碰撞箱，`Xbot.glb` 模式下 `torso` 锚定 `mixamorigSpine1 → mixamorigSpine2`、每帧直接读取真实骨骼起止点世界坐标与方向同步，确保头、脖子、大臂、小臂、手、脚零错位且互不遮挡；面板提供 `dummyShowHitboxes` 线框显隐开关。
+  - **6 部位倍率、穿甲与可击碎护甲耐久、随机装备刷新及末端冲量转化**：
+    - 部位细分为 `head` / `neck` / `upperBody` / `lowerBody` / `upperLimb` / `lowerLimb`，各自支持独立 HP/体力伤害倍率、独立 `0/1/2/3` 级护甲（不叠加额外 3D 护甲建模，仅改变对应部位材质颜色，并保留受击闪烁高光）与独立受击冲量接收倍率；
+    - **分级减伤 + 穿甲对抗 + 按部位独立护甲耐久破甲**：1/2/3 级护甲拥有可调基准耐久（默认 `75 / 125 / 260`，按部位乘以系数：头/颈 `0.40`、胸 `1.0`、腹 `0.85`、四肢 `0.70`）与 `dummyArmorDurabilityEnabled` 开关；武器通过 `dummyWeaponPen`（穿甲等级）与 `dummyArmorDamage`（基础破甲耐久伤害）与部位护甲等级对抗——击穿时大幅削弱 HP 减伤并加快磨甲，未击穿时保留全额 HP 减伤且耐力钝伤减伤远低于 HP 减伤；护甲耐久归零瞬间按残余耐久比例线性分摊本发溢出直伤、触发 `isArmorBreak` 破甲音效与 HUD 提示、该部位褪回 0 级无甲材质且头顶对应护甲圆点按耐久衰减至熄灭；
+    - **6 档标准化靶子与死亡随机刷新**：内置 `无甲靶` / `半甲靶` / `轻甲靶` / `中甲靶` / `重甲靶` / `超重甲靶`（100–140 HP / Stamina）及「面板当前配置」，默认场上 3 个假人为「左近半甲 / 右近中甲 / 中远重甲」；假人死亡倒地复位时（非「面板当前配置」下）从全部装备预设中随机抽取一种重新刷新，并支持面板命名保存自定义预设；
+    - **钝伤驱动冲量与末端冲量转化**：物理受击冲量由钝伤动能项（与耐力减伤联动、与 HP 减伤解耦）驱动，避免高甲靶受击纹丝不动；命中末端部位（`head` / `neck` / `upperLimb` / `lowerLimb`）时将大部分冲量（头 `75%`、颈 `65%`、四肢 `60%`）连同 `dummyWholeBodyKnockbackMult` 转化并直接作用于 `torso` 质心，既防止脖子/四肢产生夸张弹簧甩动，又给全身带来扎实大冲击反馈。常态下由 `preStep` 精确惯量归一化 Active Ragdoll PID 维持拳击防守直立站姿，击晕/死亡关闭 PID 进入纯布娃娃倒地。
 - 枪口火光与光源：M4 A2 鸟笼消焰器多瓣交叉星芒（正视 2 层星芒 + 3 片轴向火舌面，程序化 Canvas 纹理，`AdditiveBlending`，`toneMapped: false`），每发随机旋转/缩放/纹理变体并在开镜时略微缩放（`1.0 → 0.72`），持续 `36ms` 非线性衰减（星芒 `k^1.8`、轴向火舌 `k^1.9`）；`muzzleLight` 前移并抬高至 `(0, 0.018, -0.535)`，衰减期色温由白黄 `0xffe4ad` 过渡至深橙 `0xff6a1a`，强度 `k^2` 衰减并带每发随机微抖（`0.85–1.15×`）；每次开火同步喷出 5–7 颗带重力与速度朝向的枪口火星（20 个对象池，挂 `viewmodelRoot`，仅 viewmodel layer）。
 - 地图中央静态展示：`(0, 1.16, -9.5)` 放置 GLB 枪模 clone（旋转 `Y = π/2`，浅灰材质），下方 `(0, 0.5, -9.5)` 为 `0.30 × 1.00 × 0.30` 展示台；隐藏镜片、全息分化、`userData.isVfx` 特效网格（含火光、热辉等）、Sprite 与旋转中心，不参与碰撞。
 - 三层解耦烟雾：64 个 `THREE.Sprite` 对象池改挂 `viewmodelRoot`（脱离 `gun` 后坐力抖动，仅 viewmodel layer），使用 3 张程序化 128×128 絮状云团贴图与缓速旋转；分为枪口冲击烟（每发 2 团、高初速强空气阻力）、抛壳窗热烟（每发 1 团）、以及由 `barrelHeat` 驱动的停火/连发枪口与抛壳窗袅袅余烟。
@@ -1082,10 +1084,14 @@ raycaster.setFromCamera(rayTarget, camera)
   - **42ms 单复音枪机 Foley 层（`audio/m4_bolt_fast_01..02.wav`）**：受 `boltFoleyEnabled` / `boltFoleyVolume` / `boltFoleyDelayMs`（默认 `14ms`）控制；零前摇 42ms 极短金属撞击瞬态（`14ms + 42ms = 56ms`，轻松跟上 800–1080 RPM），严格**单复音截断（Monophonic Voice Steal）**——下一发触发时 6ms 内平滑截断上一发残余机械声，经 `420Hz` 高通并微偏右侧抛壳窗声像（`pan = +0.14`）。
 - **弹壳落地音效（`audio/m4_shell_drop_01..03.wav`）**：在世界空间弹壳与地板/墙体/靶标发生有效碰撞（法向速度 `> 0.35 m/s`，单壳最多触发 3 次且间隔 `> 70ms`）时触发（受 `shotEnabled` / `shotVolume` 控制），轮播 3 条实录采样并提高播速至 `1.08–1.22×` 以贴合 5.56mm 轻量黄铜清脆音色，按撞击法向速度缩放音量，经 `650Hz` 高通与相对相机的世界空间左右声像（`pan ∈ [-0.85, +0.85]`）输出；最大并发 6 个声部（超出时截断最早声部）；若采样尚未解码完成则静默回退至极短程序化双音金属碰撞声。
 - **命中音（Web Audio 三层合成 + 连中升调）**：躯干命中为三层合成（`2200Hz` 带通噪声脆击瞬态 + `420Hz → 140Hz` 钝击底托 + `1950Hz` 确认音头）；爆头命中为三层合成（`3800Hz` 带通金属脆裂瞬态 + `2450Hz / 3680Hz` 非谐波双音叮声 + `680Hz → 220Hz` 冲击底托）。均带 `±3%` 微抖；开启 `hitComboPitch` 时，`0.65s` 内连续命中靶标逐发提升音高（最多 8 层，每层 `+2.5%`）。
-- **表面材质弹着音（`surfaceImpactEnabled`）**：命中 `collidables` 时按 `userData.surface` 触发对应材质声学建模，支持相对相机的世界空间左右声像（`pan ∈ [-0.85, +0.85]`）、距离衰减与可选声速延迟（`impactDistanceDelay`，按 `distance / 343` 秒模拟远近回响，上限 `180ms`），最大并发 8 个活跃声部：
-  - **地面 / 墙体（`floor` / `wall`）**：`1400–2200Hz` 带通噪声瞬态（`35ms`）+ `160Hz → 55Hz` 低频闷响（`45ms`）+ `2800Hz` 高通碎屑尾音（`90ms`），并带 18% 概率极轻跳弹哨音（`2600Hz → 1400Hz`）；
-  - **钢靶躯干（`target`）**：`2800Hz` 带通金属拍击瞬态（`20ms`）+ 3 个非谐波钢板共振模态（`980Hz` / `1640Hz` / `2510Hz`，带 `±4%` 抖动）；
-  - **钢靶头部（`targetHead`）**：`4200Hz` 高频金属瞬态（`22ms`）+ 更高更紧的 3 模态钢板回响（`1480Hz` / `2420Hz` / `3890Hz`）。
+- **表面材质弹着音（`surfaceImpactEnabled`）**：命中 `collidables` 时按命中表面与假人护甲等级区分声学路径，支持 3D HRTF 空间定位、空气高频吸收、距离衰减与可选声速延迟（`impactDistanceDelay`，按 `distance / 343` 秒，上限 `180ms`）；最大并发 8 个活跃声部，**满额采用 Voice Stealing**（12ms 平滑淡出截断最早声部，全自动连发永不哑火）；短时间（`0.22s` 窗口内）连续命中金属时，动态压低前序活跃金属声部尾音并收紧程序化共鸣衰减时长（`0.26s → 0.11s`），保证单点有余韵、扫射颗粒分明：
+  - **钢靶（`target` / `targetHead` 共用同一套 AR500 钢靶混合音色，不做躯干/头部区分）**：
+    - 轮播 4 条紧致裁剪的免版税 AR500 钢靶实录（`audio/impact_metal_01..04.wav`，44.1kHz 单声道 0.42–0.50s，出处见 `audio/CREDITS.md`）作为主体骨架，叠加极短程序化高频拍击瞬态（`4.8–6.2kHz` 噪声脉冲）与 3 个非谐波钢板共鸣模态（`1180Hz` / `1890Hz` / `3120Hz`，带 `±3.5%` 抖动，混比由 `impactMetalRing` 控制）；
+    - 在输出前串联温和 `2600Hz` 陷波（`-3dB`）错位避让 2D `playHitSound` 核心确认频段；大角度跳弹同时触发时自动收敛正面钝击能量（`×0.58`）；采样未解码前静默回退至程序化 AR500 合成。
+  - **假人有甲部位（1–3 级身体/四肢护甲、1–2 级头甲）**：低中频防弹插板闷响（`210Hz → 72Hz` 陶瓷/凯夫拉吸能闷击 + `1100–1600Hz` 硬板拍击 + `3200Hz` 极短微裂纹瞬态，无金属铃声），受 `impactArmorPlateVolume` 控制。
+  - **假人 3 级头甲（仅最高级重甲头盔）**：复用干脆金属采样，经 `520Hz` 高通 + 播速提升至 `1.28–1.38×` + `0.24s` 紧凑门控，叠加头盔高频共振模态（`1920Hz` / `3260Hz`），塑造紧凑厚实的防弹头盔金属“铛”声以突出重甲防护（受 `impactArmorPlateVolume` 控制）。
+  - **地面 / 墙体（`floor` / `wall`）**：轮播 `audio/impact_concrete_01..03.wav`（采样未解码前静默回退至带通噪声瞬态）。
+  - **大角度跳弹（`playRicochetSound`）**：入射角 `>= ricochetMinAngle` 时触发；金属表面（钢靶 / 3 级头甲）强化 `4800Hz` 锐利金属刮擦瞬态并抬高跳弹啸叫（`3400–4500Hz` 起音）与高频反弹泛音（`5600Hz → 2300Hz`），与普通墙面/地面跳弹拉开差异。
 - **独立开关与音量（`CONFIG.audio`）**：
   - `shotEnabled` / `shotVolume`：枪声总开关与总音量；
   - `mainShotEnabled` / `mainShotVolume` / `mainShotLowShelfDb` / `mainShotDelayMs`：主枪声干声层开关、音量倍率、低频架式增益（dB）与延迟（ms）；
@@ -1094,7 +1100,7 @@ raycaster.setFromCamera(rayTarget, camera)
   - `boltFoleyEnabled` / `boltFoleyVolume` / `boltFoleyDelayMs`：枪机运转 Foley 层开关、音量倍率与延迟（ms）；
   - `hitEnabled` / `hitVolume`：普通命中音开关与音量；
   - `headshotEnabled` / `headshotVolume`：爆头音开关与音量（三层同倍率）；
-  - `surfaceImpactEnabled` / `surfaceImpactVolume`：表面材质弹着音开关与总音量（`0–2`）；子分组「弹着材质与单音效音量」提供各材质音量（`impactMetalVolume` / `impactConcreteVolume` / `ricochetVolume`）与各采样独立音量（`impactMetalVol1..4`、`impactConcreteVol1..3`），最终增益按「总音量 × 材质音量 × 单音效音量」叠加；
+  - `surfaceImpactEnabled` / `surfaceImpactVolume`：表面材质弹着音开关与总音量（`0–2`）；子分组「弹着材质与单音效音量」提供钢靶音量与单采样音量（`impactMetalVolume` / `impactMetalVol1..4`）、钢板共鸣混合强度（`impactMetalRing`）、假人护甲插板/头甲音量（`impactArmorPlateVolume`）、混凝土音量与单采样音量（`impactConcreteVolume` / `impactConcreteVol1..3`）及跳弹音量（`ricochetVolume`），最终增益按「总音量 × 材质音量 × 单音效音量」叠加；
   - `impactDistanceDelay` / `hitComboPitch`：弹着声速延迟开关与连中音高递增开关；
   - 开关关闭或音量为 0 时直接不创建对应层音频节点。
 
@@ -1105,7 +1111,14 @@ raycaster.setFromCamera(rayTarget, camera)
 - 动态十字准星：4 条短线，间距
   `gap = 5 + min(accumulatedPitch, 0.5) * 220 + min(hSpeed, 12) * 0.9`（px）；
   开镜时 `opacity = 1 - adsT` 淡出。
-- Hitmarker：中心 X 形短线，躯干白 / 爆头红。
+- Hitmarker（`#hitmarker`）：单层 4 线 X（无外圈双层 X 与彩色发光滤镜，仅保留轻度深色描边投影 `drop-shadow(0 0 1.5px rgba(0, 0, 0, .95))`），颜色与弹簧外扩动画正交解耦：
+  - **颜色**（优先级：击杀 > 3 级甲 > 1/2 级甲 > 无防护）：击杀金色 `#ffd24a`、3 级高额减伤护甲蓝色 `#4fd1ff`、1/2 级护甲（含钢靶 Hitmarker 显示）白色 `#ffffff`、无防护部位（0 级甲）红色 `#ff3b3b`。
+  - **弹簧动画档位**（优先级：击杀 > 爆头 > 无防护 > 护甲；保留 `hmState` 二阶弹簧外扩与 `hitmarkerScale` / `hitmarkerKick`）：
+    - 护甲收敛档（非击杀、非爆头的 1/2/3 级甲）：1/2 级初速 `65` / 3 级初速 `55`、`restSpread = 4.2`、臂长 `5.6`、线宽 `1.9`、时长 `115ms`；
+    - 无防护标准档（0 级甲躯干/四肢）：初速 `105`、`restSpread = 4.8`、臂长 `6.6`、线宽 `2.2`、时长 `130ms`；
+    - 爆头夸张档（非击杀爆头，沿用防护等级配色）：初速 `160`、`restSpread = 5.8`、臂长 `8.4`、线宽 `2.6`、时长 `175ms`；
+    - 击杀最夸张档（任意击杀，金色）：初速 `215`、`restSpread = 6.8`、臂长 `10.2`、线宽 `3.0`、时长 `260ms`。
+  - `#armor-break-badge`（破甲盾牌角标）、`#kill-vignette`（击杀红边）与 `#kill-banner`（TTK/击杀横幅，受 `showKillFeed` 控制）保持独立保留。
 - 屏幕中心空心十字：`#center-cross`，30×30 SVG 加号轮廓（`fill:none`、描边），固定在视口中心，不随 ADS 淡出；开关 `CONFIG.aim.showCenterCross`（默认 true），关闭时 `display:none`。
 - 预测命中点：见 9.1，开关 `showImpactPoint`。
 - 左下状态：`STAND / CROUCH` 与 `HIP / ADS`；第二行末尾的 `#load-status` 显示 `枪模加载 X%`，完成后清空，失败时显示 `枪模加载失败`。
@@ -1118,7 +1131,7 @@ raycaster.setFromCamera(rayTarget, camera)
 
 `new GUI({ title: '手感调参面板 (ESC解锁调节)', width: 320 })`；`maxHeight: 100vh`、纵向滚动；对 `pointerdown / mousedown / click / contextmenu / wheel` 阻止冒泡（**不拦截 mouseup**，否则滑块会黏住）。
 
-七个文件夹，共 **144 个滑块 + 30 个复选框 + 10 个下拉 + 1 个曲线编辑器**：
+七个文件夹，共 **146 个滑块 + 30 个复选框 + 10 个下拉 + 1 个曲线编辑器**：
 
 - 悬浮任意控件时，在鼠标旁显示该控件对应的代码路径（如 `CONFIG.viewmodel.kickZ`）；位移 / 旋转逼近的 a/b/c 显示当前所选函数实际写入的键（如 `CONFIG.viewmodel.envelopeApproachPosF1A`）。
 - 面板顶部内置搜索栏，支持按中文显示名与英文变量名模糊匹配，点击结果或按 Enter 自动展开所属文件夹、滚动定位并高亮目标控件。
@@ -1354,6 +1367,8 @@ raycaster.setFromCamera(rayTarget, camera)
 | `surfaceImpactVolume` | 材质弹着总音量 | 0 | 2 | 0.05 |
 | `impactMetalVolume` | 钢靶总音量 | 0 | 2 | 0.05 |
 | `impactMetalVol1`–`4` | 钢靶音效 #1–#4 音量 | 0 | 2 | 0.05 |
+| `impactMetalRing` | 钢板共鸣混合强度 | 0 | 2 | 0.05 |
+| `impactArmorPlateVolume` | 假人护甲插板音量 | 0 | 2 | 0.05 |
 | `impactConcreteVolume` | 混凝土总音量 | 0 | 2 | 0.05 |
 | `impactConcreteVol1`–`3` | 混凝土音效 #1–#3 音量 | 0 | 2 | 0.05 |
 | `ricochetVolume` | 跳弹音效音量 | 0 | 2 | 0.05 |
@@ -1409,6 +1424,37 @@ raycaster.setFromCamera(rayTarget, camera)
 - `holoFollowsBullet` 未勾选：子弹按权重追全息红点（原逻辑）。
 - `holoFollowsBullet` 勾选：腰射保持原逻辑；开镜弹着点由 `impactFollowScreen` 在枪身枪管（0）与屏幕中心（1）之间混合；`holoBulletFollow` 控制全息准星整体跟随弹着点的权重（0 = 枪身基准，1 = 完全跟随）。
 
+### Dummy（默认折叠）
+
+| 参数 | 名称 | min | max | step |
+| :--- | :--- | :---: | :---: | :---: |
+| `showSteelTargets` | 显示现有钢靶 | — | — | 复选框 |
+| `dummyShowBars` | 显示头顶双血条 | — | — | 复选框 |
+| `dummyUseGlbModel` | 使用 Xbot GLB 模型 | — | — | 复选框 |
+| `dummyShowHitboxes` | 显示胶囊碰撞箱 | — | — | 复选框 |
+| `dummyScale` | 假人尺寸倍率 | 0.5 | 2.0 | 0.05 |
+| `dummy1Preset` / `2` / `3` | 假人 1/2/3 预设 | — | — | 下拉 |
+| `dummyArmorHead`..`LowerLimb` | 6 部位护甲等级 | 0 | 3 | 1 |
+| `dummyMult*Hp` / `Stam` | 6 部位 HP/体力倍率 | 0.2 | 4.0 | 0.05 |
+| `dummyArmorDurabilityEnabled` | 启用护甲耐久与破甲 | — | — | 复选框 |
+| `dummyArmor1/2/3Durability` | 1/2/3 级甲基准耐久 | 20 | 400 | 5 |
+| `dummyArmor1/2/3HpRed` | 1/2/3 级甲生命减伤 | 0 | 0.95 | 0.05 |
+| `dummyArmor1/2/3StamRed` | 1/2/3 级甲体力减伤 | 0 | 0.95 | 0.05 |
+| `dummyImpulseScale` | 全局冲量基准倍率 | 0 | 3.0 | 0.05 |
+| `dummyWholeBodyKnockbackMult` | 冲量转上半身比例 | 0 | 2.0 | 0.05 |
+| `dummyImpHead`..`LowerLimb` | 6 部位冲量接收倍率 | 0 | 3.0 | 0.05 |
+| `dummyMaxHp` / `dummyMaxStamina` | 最大生命 / 体力值 | 30 | 300 | 10 |
+| `dummyBaseDamage` / `dummyBaseStaminaDamage` | 基础生命 / 体力伤害 | 5 | 100 | 1 |
+| `dummyWeaponPen` | 武器穿甲等级 | 0 | 3.5 | 0.1 |
+| `dummyArmorDamage` | 武器破甲耐久伤害 | 5 | 100 | 1 |
+| `dummyPidKp` / `Ki` / `Kd` | PID 刚度 / 积分 / 阻尼 | 20/0/2 | 400/50/80 | 5/1/1 |
+| `dummyPelvisSpring` / `Damp` | 骨盆归位刚度 / 阻尼 | 50/5 | 800/100 | 10/1 |
+| `dummyStunBaseMs` / `MinMs` | 首次 / 最短击晕 (ms) | 400/150 | 4000/1500 | 100/50 |
+| `dummyStunChainDecay` / `HitDecay` | 连续 / 晕中衰减 | 0 | 1.0 / 1.5 | 0.05 |
+| `dummyStunExtMs` | 晕中延长基础 (ms) | 0 | 1500 | 50 |
+| `dummyStaminaRegenDelayMs` | 体力恢复延迟 (ms) | 300 | 5000 | 100 |
+| `dummyStaminaRegenRate` | 体力恢复速率 (/s) | 10 | 200 | 5 |
+
 ---
 
 ## 14. 已知取舍
@@ -1436,7 +1482,7 @@ raycaster.setFromCamera(rayTarget, camera)
 推送前逐项确认，并更新本文件：
 
 1. 行为 / 参数 / 默认值是否与第 2.1 节一致；
-2. 面板滑块数量与范围是否与第 13 节一致（当前 144 滑块 + 30 复选框 + 10 下拉 + 曲线编辑器），六个预设是否与 2.3 节一致；
+2. 面板滑块数量与范围是否与第 13 节一致（当前 146 滑块 + 30 复选框 + 10 下拉 + 曲线编辑器），六个预设是否与 2.3 节一致；
 3. 新增或删除的交互、HUD、场景元素是否写入对应章节；
 4. 预设列表、localStorage key、迁移/合并规则与保存时机是否与第 2.2 / 2.3 节一致；
 5. `AGENTS.md` 的验证项是否仍成立（控制台无报错、canvas 正常、滑块齐全、预设可切换、交互符合本文件）。

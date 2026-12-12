@@ -27,5 +27,17 @@
   - **Source:** https://sonniss.com/gameaudiogdc (Internet Archive mirrors: `sonniss-gdc-2020-game-audio-bundle-normalized` & `sonniss-gdc-2018-game-audio-bundle-normalized`)
   - **License:** Sonniss GDC Royalty-Free License (free for commercial and non-commercial projects, no attribution required; AI/ML training prohibited).
 
-- **`impact_metal_01..04.wav`** (48 kHz, 32-bit float stereo WAV, 0.92–1.61s, 4 steel plate target impact takes)
-  - **Source:** User-provided steel plate impact samples for target hits.
+- **`impact_metal_01.wav`** (44.1 kHz, 16-bit mono PCM, 0.46s, trimmed & 140 Hz high-passed bullet metal hit from `Gamemaster Audio - Bullet Impact Sounds/bullet_impact_metal_heavy_08.wav`)
+  - **Pack:** *Sonniss GDC 2017 Free Game Audio Bundle* — *Gamemaster Audio: Bullet Impact Sounds*
+  - **Source:** https://sonniss.com/gameaudiogdc (Internet Archive mirror: `sonniss-gdc-2017-game-audio-bundle-normalized`)
+  - **License:** Sonniss GDC Royalty-Free License (free for commercial and non-commercial projects, no attribution required; AI/ML training prohibited).
+
+- **`impact_metal_02..03.wav`** (44.1 kHz, 16-bit mono PCM, 0.44s / 0.42s, trimmed & high-passed crisp metal slam/punch transients from `SmartSoundFX - Impacts, Hits & Whooshes/IMPACT METAL Short Slam_03.wav` and `IMPACT METAL Scratchy Short Punch_03.wav`)
+  - **Pack:** *Sonniss GDC 2020 Free Game Audio Bundle* — *SmartSoundFX: Impacts, Hits & Whooshes*
+  - **Source:** https://sonniss.com/gameaudiogdc (Internet Archive mirror: `sonniss-gdc-2020-game-audio-bundle-normalized`)
+  - **License:** Sonniss GDC Royalty-Free License (free for commercial and non-commercial projects, no attribution required; AI/ML training prohibited).
+
+- **`impact_metal_04.wav`** (44.1 kHz, 16-bit mono PCM, 0.50s, trimmed & 220 Hz high-passed steel plate hit from `SoundBits - The Blacksmith/Metal_Plate_Hit_02_06.wav`)
+  - **Pack:** *Sonniss GDC 2017 Free Game Audio Bundle* — *SoundBits: The Blacksmith*
+  - **Source:** https://sonniss.com/gameaudiogdc (Internet Archive mirror: `sonniss-gdc-2017-game-audio-bundle-normalized`)
+  - **License:** Sonniss GDC Royalty-Free License (free for commercial and non-commercial projects, no attribution required; AI/ML training prohibited).
