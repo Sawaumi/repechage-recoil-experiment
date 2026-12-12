@@ -658,6 +658,8 @@ const DEFAULT_CONFIG = {
     impactMetalVol2: 1, // 钢靶音效 #2 音量 0-2
     impactMetalVol3: 1, // 钢靶音效 #3 音量 0-2
     impactMetalVol4: 1, // 钢靶音效 #4 音量 0-2
+    impactMetalRing: 0.65, // 钢板共鸣/程序化混合强度 0-2
+    impactArmorPlateVolume: 1, // 假人护甲插板/头甲表面音量 0-2
     impactConcreteVolume: 0.45, // 墙面/地面混凝土弹着总音量 0-2
     impactConcreteVol1: 1, // 混凝土音效 #1 音量 0-2
     impactConcreteVol2: 0.8, // 混凝土音效 #2 音量 0-2
@@ -7818,10 +7820,10 @@ const IMPACT_CONCRETE_URLS = [
 ];
 // 跳过各采样的前置静音段，保留约 2-4ms 自然起振
 const IMPACT_START_OFFSETS = {
-  'audio/impact_metal_01.wav': 0.018,
-  'audio/impact_metal_02.wav': 0.068,
-  'audio/impact_metal_03.wav': 0.029,
-  'audio/impact_metal_04.wav': 0.004,
+  'audio/impact_metal_01.wav': 0.0,
+  'audio/impact_metal_02.wav': 0.0,
+  'audio/impact_metal_03.wav': 0.0,
+  'audio/impact_metal_04.wav': 0.0,
   'audio/impact_concrete_01.wav': 0.002,
   'audio/impact_concrete_02.wav': 0.0,
   'audio/impact_concrete_03.wav': 0.013
@@ -8392,8 +8394,10 @@ const _impactCamRight = new THREE.Vector3();
 const _impactToPos = new THREE.Vector3();
 let hitComboCount = 0;
 let lastTargetHitTime = -999;
-let activeSurfaceImpactVoices = 0;
+const activeSurfaceImpactVoices = [];
 const MAX_SURFACE_IMPACT_VOICES = 8;
+let lastMetalImpactTime = -999;
+let metalBurstCount = 0;
 let activeHitVoiceGains = [];
 
 function duckShotBus() {
@@ -8686,114 +8690,326 @@ function playTargetFallSound(worldPos) {
   osc.stop(t + 0.105);
 }
 
-function playSurfaceImpactSound(surface, worldPos, distance = 10) {
+function resolveImpactAudioKind(ud, surface) {
+  if (ud && ud.isDummy) {
+    const lv = getDummyArmorLevel(ud.hitZone, ud.dummyEntry);
+    if (lv >= 3 && ud.hitZone === 'head') return 'armorHelmet';
+    if (lv > 0) return 'armorPlate';
+    return 'flesh';
+  }
+  if (surface === 'target' || surface === 'targetHead') return 'steel';
+  return 'concrete';
+}
+
+function retireSurfaceVoice(voice, now, fadeSec = 0.012) {
+  if (!voice || voice.retired) return;
+  voice.retired = true;
+  if (voice.timerId) {
+    clearTimeout(voice.timerId);
+    voice.timerId = null;
+  }
+  const idx = activeSurfaceImpactVoices.indexOf(voice);
+  if (idx !== -1) activeSurfaceImpactVoices.splice(idx, 1);
+
+  try {
+    const g = voice.voiceGain.gain;
+    g.cancelScheduledValues(now);
+    g.setValueAtTime(Math.max(0.0001, g.value), now);
+    g.exponentialRampToValueAtTime(0.0001, now + fadeSec);
+  } catch (_) {}
+
+  const stopAt = now + fadeSec + 0.015;
+  for (const n of voice.stopNodes) {
+    try { n.stop(stopAt); } catch (_) {}
+  }
+  setTimeout(() => {
+    try { voice.voiceGain.disconnect(); } catch (_) {}
+    voice.spatial.dispose();
+  }, Math.round((fadeSec + 0.03) * 1000));
+}
+
+function duckPreviousMetalVoices(now) {
+  for (const v of activeSurfaceImpactVoices) {
+    if (!v.isMetal || v.retired) continue;
+    try {
+      const g = v.voiceGain.gain;
+      const cur = Math.max(0.0001, g.value);
+      g.cancelScheduledValues(now);
+      g.setValueAtTime(cur, now);
+      g.exponentialRampToValueAtTime(Math.max(0.0001, cur * 0.55), now + 0.035);
+    } catch (_) {}
+  }
+}
+
+function pickReadyImpactSample(urlList, isMetal) {
+  const readyUrls = urlList.filter((u) => decodedAudioCache.has(u));
+  if (!readyUrls.length) return null;
+  let chosenUrl;
+  if (isMetal) {
+    chosenUrl = readyUrls[metalImpactVariantCursor % readyUrls.length];
+    metalImpactVariantCursor = (metalImpactVariantCursor + 1) % readyUrls.length;
+  } else {
+    chosenUrl = readyUrls[concreteImpactVariantCursor % readyUrls.length];
+    concreteImpactVariantCursor = (concreteImpactVariantCursor + 1) % readyUrls.length;
+  }
+  return { url: chosenUrl, idx: urlList.indexOf(chosenUrl), buf: decodedAudioCache.get(chosenUrl) };
+}
+
+function spawnNoiseBandpass(dest, startAt, freq, q, gainPeak, dur, stopNodes) {
+  if (!noiseBuffer || gainPeak <= 0.0001) return;
+  const nSrc = audioCtx.createBufferSource();
+  nSrc.buffer = noiseBuffer;
+  const bp = audioCtx.createBiquadFilter();
+  bp.type = 'bandpass';
+  bp.frequency.setValueAtTime(freq, startAt);
+  bp.Q.setValueAtTime(q, startAt);
+  const ng = audioCtx.createGain();
+  ng.gain.setValueAtTime(gainPeak, startAt);
+  ng.gain.exponentialRampToValueAtTime(0.0008, startAt + dur);
+  nSrc.connect(bp);
+  bp.connect(ng);
+  ng.connect(dest);
+  nSrc.start(startAt);
+  nSrc.stop(startAt + dur + 0.01);
+  stopNodes.push(nSrc);
+}
+
+function spawnModalResonators(dest, startAt, freqs, gains, decays, jitter, stopNodes) {
+  for (let i = 0; i < freqs.length; i++) {
+    if (gains[i] <= 0.0001) continue;
+    const osc = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    osc.type = 'sine';
+    const modeJitter = 1 + (Math.random() * 2 - 1) * jitter;
+    osc.frequency.setValueAtTime(freqs[i] * modeJitter, startAt);
+    g.gain.setValueAtTime(gains[i], startAt);
+    g.gain.exponentialRampToValueAtTime(0.0004, startAt + decays[i]);
+    osc.connect(g);
+    g.connect(dest);
+    osc.start(startAt);
+    osc.stop(startAt + decays[i] + 0.015);
+    stopNodes.push(osc);
+  }
+}
+
+function playSurfaceImpactSound(surface, worldPos, distance = 10, opts = {}) {
   if (!audioCtx || !masterGain) return;
   const a = CONFIG.audio;
   if (!a.surfaceImpactEnabled) return;
   const vol = Math.max(0, Math.min(2, a.surfaceImpactVolume ?? 0.85));
   if (vol <= 0) return;
-  if (activeSurfaceImpactVoices >= MAX_SURFACE_IMPACT_VOICES) return;
 
   updateAudioListener();
 
   const t = audioCtx.currentTime;
   const distDelay = a.impactDistanceDelay ? THREE.MathUtils.clamp(distance / 343, 0, 0.18) : 0;
   const startAt = t + distDelay;
-  const isMetal = surface === 'target' || surface === 'targetHead';
-  const matVol = THREE.MathUtils.clamp(
-    isMetal ? (a.impactMetalVolume ?? 1.0) : (a.impactConcreteVolume ?? 1.0),
-    0,
-    2
-  );
+  const kind = (opts && opts.audioKind)
+    || ((surface === 'target' || surface === 'targetHead') ? 'steel' : 'concrete');
+  const isRicochet = !!(opts && opts.isRicochet);
+  const isMetalKind = kind === 'steel' || kind === 'armorHelmet';
+
+  let matVol;
+  if (kind === 'steel') {
+    matVol = THREE.MathUtils.clamp(a.impactMetalVolume ?? 1.0, 0, 2);
+  } else if (kind === 'armorHelmet' || kind === 'armorPlate') {
+    matVol = THREE.MathUtils.clamp(a.impactArmorPlateVolume ?? 1.0, 0, 2);
+  } else {
+    matVol = THREE.MathUtils.clamp(a.impactConcreteVolume ?? 1.0, 0, 2);
+  }
   if (matVol <= 0) return;
+
+  while (activeSurfaceImpactVoices.length >= MAX_SURFACE_IMPACT_VOICES) {
+    retireSurfaceVoice(activeSurfaceImpactVoices[0], t, 0.012);
+  }
+
+  let burstT = 0;
+  if (isMetalKind) {
+    if (startAt - lastMetalImpactTime <= 0.22) {
+      metalBurstCount = Math.min(6, metalBurstCount + 1);
+    } else {
+      metalBurstCount = 0;
+    }
+    lastMetalImpactTime = startAt;
+    burstT = metalBurstCount / 6;
+    if (metalBurstCount > 0) duckPreviousMetalVoices(startAt);
+  }
 
   // 在 3D 命中点创建空间声源节点（不在玩家位置播放）
   const spatial = createWorldPanner(worldPos, distance, startAt);
+  const voiceGain = audioCtx.createGain();
+  voiceGain.gain.setValueAtTime(1.0, startAt);
 
-  activeSurfaceImpactVoices++;
+  // 钢靶与重甲头盔在 2.6kHz 做温和陷波，错位避让 2D playHitSound 确认频段
+  let busInput = voiceGain;
+  if (isMetalKind) {
+    const notch = audioCtx.createBiquadFilter();
+    notch.type = 'peaking';
+    notch.frequency.setValueAtTime(2600, startAt);
+    notch.Q.setValueAtTime(1.4, startAt);
+    notch.gain.setValueAtTime(-3.0, startAt);
+    notch.connect(voiceGain);
+    busInput = notch;
+  }
+  voiceGain.connect(spatial.input);
+
+  const stopNodes = [];
+  const voice = {
+    voiceGain,
+    spatial,
+    stopNodes,
+    isMetal: isMetalKind,
+    retired: false,
+    timerId: null
+  };
+  activeSurfaceImpactVoices.push(voice);
+
   let maxStopAt = startAt + 0.18;
+  const jitter = 1 + (Math.random() * 2 - 1) * 0.04;
+  const ricochetTrim = isRicochet ? 0.58 : 1.0;
 
-  const urlList = isMetal ? IMPACT_METAL_URLS : IMPACT_CONCRETE_URLS;
-  const readyUrls = urlList.filter((u) => decodedAudioCache.has(u));
+  if (kind === 'steel') {
+    const ringAmt = THREE.MathUtils.clamp(a.impactMetalRing ?? 0.65, 0, 2);
+    const pick = pickReadyImpactSample(IMPACT_METAL_URLS, true);
+    if (pick) {
+      const sampleVol = THREE.MathUtils.clamp(a[`impactMetalVol${pick.idx + 1}`] ?? 1.0, 0, 2);
+      const offset = IMPACT_START_OFFSETS[pick.url] ?? 0;
+      const src = audioCtx.createBufferSource();
+      src.buffer = pick.buf;
+      const rate = 0.96 + Math.random() * 0.09;
+      src.playbackRate.setValueAtTime(rate, startAt);
 
-  if (readyUrls.length > 0) {
-    let chosenUrl;
-    if (isMetal) {
-      chosenUrl = readyUrls[metalImpactVariantCursor % readyUrls.length];
-      metalImpactVariantCursor = (metalImpactVariantCursor + 1) % readyUrls.length;
-    } else {
-      chosenUrl = readyUrls[concreteImpactVariantCursor % readyUrls.length];
-      concreteImpactVariantCursor = (concreteImpactVariantCursor + 1) % readyUrls.length;
+      const sg = audioCtx.createGain();
+      const baseLvl = vol * matVol * sampleVol * 1.45 * ricochetTrim;
+      sg.gain.setValueAtTime(baseLvl, startAt);
+      if (metalBurstCount >= 2 && baseLvl > 0.001) {
+        sg.gain.setValueAtTime(baseLvl, startAt + 0.14);
+        sg.gain.exponentialRampToValueAtTime(Math.max(0.0005, baseLvl * 0.08), startAt + 0.34);
+      }
+      src.connect(sg);
+      sg.connect(busInput);
+      const playDur = Math.max(0.05, (pick.buf.duration - offset) / rate);
+      src.start(startAt, offset);
+      stopNodes.push(src);
+      maxStopAt = Math.max(maxStopAt, startAt + playDur);
     }
 
-    const sampleIdx = urlList.indexOf(chosenUrl);
-    const sampleVolKey = isMetal
-      ? `impactMetalVol${sampleIdx + 1}`
-      : `impactConcreteVol${sampleIdx + 1}`;
-    const sampleVol = THREE.MathUtils.clamp(a[sampleVolKey] ?? 1.0, 0, 2);
+    // 超音速铅弹撞钢高频拍击瞬态
+    const slapLevel = (pick ? 0.24 : 0.42) * vol * matVol * (0.45 + 0.55 * ringAmt);
+    spawnNoiseBandpass(busInput, startAt, 5200 * jitter, 1.6, slapLevel, 0.017, stopNodes);
 
-    const buf = decodedAudioCache.get(chosenUrl);
-    const offset = IMPACT_START_OFFSETS[chosenUrl] ?? 0;
-    const src = audioCtx.createBufferSource();
-    src.buffer = buf;
-    const rate = isMetal
-      ? (0.97 + Math.random() * 0.06)
-      : (0.94 + Math.random() * 0.12);
-    src.playbackRate.setValueAtTime(rate, startAt);
+    // 紧致非谐波 AR500 钢板共振模态（连发时动态收紧衰减）
+    const ringDecay = 0.26 - 0.15 * burstT;
+    const effRing = pick ? ringAmt : Math.max(0.7, ringAmt);
+    if (effRing > 0) {
+      const scale = vol * matVol * effRing * ricochetTrim;
+      spawnModalResonators(
+        busInput,
+        startAt,
+        [1180, 1890, 3120],
+        [0.13 * scale, 0.10 * scale, 0.065 * scale],
+        [ringDecay, ringDecay * 0.78, ringDecay * 0.58],
+        0.035,
+        stopNodes
+      );
+      maxStopAt = Math.max(maxStopAt, startAt + ringDecay + 0.02);
+    }
+  } else if (kind === 'armorHelmet') {
+    const pick = pickReadyImpactSample(IMPACT_METAL_URLS, true);
+    if (pick) {
+      const offset = IMPACT_START_OFFSETS[pick.url] ?? 0;
+      const src = audioCtx.createBufferSource();
+      src.buffer = pick.buf;
+      const rate = 1.28 + Math.random() * 0.10;
+      src.playbackRate.setValueAtTime(rate, startAt);
 
-    const gain = audioCtx.createGain();
-    // 钢靶与混凝土采样电平校准（总音量 × 材质音量 × 单音效音量）
-    const baseGain = isMetal ? 1.55 : 1.35;
-    gain.gain.setValueAtTime(vol * matVol * sampleVol * baseGain, startAt);
+      const hp = audioCtx.createBiquadFilter();
+      hp.type = 'highpass';
+      hp.frequency.setValueAtTime(520, startAt);
 
-    src.connect(gain);
-    gain.connect(spatial.input);
+      const hg = audioCtx.createGain();
+      const baseLvl = Math.max(0.0005, vol * matVol * 1.35 * ricochetTrim);
+      hg.gain.setValueAtTime(baseLvl, startAt);
+      hg.gain.setValueAtTime(baseLvl, startAt + 0.055);
+      hg.gain.exponentialRampToValueAtTime(0.0005, startAt + 0.24);
 
-    const playDur = Math.max(0.05, (buf.duration - offset) / rate);
-    src.start(startAt, offset);
-    maxStopAt = startAt + playDur;
+      src.connect(hp);
+      hp.connect(hg);
+      hg.connect(busInput);
+      src.start(startAt, offset);
+      src.stop(startAt + 0.26);
+      stopNodes.push(src);
+      maxStopAt = Math.max(maxStopAt, startAt + 0.26);
+    }
+
+    const scale = vol * matVol * ricochetTrim;
+    spawnNoiseBandpass(busInput, startAt, 4600 * jitter, 1.9, 0.24 * scale, 0.015, stopNodes);
+    spawnModalResonators(
+      busInput,
+      startAt,
+      [1920, 3260],
+      [0.14 * scale, 0.095 * scale],
+      [0.14, 0.095],
+      0.03,
+      stopNodes
+    );
+  } else if (kind === 'armorPlate') {
+    const scale = vol * matVol * ricochetTrim;
+    // 1. 陶瓷/凯夫拉插板低中频闷击
+    const thud = audioCtx.createOscillator();
+    const thudG = audioCtx.createGain();
+    thud.type = 'triangle';
+    thud.frequency.setValueAtTime(210 * jitter, startAt);
+    thud.frequency.exponentialRampToValueAtTime(72 * jitter, startAt + 0.052);
+    thudG.gain.setValueAtTime(0.42 * scale, startAt);
+    thudG.gain.exponentialRampToValueAtTime(0.0008, startAt + 0.06);
+    thud.connect(thudG);
+    thudG.connect(busInput);
+    thud.start(startAt);
+    thud.stop(startAt + 0.07);
+    stopNodes.push(thud);
+
+    // 2. 硬板吸能拍击 + 极短微裂纹瞬态（无金属铃声）
+    spawnNoiseBandpass(busInput, startAt, 1350 * jitter, 1.5, 0.36 * scale, 0.026, stopNodes);
+    spawnNoiseBandpass(busInput, startAt, 3200 * jitter, 2.0, 0.18 * scale, 0.014, stopNodes);
+    maxStopAt = Math.max(maxStopAt, startAt + 0.085);
   } else {
-    // 采样尚未解码完成时的轻量程序化回退（同样定位在 3D 命中点）
-    const jitter = 1 + (Math.random() * 2 - 1) * 0.04;
-    if (noiseBuffer) {
-      const nSrc = audioCtx.createBufferSource();
-      nSrc.buffer = noiseBuffer;
-      const bp = audioCtx.createBiquadFilter();
-      bp.type = 'bandpass';
-      bp.frequency.setValueAtTime((isMetal ? 3000 : 1500) * jitter, startAt);
-      bp.Q.setValueAtTime(isMetal ? 2.2 : 1.4, startAt);
-      const ng = audioCtx.createGain();
-      ng.gain.setValueAtTime(0.35 * vol, startAt);
-      ng.gain.exponentialRampToValueAtTime(0.001, startAt + 0.04);
-      nSrc.connect(bp);
-      bp.connect(ng);
-      ng.connect(spatial.input);
-      nSrc.start(startAt);
-      nSrc.stop(startAt + 0.05);
-    }
-    if (isMetal) {
-      const osc = audioCtx.createOscillator();
-      const g = audioCtx.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(1150 * jitter, startAt);
-      g.gain.setValueAtTime(0.25 * vol, startAt);
-      g.gain.exponentialRampToValueAtTime(0.0005, startAt + 0.22);
-      osc.connect(g);
-      g.connect(spatial.input);
-      osc.start(startAt);
-      osc.stop(startAt + 0.24);
-      maxStopAt = startAt + 0.24;
+    const pick = pickReadyImpactSample(IMPACT_CONCRETE_URLS, false);
+    if (pick) {
+      const sampleVol = THREE.MathUtils.clamp(a[`impactConcreteVol${pick.idx + 1}`] ?? 1.0, 0, 2);
+      const offset = IMPACT_START_OFFSETS[pick.url] ?? 0;
+      const src = audioCtx.createBufferSource();
+      src.buffer = pick.buf;
+      const rate = 0.94 + Math.random() * 0.12;
+      src.playbackRate.setValueAtTime(rate, startAt);
+
+      const gain = audioCtx.createGain();
+      gain.gain.setValueAtTime(vol * matVol * sampleVol * 1.35, startAt);
+      src.connect(gain);
+      gain.connect(busInput);
+
+      const playDur = Math.max(0.05, (pick.buf.duration - offset) / rate);
+      src.start(startAt, offset);
+      stopNodes.push(src);
+      maxStopAt = startAt + playDur;
+    } else {
+      spawnNoiseBandpass(busInput, startAt, 1500 * jitter, 1.4, 0.35 * vol, 0.04, stopNodes);
     }
   }
 
   const releaseMs = Math.max(40, (maxStopAt - audioCtx.currentTime) * 1000 + 60);
-  setTimeout(() => {
-    activeSurfaceImpactVoices = Math.max(0, activeSurfaceImpactVoices - 1);
+  voice.timerId = setTimeout(() => {
+    voice.timerId = null;
+    if (voice.retired) return;
+    voice.retired = true;
+    const idx = activeSurfaceImpactVoices.indexOf(voice);
+    if (idx !== -1) activeSurfaceImpactVoices.splice(idx, 1);
+    try { voiceGain.disconnect(); } catch (_) {}
     spatial.dispose();
   }, releaseMs);
 }
 
-function playRicochetSound(worldPos, distance = 10) {
+function playRicochetSound(worldPos, distance = 10, opts = {}) {
   if (!audioCtx || !masterGain) return;
   const a = CONFIG.audio;
   if (!a.surfaceImpactEnabled) return;
@@ -8809,24 +9025,25 @@ function playRicochetSound(worldPos, distance = 10) {
   const distDelay = a.impactDistanceDelay ? THREE.MathUtils.clamp(distance / 343, 0, 0.18) : 0;
   const startAt = t + distDelay;
   const gainScale = vol * ricVol * 1.4;
+  const isMetal = !!(opts && opts.isMetal);
 
   const spatial = createWorldPanner(worldPos, distance, startAt);
   const bus = spatial.input;
 
   const jitter = 0.9 + Math.random() * 0.22;
-  const dur = 0.26 + Math.random() * 0.1;
+  const dur = (isMetal ? 0.24 : 0.26) + Math.random() * 0.1;
 
-  // 1. 擦碰金属瞬态
+  // 1. 擦碰瞬态（金属表面更锐利高频）
   if (noiseBuffer) {
     const nSrc = audioCtx.createBufferSource();
     nSrc.buffer = noiseBuffer;
     const bp = audioCtx.createBiquadFilter();
     bp.type = 'bandpass';
-    bp.frequency.setValueAtTime(3600 * jitter, startAt);
-    bp.Q.setValueAtTime(3.2, startAt);
+    bp.frequency.setValueAtTime((isMetal ? 4800 : 3600) * jitter, startAt);
+    bp.Q.setValueAtTime(isMetal ? 3.8 : 3.2, startAt);
     const ng = audioCtx.createGain();
-    ng.gain.setValueAtTime(0.24 * gainScale, startAt);
-    ng.gain.exponentialRampToValueAtTime(0.001, startAt + 0.032);
+    ng.gain.setValueAtTime((isMetal ? 0.31 : 0.24) * gainScale, startAt);
+    ng.gain.exponentialRampToValueAtTime(0.001, startAt + (isMetal ? 0.026 : 0.032));
     nSrc.connect(bp);
     bp.connect(ng);
     ng.connect(bus);
@@ -8835,8 +9052,8 @@ function playRicochetSound(worldPos, distance = 10) {
   }
 
   // 2. 标志性跳弹啸叫（高频下扫 + 弹头翻滚颤音）
-  const startFreq = (2700 + Math.random() * 900) * jitter;
-  const endFreq = (680 + Math.random() * 340) * jitter;
+  const startFreq = ((isMetal ? 3400 : 2700) + Math.random() * (isMetal ? 1100 : 900)) * jitter;
+  const endFreq = ((isMetal ? 900 : 680) + Math.random() * (isMetal ? 450 : 340)) * jitter;
 
   const whine = audioCtx.createOscillator();
   const whine2 = audioCtx.createOscillator();
@@ -8850,22 +9067,22 @@ function playRicochetSound(worldPos, distance = 10) {
   whine.frequency.exponentialRampToValueAtTime(endFreq, startAt + dur);
 
   whine2.type = 'sine';
-  whine2.frequency.setValueAtTime(startFreq * 1.48, startAt);
+  whine2.frequency.setValueAtTime(startFreq * (isMetal ? 1.56 : 1.48), startAt);
   whine2.frequency.exponentialRampToValueAtTime(endFreq * 1.25, startAt + dur * 0.85);
 
   lfo.type = 'sine';
-  lfo.frequency.setValueAtTime(28 + Math.random() * 14, startAt);
-  lfoGain.gain.setValueAtTime(95, startAt);
+  lfo.frequency.setValueAtTime((isMetal ? 34 : 28) + Math.random() * 14, startAt);
+  lfoGain.gain.setValueAtTime(isMetal ? 115 : 95, startAt);
   lfo.connect(lfoGain);
   lfoGain.connect(whine.frequency);
 
   bp.type = 'bandpass';
   bp.frequency.setValueAtTime(startFreq * 0.95, startAt);
   bp.frequency.exponentialRampToValueAtTime(endFreq * 1.1, startAt + dur);
-  bp.Q.setValueAtTime(4.5, startAt);
+  bp.Q.setValueAtTime(isMetal ? 5.2 : 4.5, startAt);
 
   wg.gain.setValueAtTime(0.001, startAt);
-  wg.gain.linearRampToValueAtTime(0.22 * gainScale, startAt + 0.012);
+  wg.gain.linearRampToValueAtTime((isMetal ? 0.25 : 0.22) * gainScale, startAt + 0.01);
   wg.gain.exponentialRampToValueAtTime(0.0005, startAt + dur);
 
   whine.connect(bp);
@@ -8884,9 +9101,9 @@ function playRicochetSound(worldPos, distance = 10) {
   const ping = audioCtx.createOscillator();
   const pg = audioCtx.createGain();
   ping.type = 'sine';
-  ping.frequency.setValueAtTime(4600 * jitter, startAt);
-  ping.frequency.exponentialRampToValueAtTime(1750 * jitter, startAt + 0.13);
-  pg.gain.setValueAtTime(0.11 * gainScale, startAt);
+  ping.frequency.setValueAtTime((isMetal ? 5600 : 4600) * jitter, startAt);
+  ping.frequency.exponentialRampToValueAtTime((isMetal ? 2300 : 1750) * jitter, startAt + 0.13);
+  pg.gain.setValueAtTime((isMetal ? 0.16 : 0.11) * gainScale, startAt);
   pg.gain.exponentialRampToValueAtTime(0.0005, startAt + 0.14);
   ping.connect(pg);
   pg.connect(bus);
@@ -9559,6 +9776,8 @@ fImpactAudio.add(CONFIG.audio, 'impactMetalVol1', 0, 2, 0.05).name('钢靶音效
 fImpactAudio.add(CONFIG.audio, 'impactMetalVol2', 0, 2, 0.05).name('钢靶音效 #2 音量');
 fImpactAudio.add(CONFIG.audio, 'impactMetalVol3', 0, 2, 0.05).name('钢靶音效 #3 音量');
 fImpactAudio.add(CONFIG.audio, 'impactMetalVol4', 0, 2, 0.05).name('钢靶音效 #4 音量');
+fImpactAudio.add(CONFIG.audio, 'impactMetalRing', 0, 2, 0.05).name('钢板共鸣混合强度');
+fImpactAudio.add(CONFIG.audio, 'impactArmorPlateVolume', 0, 2, 0.05).name('假人护甲插板音量');
 fImpactAudio.add(CONFIG.audio, 'impactConcreteVolume', 0, 2, 0.05).name('混凝土总音量');
 fImpactAudio.add(CONFIG.audio, 'impactConcreteVol1', 0, 2, 0.05).name('混凝土音效 #1 音量');
 fImpactAudio.add(CONFIG.audio, 'impactConcreteVol2', 0, 2, 0.05).name('混凝土音效 #2 音量');
@@ -10682,9 +10901,12 @@ function hitscan() {
   const minRicAngle = THREE.MathUtils.clamp(CONFIG.impact.ricochetMinAngle ?? 60, 30, 85);
   const isRicochet = !!CONFIG.impact.ricochetEnabled && incidentDeg >= minRicAngle;
 
-  playSurfaceImpactSound(surface, hit.point, hit.distance);
+  const audioKind = resolveImpactAudioKind(ud, surface);
+  playSurfaceImpactSound(surface, hit.point, hit.distance, { audioKind, isRicochet });
   if (isRicochet) {
-    playRicochetSound(hit.point, hit.distance);
+    playRicochetSound(hit.point, hit.distance, {
+      isMetal: audioKind === 'steel' || audioKind === 'armorHelmet'
+    });
   }
 
   if (ud && ud.isTarget) {
@@ -10737,7 +10959,10 @@ function hitscan() {
       const ricUd = ricHit.object.userData;
       const ricSurface = (ricUd && ricUd.surface) || 'wall';
       spawnImpactVfx(ricHit.point, ricNormal, _ricDir, ricSurface);
-      playSurfaceImpactSound(ricSurface, ricHit.point, hit.distance + ricHit.distance);
+      const ricAudioKind = resolveImpactAudioKind(ricUd, ricSurface);
+      playSurfaceImpactSound(ricSurface, ricHit.point, hit.distance + ricHit.distance, {
+        audioKind: ricAudioKind
+      });
 
       if (ricUd && ricUd.isTarget) {
         const isHead = !!ricUd.isHead;
