@@ -630,32 +630,32 @@ const DEFAULT_CONFIG = {
     shotEnabled: true, // 枪声总开关
     shotVolume: 1, // 枪声总音量倍率 0-1
     mainShotEnabled: true, // 主枪声层开关
-    mainShotVolume: 0.35, // 主枪声层音量倍率 0-2
+    mainShotVolume: 1, // 主枪声层音量倍率 0-2
     mainShotLowShelfDb: 5.5, // 主枪声低频架式增益 (dB)
     mainShotDelayMs: 0, // 主枪声层延迟 (ms)
     tailEnabled: true, // 自然空间尾音层开关
-    tailVolume: 0.7, // 自然尾音层音量倍率 0-2
+    tailVolume: 1.4, // 自然尾音层音量倍率 0-2
     tailDelayMs: 14, // 自然尾音层延迟 (ms)
     subPunchEnabled: true, // 低频胸腔冲击层开关
-    subPunchVolume: 0.3, // 低频冲击层音量倍率 0-2
+    subPunchVolume: 0.7, // 低频冲击层音量倍率 0-2
     subPunchDelayMs: 45, // 低频冲击层延迟 (ms)
     boltFoleyEnabled: true, // 枪机运转 Foley 层开关
-    boltFoleyVolume: 1, // 枪机 Foley 音量倍率 0-2
+    boltFoleyVolume: 1.35, // 枪机 Foley 音量倍率 0-2
     boltFoleyDelayMs: 14, // 枪机 Foley 延迟 (ms)
     hitEnabled: true, // 普通命中音开关
-    hitVolume: 0.85, // 普通命中音音量倍率 0-1.5
+    hitVolume: 0.5, // 普通命中音音量倍率 0-1.5
     headshotEnabled: true, // 爆头音开关
-    headshotVolume: 1, // 爆头音音量倍率 0-1.5
+    headshotVolume: 0.75, // 爆头音音量倍率 0-1.5
     surfaceImpactEnabled: true, // 表面材质弹着音开关
     surfaceImpactVolume: 1, // 材质弹着总音量倍率 0-2
-    impactMetalVolume: 2, // 钢靶金属弹着总音量 0-2
+    impactMetalVolume: 0.9, // 钢靶金属弹着总音量 0-2
     impactMetalVol1: 1, // 钢靶音效 #1 音量 0-2
     impactMetalVol2: 1, // 钢靶音效 #2 音量 0-2
     impactMetalVol3: 1, // 钢靶音效 #3 音量 0-2
     impactMetalVol4: 1, // 钢靶音效 #4 音量 0-2
     impactMetalRing: 0.65, // 钢板共鸣/程序化混合强度 0-2
-    impactArmorPlateVolume: 1, // 假人护甲插板/头甲表面音量 0-2
-    impactConcreteVolume: 0.45, // 墙面/地面混凝土弹着总音量 0-2
+    impactArmorPlateVolume: 0.8, // 假人护甲插板/头甲表面音量 0-2
+    impactConcreteVolume: 0.6, // 墙面/地面混凝土弹着总音量 0-2
     impactConcreteVol1: 1, // 混凝土音效 #1 音量 0-2
     impactConcreteVol2: 0.8, // 混凝土音效 #2 音量 0-2
     impactConcreteVol3: 0, // 混凝土音效 #3 音量 0-2
@@ -667,7 +667,7 @@ const DEFAULT_CONFIG = {
     stunSoundEnabled: true, // 假人击晕音开关
     stunSoundVolume: 0.85, // 假人击晕音量 0-1.5
     armorSoundEnabled: true, // 护甲/破甲音开关
-    armorSoundVolume: 0.9, // 护甲/破甲音量 0-1.5
+    armorSoundVolume: 0.65, // 护甲/破甲音量 0-1.5
     hitDuckingEnabled: true, // 命中时枪声微避让开关
     hitDuckingAmount: 0.3 // 命中枪声微避让深度 0-0.6
   },
@@ -711,7 +711,7 @@ const DEFAULT_CONFIG = {
     targetBodyWidth: 0.85, // 靶子躯干宽度倍率
     targetBodyHeight: 0.8, // 靶子躯干高度倍率
     targetHeadSize: 0.85, // 靶子头部尺寸倍率
-    movingTargetSlowMult: 0.6, // 移动靶命中后减速倍率 (0=刹停, 1=不减速)
+    movingTargetSlowMult: 0.45, // 移动靶命中后减速倍率 (0=刹停, 1=不减速)
     movingTargetSlowMs: 200, // 移动靶命中后 lingering 减速持续时长 (ms)
     decalGlowEnabled: true, // 弹孔命中余晖圆点开关
     decalGlowFloor: false, // 地面命中余晖开关
@@ -739,7 +739,7 @@ const DEFAULT_CONFIG = {
     decalHeadScorchRadius: 1, // 钢靶头部周围炭黑扩散半径
     hitmarkerEnabled: true, // 动态 Hitmarker 开关
     hitmarkerScale: 1, // Hitmarker 尺寸倍率 0.6-1.8
-    hitmarkerKick: 1, // Hitmarker 弹射力度 0-2.0
+    hitmarkerKick: 1.65, // Hitmarker 弹射力度 0-2.0
     targetCombatEnabled: true, // 靶标血量与击倒开关
     targetInfiniteHp: true, // 钢靶无限血量（不倒下，仅受击倾倒回正）
     targetMaxHp: 100, // 靶标血量 30-300
@@ -1191,18 +1191,22 @@ function buildFactoryPresets() {
         },
         "audio": {
           "soundPack": "sonniss_hk416",
-          "mainShotVolume": 1,
           "tailVolume": 1,
           "tailDelayMs": 0,
           "subPunchVolume": 1,
           "subPunchDelayMs": 0,
+          "boltFoleyVolume": 1,
           "boltFoleyDelayMs": 24,
+          "hitVolume": 0.85,
+          "headshotVolume": 1,
           "surfaceImpactVolume": 0.85,
           "impactMetalVolume": 1,
+          "impactArmorPlateVolume": 1,
           "impactConcreteVolume": 1,
           "impactConcreteVol2": 1,
           "impactConcreteVol3": 1,
-          "ricochetVolume": 1
+          "ricochetVolume": 1,
+          "armorSoundVolume": 0.9
         },
         "impact": {
           "particleScale": 1,
@@ -1247,6 +1251,7 @@ function buildFactoryPresets() {
           "decalTargetScorch": 1,
           "decalTargetScorchRadius": 1,
           "decalHeadSize": 0.1,
+          "hitmarkerKick": 1,
           "targetInfiniteHp": false
         },
         "dummy": {
@@ -1529,18 +1534,22 @@ function buildFactoryPresets() {
         },
         "audio": {
           "soundPack": "sonniss_hk416",
-          "mainShotVolume": 1,
           "tailVolume": 1,
           "tailDelayMs": 0,
           "subPunchVolume": 1,
           "subPunchDelayMs": 0,
+          "boltFoleyVolume": 1,
           "boltFoleyDelayMs": 24,
+          "hitVolume": 0.85,
+          "headshotVolume": 1,
           "surfaceImpactVolume": 0.85,
           "impactMetalVolume": 1,
+          "impactArmorPlateVolume": 1,
           "impactConcreteVolume": 1,
           "impactConcreteVol2": 1,
           "impactConcreteVol3": 1,
-          "ricochetVolume": 1
+          "ricochetVolume": 1,
+          "armorSoundVolume": 0.9
         },
         "impact": {
           "particleScale": 1,
@@ -1585,6 +1594,7 @@ function buildFactoryPresets() {
           "decalTargetScorch": 1,
           "decalTargetScorchRadius": 1,
           "decalHeadSize": 0.1,
+          "hitmarkerKick": 1,
           "targetInfiniteHp": false
         },
         "dummy": {
@@ -1862,18 +1872,22 @@ function buildFactoryPresets() {
         },
         "audio": {
           "soundPack": "sonniss_hk416",
-          "mainShotVolume": 1,
           "tailVolume": 1,
           "tailDelayMs": 0,
           "subPunchVolume": 1,
           "subPunchDelayMs": 0,
+          "boltFoleyVolume": 1,
           "boltFoleyDelayMs": 24,
+          "hitVolume": 0.85,
+          "headshotVolume": 1,
           "surfaceImpactVolume": 0.85,
           "impactMetalVolume": 1,
+          "impactArmorPlateVolume": 1,
           "impactConcreteVolume": 1,
           "impactConcreteVol2": 1,
           "impactConcreteVol3": 1,
-          "ricochetVolume": 1
+          "ricochetVolume": 1,
+          "armorSoundVolume": 0.9
         },
         "impact": {
           "particleScale": 1,
@@ -1918,6 +1932,7 @@ function buildFactoryPresets() {
           "decalTargetScorch": 1,
           "decalTargetScorchRadius": 1,
           "decalHeadSize": 0.1,
+          "hitmarkerKick": 1,
           "targetInfiniteHp": false
         },
         "dummy": {
@@ -2165,18 +2180,22 @@ function buildFactoryPresets() {
         },
         "audio": {
           "soundPack": "sonniss_hk416",
-          "mainShotVolume": 1,
           "tailVolume": 1,
           "tailDelayMs": 0,
           "subPunchVolume": 1,
           "subPunchDelayMs": 0,
+          "boltFoleyVolume": 1,
           "boltFoleyDelayMs": 24,
+          "hitVolume": 0.85,
+          "headshotVolume": 1,
           "surfaceImpactVolume": 0.85,
           "impactMetalVolume": 1,
+          "impactArmorPlateVolume": 1,
           "impactConcreteVolume": 1,
           "impactConcreteVol2": 1,
           "impactConcreteVol3": 1,
-          "ricochetVolume": 1
+          "ricochetVolume": 1,
+          "armorSoundVolume": 0.9
         },
         "impact": {
           "particleScale": 1,
@@ -2221,6 +2240,7 @@ function buildFactoryPresets() {
           "decalTargetScorch": 1,
           "decalTargetScorchRadius": 1,
           "decalHeadSize": 0.1,
+          "hitmarkerKick": 1,
           "targetInfiniteHp": false
         },
         "dummy": {
@@ -2498,18 +2518,22 @@ function buildFactoryPresets() {
         },
         "audio": {
           "soundPack": "sonniss_hk416",
-          "mainShotVolume": 1,
           "tailVolume": 1,
           "tailDelayMs": 0,
           "subPunchVolume": 1,
           "subPunchDelayMs": 0,
+          "boltFoleyVolume": 1,
           "boltFoleyDelayMs": 24,
+          "hitVolume": 0.85,
+          "headshotVolume": 1,
           "surfaceImpactVolume": 0.85,
           "impactMetalVolume": 1,
+          "impactArmorPlateVolume": 1,
           "impactConcreteVolume": 1,
           "impactConcreteVol2": 1,
           "impactConcreteVol3": 1,
-          "ricochetVolume": 1
+          "ricochetVolume": 1,
+          "armorSoundVolume": 0.9
         },
         "impact": {
           "particleScale": 1,
@@ -2554,6 +2578,7 @@ function buildFactoryPresets() {
           "decalTargetScorch": 1,
           "decalTargetScorchRadius": 1,
           "decalHeadSize": 0.1,
+          "hitmarkerKick": 1,
           "targetInfiniteHp": false
         },
         "dummy": {
