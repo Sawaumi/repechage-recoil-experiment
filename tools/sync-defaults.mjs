@@ -5,7 +5,7 @@
  * 用法：
  *   1. 在本地开发页面（localhost / 127.0.0.1）点 “Export All Presets”，
  *      全部预设 JSON 会复制到剪贴板。
- *   2. 运行 `node tools/sync-defaults.mjs`（默认读剪贴板）。
+ *   2. 运行 `node tools/sync-defaults.mjs`（优先读取下载目录，指定文件请用 --file）。
  *      也可以 `--file presets.json` 或 `--stdin`。
  *   3. 脚本会更新 index.html 的 DEFAULT_CONFIG / FACTORY_PRESETS，
  *      以及 guidelines/defaults.md 的 2.1 默认 JSON 与 2.3 预设覆盖表。
@@ -17,6 +17,7 @@
  *   --help         显示帮助
  */
 import fs from 'node:fs';
+import { isDeepStrictEqual } from 'node:util';
 import os from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
@@ -515,6 +516,10 @@ function main() {
   if (!labels.includes(baseLabel)) throw new Error(`BASE_PRESET “${baseLabel}” 不在 PRESET_LABELS 中`);
   const currentPresets = evaluateCurrentPresets(defaultConfig, factoryText, deepAssignText);
   const bundle = parseBundle(readInput(opts), baseLabel);
+  if (!bundle.single && !isDeepStrictEqual(Object.keys(bundle.presets).sort(), [...labels].sort())) {
+    throw new Error('全部预设的名称或数量与 PRESET_LABELS 不一致，请重新下载完整预设。');
+  }
+  if (opts.file) console.log('读取文件：' + opts.file);
   if (bundle.single) {
     console.log(`检测到单个预设 JSON：将写入 DEFAULT_CONFIG（${baseLabel}），其余预设保持不变。`);
     console.log('要同步全部预设，请在页面点 “Download All Presets” 或 “Export All Presets”。');
@@ -539,6 +544,17 @@ function main() {
 
   const newConfigBlock = formatConfigBlock(newDefault, comments);
   const newFactoryText = formatFactoryPresets(labels, baseLabel, newDefault, synced);
+  // 比较原始输入与最终生成的预设，防止校验或生成过程静默丢弃字段值。
+  const rebuilt = evaluateCurrentPresets(newDefault, newFactoryText, deepAssignText);
+  for (const [label, source] of Object.entries(bundle.presets)) {
+    if (!isDeepStrictEqual(source, rebuilt[label])) {
+      throw new Error(label + ' 与生成结果不同，请检查类型、枚举、曲线及嵌套参数。');
+    }
+    if (opts.check && !isDeepStrictEqual(source, currentPresets[label])) {
+      throw new Error(label + ' 与源码实际预设不一致。');
+    }
+  }
+  console.log('已逐项核对 ' + Object.keys(bundle.presets).length + ' 套预设。');
 
   // 吃掉 DEFAULT_CONFIG 结尾原有的一个或多个分号，避免重复同步时累积 “;;”。
   let afterConfig = configBraceEnd + 1;

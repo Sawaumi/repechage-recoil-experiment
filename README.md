@@ -33,10 +33,10 @@ python -m http.server 8000
 - **实时保存**：切换预设或修改任意控件会立即存回当前预设；仅本地开发（`localhost` / `127.0.0.1`）持久化到 `localStorage`，线上 Pages 刷新回出厂值。`Reset Preset` 只重置当前预设。
 - **导入 / 导出**：**Import All Presets** 优先读剪贴板（失败时弹框粘贴）并覆盖六套预设。`localStorage` 按浏览器与端口隔离，跨环境请用导出/导入交接。
 - **写回源码默认值**（推送前）：
-  1. 在本地页面点 **Download All Presets**（下载 `repechage-presets-<timestamp>.json`）或 **Export All Presets**（复制剪贴板）。
+  1. 在实际调参的浏览器标签页点 **Download All Presets**，在下载记录中确认文件名和完成状态。新建的隔离浏览器即使访问同一网址也可能只有出厂值。
   2. 运行 `node tools/sync-defaults.mjs`（默认读 Downloads 最新导出，找不到时读剪贴板；支持 `--file` / `--downloads` / `--clipboard` / `--stdin` / `--dry-run` / `--check`）。
   3. 脚本同步更新 `index.html` 的 `DEFAULT_CONFIG` / `FACTORY_PRESETS` 与 `guidelines/defaults.md` §2.1 / §2.3，保留行尾注释且重复运行幂等。
-  4. `git diff` 确认后提交。
+  4. 推送前用同一个文件执行 `node tools/sync-defaults.mjs --file "<下载文件路径>" --check`，逐项核对六套源码配置与下载内容，确认 `git diff` 后提交。多份下载并存时，写入和检查都显式传入同一个 `--file`。
 
 ## 部署与 Git 工作流
 
