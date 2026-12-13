@@ -8,7 +8,7 @@
  *   2. 运行 `node tools/sync-defaults.mjs`（默认读剪贴板）。
  *      也可以 `--file presets.json` 或 `--stdin`。
  *   3. 脚本会更新 index.html 的 DEFAULT_CONFIG / FACTORY_PRESETS，
- *      以及 guidelines/design.md 的 2.1 默认 JSON 与 2.3 预设覆盖表。
+ *      以及 guidelines/defaults.md 的 2.1 默认 JSON 与 2.3 预设覆盖表。
  *
  * 其他参数：
  *   --root <dir>   指定仓库根目录（用于测试）
@@ -389,19 +389,19 @@ function buildPresetTable(diff, baseLabel) {
 
 function updateDesignDefaultJson(md, config) {
   const heading = md.indexOf('### 2.1 默认配置');
-  if (heading < 0) throw new Error('design.md 中找不到 “### 2.1 默认配置”');
+  if (heading < 0) throw new Error('defaults.md 中找不到 “### 2.1 默认配置”');
   const jsonStart = md.indexOf('```json', heading);
-  if (jsonStart < 0) throw new Error('design.md 2.1 中找不到 json 代码块');
+  if (jsonStart < 0) throw new Error('defaults.md 2.1 中找不到 json 代码块');
   const contentStart = md.indexOf('\n', jsonStart) + 1;
   const contentEnd = md.indexOf('```', contentStart);
-  if (contentEnd < 0) throw new Error('design.md 2.1 json 代码块未闭合');
+  if (contentEnd < 0) throw new Error('defaults.md 2.1 json 代码块未闭合');
   const json = JSON.stringify(config, null, 2);
   return md.slice(0, contentStart) + json + '\n' + md.slice(contentEnd);
 }
 
 function updatePresetTables(md, diffs, baseLabel) {
   const heading = md.indexOf('### 2.3 手感预设');
-  if (heading < 0) throw new Error('design.md 中找不到 “### 2.3 手感预设”');
+  if (heading < 0) throw new Error('defaults.md 中找不到 “### 2.3 手感预设”');
   let sectionEnd = md.indexOf('\n---', heading);
   if (sectionEnd < 0) sectionEnd = md.length;
   let section = md.slice(heading, sectionEnd);
@@ -455,7 +455,7 @@ function main() {
   }
 
   const indexPath = path.join(opts.root, 'index.html');
-  const designPath = path.join(opts.root, 'guidelines', 'design.md');
+  const designPath = path.join(opts.root, 'guidelines', 'defaults.md');
   let html = fs.readFileSync(indexPath, 'utf8');
   let md = fs.readFileSync(designPath, 'utf8');
   const eolHtml = html.includes('\r\n') ? '\r\n' : '\n';
@@ -533,7 +533,7 @@ function main() {
 
   if (opts.check) {
     if (changedHtml || changedMd) {
-      console.error('默认值未同步：index.html / design.md 与浏览器导出数据不一致。');
+      console.error('默认值未同步：index.html / defaults.md 与浏览器导出数据不一致。');
       console.error('请运行 `node tools/sync-defaults.mjs` 写入后再推送。');
       process.exit(1);
     }
@@ -543,7 +543,7 @@ function main() {
 
   if (opts.dryRun) {
     console.log(changedHtml ? 'index.html 会更新。' : 'index.html 无变化。');
-    console.log(changedMd ? 'design.md 会更新。' : 'design.md 无变化。');
+    console.log(changedMd ? 'defaults.md 会更新。' : 'defaults.md 无变化。');
     return;
   }
 
@@ -553,7 +553,7 @@ function main() {
   console.log('同步完成：');
   console.log(`- DEFAULT_CONFIG ← ${bundle.presets[baseLabel] ? `浏览器 ${baseLabel}` : '当前值'}`);
   console.log(`- FACTORY_PRESETS：${labels.length} 个预设（其余相对 ${baseLabel} 存差异）`);
-  console.log(`- design.md 2.1 / 2.3：${changedMd ? '已更新' : '无变化'}`);
+  console.log(`- defaults.md 2.1 / 2.3：${changedMd ? '已更新' : '无变化'}`);
   console.log(`- index.html：${changedHtml ? '已更新' : '无变化'}`);
   console.log('请用 `git diff` 检查后再推送。');
 }

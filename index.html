@@ -393,6 +393,7 @@ import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 /* =====================================================================
    1. 全局配置（唯一数据源）
    ===================================================================== */
+// ==== SECTION: 配置默认值 DEFAULT_CONFIG / 预设 ====
 const DEFAULT_CONFIG = {
   move: {
     walkSpeed: 6.5, // m/s
@@ -7906,6 +7907,7 @@ const centerOffsetSpringY = new TimedSpring();
    ===================================================================== */
 const SHOT_DRY_URL = 'audio/m4_556_dry.wav';
 const SHOT_TAIL_URL = 'audio/m4_556_tail.wav';
+// ==== SECTION: 音频资源、声部与开火/命中/弹着音效 ====
 const BOLT_FOLEY_URLS = [
   'audio/m4_bolt_fast_01.wav',
   'audio/m4_bolt_fast_02.wav'
@@ -9424,6 +9426,7 @@ function playRicochetSound(worldPos, distance = 10, opts = {}) {
    7. 状态
    ===================================================================== */
 const keys = Object.create(null);
+// ==== SECTION: Viewmodel 逼近/尾段状态与输入状态 ====
 const velocity = new THREE.Vector2();   // x -> world x, y -> world z
 
 let locked = false;
@@ -9489,6 +9492,7 @@ const hitmarkerEl = document.getElementById('hitmarker');
 const armorBreakBadgeEl = document.getElementById('armor-break-badge');
 const killVignetteEl = document.getElementById('kill-vignette');
 const killBannerEl = document.getElementById('kill-banner');
+// ==== SECTION: 命中标记 / 击杀横幅 / Toast ====
 const hmArms = [
   document.getElementById('hm-a1'),
   document.getElementById('hm-a2'),
@@ -9762,6 +9766,7 @@ document.addEventListener('pointerlockerror', () => {
 /* =====================================================================
    9. 调参面板
    ===================================================================== */
+// ==== SECTION: 调参面板 lil-gui 构建 ====
 const gui = new GUI({ title: '手感调参面板 (ESC解锁调节)', width: 320 });
 gui.domElement.style.maxHeight = '100vh';
 gui.domElement.style.overflowY = 'auto';
@@ -10317,6 +10322,7 @@ fDecal.add(CONFIG.impact, 'decalHeadScorchRadius', 0.4, 2.0, 0.05).name('钢靶�
 fDecal.close();
 fImpact.close();
 
+// ==== SECTION: 预设切换 / 导入导出 / 面板按钮 ====
 function deepAssign(target, source) {
   for (const key of Object.keys(source)) {
     const sv = source[key];
@@ -11003,6 +11009,7 @@ function drawCurveCanvas(canvas, key, color) {
 /* =====================================================================
    10. Hitscan / 命中反馈
    ===================================================================== */
+// ==== SECTION: 瞄准射线 / 散布 / Hitscan / 全息跟随 ====
 const raycaster = new THREE.Raycaster();
 raycaster.far = 120;
 const centerOffsetNDC = new THREE.Vector2(0, 0); // 屏幕中心 + viewmodel 驱动偏移
@@ -11437,6 +11444,7 @@ function updateHoloReticle() {
    ===================================================================== */
 // 后坐力曲线：横轴为连续开火时间 (ms)，纵轴为倍率（标准值 1）。
 // 关键帧之间使用单调三次 Hermite 插值，曲线平滑且不过冲。
+// ==== SECTION: 后坐曲线采样 / 包络逼近函数 ====
 function curveTangents(points) {
   const n = points.length;
   const m = new Array(n).fill(0);
@@ -11566,6 +11574,7 @@ function updateApproachDebug() {
   if (approachDebugEl.style.display !== 'block') approachDebugEl.style.display = 'block';
 }
 
+// ==== SECTION: 开火 fireShot / 后坐开关 / 枪模尾段 ====
 function fireShot() {
   // 短停后重新开火：把上一轮相机后坐烘焙成新基准，清空旧二段回正状态。
   // 之后停火触发的二段回正只覆盖本次连发，不再和上一轮叠加。
@@ -11903,6 +11912,7 @@ function updateViewmodelTails(dt) {
   driftRoll = rotDrifts[2];
 }
 
+// ==== SECTION: 主循环 update(dt) ====
 function update(dt) {
   applyTargetDimensions();
   updateMovingTargets(dt);
