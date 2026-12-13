@@ -141,6 +141,9 @@ function parseBundle(raw, baseLabel) {
   if (data.kind && data.kind !== 'repechage-presets') {
     throw new Error(`未知文件类型：${data.kind}`);
   }
+  if (data.kind === 'repechage-presets' && data.version !== 1) {
+    throw new Error(`不支持的预设版本：${data.version}`);
+  }
   if (data.presets && typeof data.presets === 'object' && !Array.isArray(data.presets)) {
     return { presets: data.presets, active: data.active, single: false };
   }
@@ -308,6 +311,27 @@ function mergePreset(target, source) {
 }
 
 function sanitizePreset(source, template) {
+  const differences = [];
+  function compareShape(value, schema, prefix = '') {
+    if (!isPlainObject(schema)) return;
+    if (!isPlainObject(value)) {
+      differences.push(`${prefix || '(root)'} 应为对象`);
+      return;
+    }
+    for (const key of Object.keys(value)) {
+      if (!Object.hasOwn(schema, key)) differences.push(`${prefix}${prefix ? '.' : ''}${key} 未在源码配置定义`);
+    }
+    for (const [key, expected] of Object.entries(schema)) {
+      if (!Object.hasOwn(value, key)) differences.push(`${prefix}${prefix ? '.' : ''}${key} 缺失`);
+      else if (isPlainObject(expected)) compareShape(value[key], expected, `${prefix}${prefix ? '.' : ''}${key}`);
+    }
+  }
+  compareShape(source, template);
+  if (differences.length) {
+    const shown = differences.slice(0, 12).join('；');
+    const rest = differences.length > 12 ? `；另有 ${differences.length - 12} 项` : '';
+    throw new Error(`预设字段与源码配置结构不一致：${shown}${rest}。请检查新增调参项及浏览器导出。`);
+  }
   const out = structuredClone(template);
   mergePreset(out, source);
   return out;
@@ -500,6 +524,9 @@ function main() {
   for (const label of labels) {
     const template = currentPresets[label] || defaultConfig;
     const source = bundle.presets[label];
+    if (Object.hasOwn(bundle.presets, label) && (!source || typeof source !== 'object' || Array.isArray(source))) {
+      throw new Error(`预设 “${label}” 必须是配置对象`);
+    }
     synced[label] = source ? sanitizePreset(source, template) : structuredClone(template);
   }
   const newDefault = synced[baseLabel];
