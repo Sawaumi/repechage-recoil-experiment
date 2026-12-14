@@ -437,11 +437,11 @@ export function initUi({
   fCodHit.add(CONFIG.impact, 'killFovPulse', 0, 1.5, 0.05).name('击杀 FOV 脉冲 (°)');
   fCodHit.add(CONFIG.impact, 'showKillFeed').name('靶场 TTK/击杀提示');
   fCodHit.close();
-  const fDummy = gui.addFolder('Dummy (布娃娃假人)');
+  const fDummy = gui.addFolder('Dummy (主动人偶)');
   fDummy.add(CONFIG.dummy, 'showSteelTargets').name('显示现有钢靶').onChange(steel.setSteelTargetsVisible);
   fDummy.add(CONFIG.dummy, 'dummyShowBars').name('显示头顶血条与分块状态');
   fDummy.add(CONFIG.dummy, 'dummyUseGlbModel').name('使用 Xbot GLB 模型').onChange(ragdoll.applyDummyVisualMode);
-  fDummy.add(CONFIG.dummy, 'dummyShowHitboxes').name('显示胶囊碰撞箱').onChange(ragdoll.applyDummyHitboxVisuals);
+  fDummy.add(CONFIG.dummy, 'dummyShowHitboxes').name('显示分区碰撞箱').onChange(ragdoll.applyDummyHitboxVisuals);
   fDummy.add(CONFIG.dummy, 'dummyScale', 0.5, 2.0, 0.05).name('假人尺寸倍率').onChange(ragdoll.applyDummyScale);
   const fDummyLoadouts = fDummy.addFolder('假人装备预设 (Loadouts)');
   const dummyLoadoutOpts = ragdoll.getDummyLoadoutOptions();
@@ -551,7 +551,7 @@ export function initUi({
   fDummy.add(CONFIG.dummy, 'dummyPidKd', 2, 80, 1).name('PID 阻尼 Kd');
   const fBalance = fDummy.addFolder('主动平衡');
   fBalance.add(CONFIG.dummy, 'dummyStrongAssist').name('强辅助 · 多方向撑停');
-  fBalance.add(CONFIG.dummy, 'dummyPoolThreshold', 0.2, 4, 0.05).name('连击迈步阈值 (m/s)');
+  fBalance.add(CONFIG.dummy, 'dummyPoolThreshold', 0.2, 4, 0.05).name('受击迈步阈值 (m/s)');
   fBalance.add(CONFIG.dummy, 'dummyPoolDrainMs', 80, 800, 10).name('冲量池排空 (ms)');
   fBalance.add(CONFIG.dummy, 'dummyKnockdownSpeed', 0.5, 5, 0.05).name('冲量击倒阈值 (m/s)');
   fBalance.add(CONFIG.dummy, 'dummyRiseMs', 800, 2600, 50).name('倒地后起身 (ms)');

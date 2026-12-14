@@ -65,9 +65,9 @@ function drainDummyPool(d, dt, cfg) {
   }
 }
 
-function recordImpact(d, dir, dv, speed, cfg) {
+function recordImpact(d, dir, dv, speed, cfg, block, point) {
   // 只累计实际施加的水平冲量。快速同向连击可击倒，反向冲量相抵。
-  d.push.multiplyScalar(Math.exp(-d.hitAge / 0.095));
+  d.push.multiplyScalar(Math.exp(-d.hitAge / 0.23));
   d.push.x += dir.x * dv;
   d.push.z += dir.z * dv;
   // 迈步池按水平速度变化累积，击倒仍使用上面的短时冲量。
@@ -85,21 +85,60 @@ function recordImpact(d, dir, dv, speed, cfg) {
     .addScaledVector(dir, speed * cfg.dummyHitTravel)
     .clampLength(0, 0.42 * d.parts.pelvis.group.scale.x);
   d.hitAge = 0;
+
+  // 命中点相对胸骨的水平力臂决定转肩方向。每一发保留自己的相位，连击不重播前一发。
+  const chest = d.parts.torso.body.position;
+  const scale = d.parts.pelvis.group.scale.x;
+  const x = ((point?.x ?? chest.x) - chest.x) / scale;
+  const z = ((point?.z ?? chest.z) - chest.z) / scale;
+  const side = block.endsWith('L') ? -1 : block.endsWith('R') ? 1 : 0;
+  d.reactions.push({
+    age: 0, x: dir.x, z: dir.z, power: Math.min(1.35, dv * 1.2),
+    yaw: THREE.MathUtils.clamp((z * dir.x - x * dir.z) / 0.18, -1, 1),
+    head: block === 'head' || block === 'neck', gut: block === 'pelvis',
+    arm: /Arm|hand/.test(block) ? side : 0, leg: /Leg|foot/.test(block) ? side : 0
+  });
+  if (d.reactions.length > 10) d.reactions.shift();
 }
 
-function checkKnockdown(d, speed, cfg) {
+function checkKnockdown(d, cfg, capacity) {
   const canTopple = d.state === 'alive' || (d.state === 'recovering' && d.recoverTimer >= 0.68 * d.riseDuration);
-  if (canTopple && speed > 0 && cfg.dummyStrongAssist && d.poolHits >= 2 && d.push.length() >= cfg.dummyKnockdownSpeed) {
-    // 与耗尽体力的击晕分开，后续伤害判定仍可立即转入击晕或死亡。
-    d.state = 'knocked';
-    d.downTime = 0;
-    d.pidGainScale = 0;
-    d.balance = d.rise = null;
-    d.hitAge = Infinity;
-    d.push.set(0, 0, 0);
-    clearDummyPool(d);
-    if (d.stance !== 'stand') setDummyStance(d);
+  const threshold = cfg.dummyKnockdownSpeed * (0.78 + 0.22 * d.stamina / capacity);
+  return canTopple && d.hitAge === 0 && d.push.length() >= threshold;
+}
+
+// ==== SECTION: 分部位冲击、转肩与卸载伤腿 ====
+function sampleReaction(d, a, dt) {
+  const smooth = THREE.MathUtils.smoothstep;
+  let pitch = 0, roll = 0, yaw = 0, nod = 0, dip = 0, unload = 0, left = 0, right = 0;
+  for (let i = d.reactions.length - 1; i >= 0; i--) {
+    const r = d.reactions[i];
+    r.age += dt;
+    if (r.age >= 0.46) {
+      d.reactions.splice(i, 1);
+      continue;
+    }
+    const kick = r.power * smooth(r.age, 0, 0.055) * (1 - smooth(r.age, 0.065, 0.25));
+    const catchUp = r.power * smooth(r.age, 0.055, 0.17) * (1 - smooth(r.age, 0.18, 0.46));
+    const lever = r.leg ? 0.3 : r.gut ? 0.52 : 1;
+    pitch += r.z * kick * 0.19 * lever + catchUp * (r.gut ? 0.26 : 0.038);
+    roll -= (r.x * lever * 0.21 + r.arm * 0.085) * kick;
+    yaw += r.yaw * (0.28 * kick - 0.08 * catchUp);
+    nod += (r.head ? r.z * 0.32 : -r.z * 0.09) * kick + 0.085 * catchUp;
+    dip += (r.leg ? 0.104 : r.gut ? 0.055 : 0.018) * catchUp;
+    unload += r.leg * catchUp;
+    if (r.arm < 0) left += kick;
+    if (r.arm > 0) right += kick;
   }
+  const limit = THREE.MathUtils.clamp;
+  a.kickPitch = limit(pitch, -0.28, 0.37);
+  a.kickRoll = limit(roll, -0.28, 0.28);
+  a.yaw = limit(yaw, -0.46, 0.46);
+  a.nod = limit(nod, -0.38, 0.38);
+  a.dip = Math.min(0.14, dip);
+  a.unload = limit(unload, -1, 1);
+  a.armL = Math.min(1.2, left);
+  a.armR = Math.min(1.2, right);
 }
 
 function dummyHitEnvelope(age, cfg) {
@@ -211,25 +250,18 @@ function updateDummyBalance(d, dt, cfg, { groundedParts, groundLoad, material })
     rear = Math.min(rear, foot.position.z - extent);
     front = Math.max(front, foot.position.z + extent);
   }
-  if (d.state === 'knocked') {
-    a.phase = 'fallen';
-    return false;
-  }
-  // 单发只给冲量。快速连击启动迎力，后续命中只更新方向和保持时间。
-  if (d.poolAge === 0 && d.rapidImpact) {
+  sampleReaction(d, a, dt);
+  // 先顺力，后反压。大小冲击都响应，连击时只重新定向，不反复重置前摇。
+  if (d.hitAge <= dt) {
     const charge = d.pool.length() / cfg.dummyPoolThreshold;
     if (a.sinceImpact > 0.25 && a.brace < 0.01) a.guardAge = 0;
-    a.incoming.copy(d.pool).normalize().multiplyScalar(-Math.min(0.55 * charge, 0.1 + 0.45 * charge, 1));
+    const resistance = d.rapidImpact ? Math.min(1, 0.52 * charge) : Math.min(0.46, 0.42 * charge);
+    a.incoming.copy(d.pool).normalize().multiplyScalar(-resistance);
     a.sinceImpact = 0;
-  } else if (d.hitAge <= dt) {
-    // 孤立冲击或反向抵消时，平滑撤掉残余迎力。
-    a.incoming.set(0, 0, 0);
-    a.guardAge = 0;
-    a.sinceImpact = Infinity;
   }
   a.sinceImpact += dt;
   if (Number.isFinite(a.sinceImpact)) a.guardAge += dt;
-  const attack = THREE.MathUtils.smoothstep(a.guardAge, 0.035, 0.10);
+  const attack = THREE.MathUtils.smoothstep(a.guardAge, 0.065, 0.165);
   const fade = THREE.MathUtils.smoothstep(a.sinceImpact, 0.08, 0.08 + cfg.dummyHitRecoveryMs * 0.001);
   const response = 1 - Math.exp(-dt * 18);
   a.counter.multiplyScalar(1 - response).addScaledVector(a.incoming, (1 - fade) * attack * response);
@@ -327,12 +359,13 @@ function updateRiseSupports(d) {
   const support = side => d.destroyed.has('lowerArm' + side) ? 0 : d.destroyed.has('hand' + side) ? 0.6 : 1;
   const left = support('L'), right = support('R');
   d.rise.arms = left + right;
-  d.rise.shift = right - left;
+  d.rise.shift = right - left || (d.rise.arms ? 0.55 * d.rise.lead : 0);
 }
 
 function captureRiseStance(d) {
   const pelvis = d.parts.pelvis;
   d.rise = {
+    ...d.rise,
     hip: pelvis.stanceOffset.clone(), rotation: pelvis.stanceQuat.clone(),
     legs: new Map(d.partList.filter(p => p.zone === 'lowerLimb' && !d.destroyed.has(p.name))
       .map(p => [p, p.stanceQuat.clone()]))
@@ -342,12 +375,22 @@ function captureRiseStance(d) {
 
 function beginDummyRise(d, cfg, releaseDummyBrace) {
   releaseDummyBrace(d);
+  // 胸部正面朝天为仰卧，朝地为俯卧。侧卧按贴地侧决定先用哪只手。
+  const chest = d.parts.torso.body;
+  const facing = _balancePos.set(0, 0, 1).applyQuaternion(chest.quaternion).y;
+  const right = _balancePos.set(1, 0, 0).applyQuaternion(chest.quaternion).y;
+  d.rise = {
+    back: facing > 0.38, side: Math.abs(facing) <= 0.38,
+    lead: right < 0 ? 1 : -1,
+    origin: new THREE.Vector3().copy(d.parts.pelvis.body.position),
+    from: new Map(d.partList.map(p => [p, new THREE.Quaternion().copy(p.body.quaternion)]))
+  };
   d.fall = d.balance = null;
   d.state = 'recovering';
   d.recoverTimer = d.pidGainScale = 0;
   d.riseDuration = cfg.dummyRiseMs / 1000;
   d.restX = d.parts.pelvis.body.position.x;
-  d.restZ = d.parts.pelvis.body.position.z;
+  d.restZ = d.parts.pelvis.body.position.z + (d.rise.back ? 0.22 : -0.07) * d.parts.pelvis.group.scale.x;
   d.stagger = 0;
   d.hitAge = Infinity;
   d.push.set(0, 0, 0);
@@ -357,6 +400,27 @@ function beginDummyRise(d, cfg, releaseDummyBrace) {
   captureRiseStance(d);
 }
 
+// 先在落地点撑起躯干，随后把重量移到脚底。仰卧时先坐起，双手撑在身后。
+function aimRiseBase(d, press, scale) {
+  const base = d.rise;
+  const hip = d.parts.pelvis;
+  const low = d.stance === 'sit' ? 0.13 : base.back ? 0.17 : base.arms ? 0.30 : 0.37;
+  const reach = base.back ? -0.52 : base.side ? 0.32 : 0.64;
+  _balancePos.copy(base.origin);
+  _balancePos.y = low * scale;
+  _balancePos.x += base.shift * 0.085 * scale;
+  hip.stanceOffset.lerp(_balancePos, press);
+  hip.stanceQuat.slerp(_balanceQuat.setFromAxisAngle(dummyPitchAxis, reach), press);
+  for (const [p] of base.legs) {
+    if (d.stance === 'sit') continue;
+    const lead = p.name.endsWith('R') === (base.lead > 0);
+    const thigh = base.back ? -1.93 : lead ? -1.22 : -0.82;
+    const shin = base.back ? (lead ? 0.95 : 1.27) : (lead ? 1.28 : 1.76);
+    const pitch = p.name.startsWith('upperLeg') ? thigh : p.name.startsWith('lowerLeg') ? shin : base.back ? 0 : 1.16;
+    p.stanceQuat.slerp(_balanceQuat.setFromAxisAngle(dummyPitchAxis, pitch), press);
+  }
+}
+
 function aimRiseArm(d, p, press) {
   const side = p.name.slice(-1);
   const sign = side === 'L' ? -1 : 1;
@@ -364,9 +428,10 @@ function aimRiseArm(d, p, press) {
   // 缺手时以前臂支撑，缺前臂时先屈肩收残肢。单侧可用时向健侧移重。
   const elbow = d.destroyed.has('hand' + side);
   const tuck = d.destroyed.has('lowerArm' + side);
-  const pitch = tuck ? -0.8 : upper ? 0.08 : elbow ? -0.54 : -0.24;
+  const behind = d.rise.back;
+  const pitch = tuck ? -0.8 : upper ? (behind ? 0.61 : 0.21) : elbow ? -0.73 : behind ? 0.18 : -0.45;
   _balanceQuat.setFromAxisAngle(dummyPitchAxis, pitch);
-  _balanceInv.setFromAxisAngle(balanceRollAxis, sign * (tuck ? 0.08 : 0.26));
+  _balanceInv.setFromAxisAngle(balanceRollAxis, sign * (tuck ? 0.08 : behind ? 0.42 : 0.27));
   p.stanceQuat.slerp(_balanceQuat.premultiply(_balanceInv), press);
 }
 
@@ -376,7 +441,7 @@ function startGuardStep(a, side, scale) {
   a.elapsed = 0;
   a.swing = side;
   a.support = side === 'L' ? 'R' : 'L';
-  // 单次冲击仍用大跨步撑停。连续受力时缩短步幅，保留清晰的换脚动作。
+  // 连续受力时缩短步幅，保留清晰的换脚动作。
   const stride = a.steps === 0 ? 0.18 : a.steps === 1 ? 0.32 - 0.18 * a.pressure : 0.14 - 0.045 * a.pressure;
   a.goal.copy(a.feet[side]).addScaledVector(a.direction, stride * scale);
   // 横移时避免交叉脚。限制两脚跨度，使支撑腿仍能伸向地面。
@@ -388,18 +453,21 @@ function startGuardStep(a, side, scale) {
 
 function advanceGuard(d, a, dt, cfg, scale) {
   a.elapsed += dt;
-  const smooth = THREE.MathUtils.smoothstep;
   const charge = d.pool.length() / cfg.dummyPoolThreshold;
-  const triggered = d.poolAge === 0 && d.rapidImpact && charge >= 1;
+  const heavy = d.push.length() >= 0.46 * cfg.dummyKnockdownSpeed;
+  const triggered = d.poolAge === 0 && (d.rapidImpact || heavy) && charge >= 1;
   if (triggered) {
-    a.pressure = Math.min(1, charge - 1);
+    a.pressure = Math.min(1, Math.max(0, charge - 1));
     a.lastStepHit = 0;
     a.direction.copy(d.pool).normalize();
     if (a.phase === 'stand') {
       a.steps = 0;
-      // 侧向先打开同侧脚，纵向先收后方脚，再由另一脚跨出撑停。
+      // 纵向先收落后脚，侧向先开同侧脚。已撑到最大足距时改收另一只脚。
       const lateral = Math.abs(a.direction.x) > 0.42;
-      const first = lateral ? (a.direction.x > 0 ? 'R' : 'L') : (a.direction.z > 0 ? 'R' : 'L');
+      const spread = a.feet.R.x - a.feet.L.x;
+      const right = lateral ? (a.direction.x > 0) !== (spread > 0.43 * scale)
+        : (a.feet.R.z - a.feet.L.z) * a.direction.z < 0;
+      const first = right ? 'R' : 'L';
       startGuardStep(a, first, scale);
     }
   }
@@ -450,16 +518,20 @@ function updateAssistedPose(d, a, dt, cfg, scale) {
   d.restZ = (left.z + right.z) * 0.5 - 0.024 * scale;
   const pelvis = d.parts.pelvis, torso = d.parts.torso;
   const progress = rising ? d.recoverTimer / d.riseDuration : 1;
-  const crouch = 1 - smooth(progress, 0.38, 0.92);
-  const press = rising ? 1 - smooth(progress, 0.39, 0.68) : 0;
+  const crouch = 1 - smooth(progress, 0.48, 0.96);
+  const press = 1 - smooth(progress, 0.27, 0.62);
+  const gather = 1 - smooth(progress, 0, 0.31);
   const weightShift = (a.swing === 'L' ? 1 : -1) * arc;
   const landing = a.swing ? Math.sin(Math.PI * smooth(a.elapsed, swingDuration - 0.06, swingDuration + 0.065)) : 0;
-  const hipY = 0.91 - 0.32 * crouch - 0.035 * arc - 0.035 * landing - 0.075 * a.brace - 0.025 * d.stagger;
+  d.breath += dt * (2.1 + 1.9 * a.brace);
+  const breath = Math.sin(d.breath);
+  const hipY = 0.903 - 0.32 * crouch - 0.035 * arc - 0.035 * landing - 0.065 * a.brace
+    - 0.025 * d.stagger - a.dip + 0.003 * breath;
   const hit = dummyRecoilEnvelope(d.hitAge, cfg);
-  const hipX = d.restX + (0.042 * weightShift + 0.055 * a.counter.x) * scale + 0.16 * hit * d.hitOffset.x;
-  const hipZ = d.restZ + (0.055 * a.counter.z - 0.16 * crouch) * scale + 0.16 * hit * d.hitOffset.z;
+  const hipX = d.restX + (0.042 * weightShift + 0.047 * a.counter.x - 0.075 * a.unload) * scale + 0.38 * hit * d.hitOffset.x;
+  const hipZ = d.restZ + (0.044 * a.counter.z - 0.16 * crouch) * scale + 0.38 * hit * d.hitOffset.z;
   pelvis.stanceOffset.set(hipX, hipY * scale, hipZ);
-  pelvis.stanceQuat.identity();
+  pelvis.stanceQuat.setFromAxisAngle(balanceYawAxis, 0.28 * a.yaw);
   if (d.stance === 'stand') {
     for (const side of balanceSides) {
       const pos = side === 'L' ? left : right;
@@ -483,41 +555,48 @@ function updateAssistedPose(d, a, dt, cfg, scale) {
     pelvis.stanceQuat.copy(base.rotation);
     for (const [part, rotation] of base.legs) part.stanceQuat.copy(rotation);
   }
-  if (press) {
-    // 先把膝收至身下，手或前臂着地后再推起。无可用前臂时靠卷腹和膝髋支撑。
-    const base = d.rise;
-    const low = d.stance === 'sit' ? 0.12 : base.arms ? 0.30 : 0.43;
-    pelvis.stanceOffset.y = THREE.MathUtils.lerp(pelvis.stanceOffset.y, low * scale, press);
-    pelvis.stanceOffset.x += base.shift * 0.075 * press * scale;
-    pelvis.stanceQuat.slerp(_balanceQuat.setFromAxisAngle(dummyPitchAxis, 0.66), press);
-    for (const [p] of base.legs) {
-      const pitch = p.name.startsWith('upperLeg') ? -0.88 : p.name.startsWith('lowerLeg') ? 1.32 : 1.05;
-      p.stanceQuat.slerp(_balanceQuat.setFromAxisAngle(dummyPitchAxis, pitch), press);
-    }
+  if (press) aimRiseBase(d, press, scale);
+  if (gather) {
+    pelvis.stanceOffset.lerp(d.rise.origin, gather);
+    pelvis.stanceQuat.slerp(d.rise.from.get(pelvis), gather);
   }
 
   // 短促的受击晃动独立叠加到抵抗姿态上，连续受击也保留每次的反冲。
-  const pitch = 0.48 * crouch + 0.75 * press + a.counter.z * 0.48 + hit * d.hitOffset.z * 0.55;
-  const tilt = -d.armBias - d.lean - a.counter.x * 0.39 - hit * d.hitOffset.x * 0.43
-    - (press ? d.rise.shift * press * 0.22 : 0);
+  const pushPitch = press ? d.rise.back ? -0.88 : d.rise.side ? 0.26 : 0.61 : 0;
+  const pitch = 0.085 + 0.014 * breath + 0.40 * crouch + pushPitch * press
+    + a.counter.z * 0.33 + hit * d.hitOffset.z * 0.54 + a.kickPitch;
+  const tilt = -d.armBias - d.lean - a.counter.x * 0.31 - hit * d.hitOffset.x * 0.43 + a.kickRoll
+    - (press ? d.rise.shift * press * (d.rise.side ? 0.72 : 0.33) : 0);
   torso.stanceQuat.setFromAxisAngle(dummyPitchAxis, pitch);
   _balanceQuat.setFromAxisAngle(balanceRollAxis, tilt);
   torso.stanceQuat.premultiply(_balanceQuat);
+  torso.stanceQuat.premultiply(_balanceQuat.setFromAxisAngle(balanceYawAxis, 0.105 + a.yaw));
   for (const p of d.partList) {
     if (!p.parentPart || d.destroyed.has(p.name)) continue;
     if (p !== torso && p.zone !== 'lowerLimb') {
       p.stanceQuat.copy(torso.stanceQuat).multiply(p.targetQuat);
       if (!rising && p.name === 'head') {
-        p.stanceQuat.slerp(p.targetQuat, 0.38);
+        p.stanceQuat.slerp(p.targetQuat, 0.51);
+        p.stanceQuat.premultiply(_balanceQuat.setFromAxisAngle(dummyPitchAxis, 0.044 + a.nod));
       } else if (!rising && p.zone === 'upperLimb') {
         const side = p.name.endsWith('L') ? -1 : 1;
         const swing = side * weightShift * a.direction.z;
-        const elbow = p.name.startsWith('upperArm') ? 0 : 0.13 * a.brace;
+        const struck = side < 0 ? a.armL : a.armR;
+        const elbow = p.name.startsWith('upperArm') ? -0.32 * struck
+          : 0.20 * a.brace + 0.36 * struck + 0.033 * Math.sin(d.breath + side);
         p.stanceQuat.premultiply(_balanceQuat.setFromAxisAngle(dummyPitchAxis, -0.24 * swing - elbow));
-        p.stanceQuat.premultiply(_balanceQuat.setFromAxisAngle(balanceRollAxis, side * (0.20 * a.brace + 0.09 * arc)));
+        p.stanceQuat.premultiply(_balanceQuat.setFromAxisAngle(balanceRollAxis, side * (0.12 * a.brace + 0.09 * arc + 0.35 * struck)));
       }
       if (press && p.zone === 'upperLimb') aimRiseArm(d, p, press);
+      if (press && p.name === 'head') {
+        p.stanceQuat.premultiply(_balanceQuat.setFromAxisAngle(dummyPitchAxis, (d.rise.back ? 0.35 : -0.26) * press));
+      }
     }
+  }
+  // 先生成整套姿势再混合，避免父段上的过渡权重对子段重复生效。
+  for (const p of d.partList) {
+    if (!p.parentPart || d.destroyed.has(p.name)) continue;
+    if (gather) p.stanceQuat.slerp(d.rise.from.get(p), gather);
     const { pivotA, pivotB } = p.joint.constraint;
     const parent = p.parentPart;
     p.stanceOffset.copy(pivotA).applyQuaternion(parent.stanceQuat).add(parent.stanceOffset)
@@ -525,6 +604,7 @@ function updateAssistedPose(d, a, dt, cfg, scale) {
   }
 }
 
+const balanceYawAxis = new THREE.Vector3(0, 1, 0);
 const balanceRollAxis = new THREE.Vector3(0, 0, 1);
 
 export { clearDummyPool, setDummyStance, captureRiseStance, updateRiseSupports, recordImpact,

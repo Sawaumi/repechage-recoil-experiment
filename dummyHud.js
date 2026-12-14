@@ -87,11 +87,14 @@ export function initDummyHud(ragdoll, world) {
       d.barEl.hpTrail.style.width = `${hpPct}%`;
       d.barEl.stamFill.style.width = `${stamPct}%`;
       d.barEl.stamTrail.style.width = `${stamPct}%`;
-      if (d.state === 'stunned') {
+      if (d.state !== 'alive') {
+        const rising = d.state === 'recovering';
+        const stunned = d.state === 'stunned';
+        d.barEl.stunBadge.textContent = rising ? 'RISING' : stunned ? 'STUNNED' : 'DOWN';
         d.barEl.stunBadge.style.display = 'block';
-        d.barEl.stunBar.style.display = 'block';
-        const stunPct = d.stunDuration > 0 ? THREE.MathUtils.clamp((d.stunTimer / d.stunDuration) * 100, 0, 100) : 0;
-        d.barEl.stunFill.style.width = `${stunPct}%`;
+        d.barEl.stunBar.style.display = stunned || rising ? 'block' : 'none';
+        const progress = rising ? d.recoverTimer / d.riseDuration : stunned ? d.stunTimer / d.stunDuration : 0;
+        d.barEl.stunFill.style.width = (100 * THREE.MathUtils.clamp(progress, 0, 1)) + '%';
       } else {
         d.barEl.stunBadge.style.display = 'none';
         d.barEl.stunBar.style.display = 'none';
