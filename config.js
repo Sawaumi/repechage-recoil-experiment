@@ -231,46 +231,46 @@ const DEFAULT_CONFIG = {
     shotEnabled: true, // 枪声总开关
     shotVolume: 1, // 枪声总音量倍率 0-1
     mainShotEnabled: true, // 主枪声层开关
-    mainShotVolume: 1, // 主枪声层音量倍率 0-2
+    mainShotVolume: 0.35, // 主枪声层音量倍率 0-2
     mainShotLowShelfDb: 5.5, // 主枪声低频架式增益 (dB)
     mainShotDelayMs: 0, // 主枪声层延迟 (ms)
     tailEnabled: true, // 自然空间尾音层开关
-    tailVolume: 1.4, // 自然尾音层音量倍率 0-2
+    tailVolume: 0.7, // 自然尾音层音量倍率 0-2
     tailDelayMs: 14, // 自然尾音层延迟 (ms)
     subPunchEnabled: true, // 低频胸腔冲击层开关
-    subPunchVolume: 0.7, // 低频冲击层音量倍率 0-2
+    subPunchVolume: 0.3, // 低频冲击层音量倍率 0-2
     subPunchDelayMs: 45, // 低频冲击层延迟 (ms)
     boltFoleyEnabled: true, // 枪机运转 Foley 层开关
-    boltFoleyVolume: 1.35, // 枪机 Foley 音量倍率 0-2
+    boltFoleyVolume: 1, // 枪机 Foley 音量倍率 0-2
     boltFoleyDelayMs: 14, // 枪机 Foley 延迟 (ms)
-    hitEnabled: true, // 普通命中音开关
-    hitVolume: 0.5, // 普通命中音音量倍率 0-1.5
-    headshotEnabled: true, // 爆头音开关
-    headshotVolume: 0.75, // 爆头音音量倍率 0-1.5
+    hitEnabled: false, // 普通命中音开关
+    hitVolume: 0.45, // 普通命中音音量倍率 0-1.5
+    headshotEnabled: false, // 爆头音开关
+    headshotVolume: 1, // 爆头音音量倍率 0-1.5
     surfaceImpactEnabled: true, // 表面材质弹着音开关
     surfaceImpactVolume: 1, // 材质弹着总音量倍率 0-2
-    impactMetalVolume: 0.9, // 钢靶金属弹着总音量 0-2
+    impactMetalVolume: 0.95, // 钢靶金属弹着总音量 0-2
     impactMetalVol1: 1, // 钢靶音效 #1 音量 0-2
     impactMetalVol2: 1, // 钢靶音效 #2 音量 0-2
     impactMetalVol3: 1, // 钢靶音效 #3 音量 0-2
     impactMetalVol4: 1, // 钢靶音效 #4 音量 0-2
-    impactMetalRing: 0.65, // 钢板共鸣/程序化混合强度 0-2
-    impactArmorPlateVolume: 0.8, // 假人护甲插板/头甲表面音量 0-2
-    impactConcreteVolume: 0.6, // 墙面/地面混凝土弹着总音量 0-2
-    impactConcreteVol1: 1, // 混凝土音效 #1 音量 0-2
+    impactMetalRing: 0.75, // 钢板共鸣/程序化混合强度 0-2
+    impactArmorPlateVolume: 2, // 假人护甲插板/头甲表面音量 0-2
+    impactConcreteVolume: 0.45, // 墙面/地面混凝土弹着总音量 0-2
+    impactConcreteVol1: 0.95, // 混凝土音效 #1 音量 0-2
     impactConcreteVol2: 0.8, // 混凝土音效 #2 音量 0-2
     impactConcreteVol3: 0, // 混凝土音效 #3 音量 0-2
     ricochetVolume: 0.5, // 大角度跳弹音效音量 0-2
     impactDistanceDelay: true, // 弹着声速延迟开关
     hitComboPitch: true, // 连中音高递增开关
     killConfirmEnabled: true, // 击杀确认音开关
-    killConfirmVolume: 0.95, // 击杀确认音量 0-1.5
+    killConfirmVolume: 0.9, // 击杀确认音量 0-1.5
     stunSoundEnabled: true, // 假人击晕音开关
     stunSoundVolume: 0.85, // 假人击晕音量 0-1.5
     armorSoundEnabled: true, // 护甲/破甲音开关
-    armorSoundVolume: 0.65, // 护甲/破甲音量 0-1.5
+    armorSoundVolume: 0.85, // 护甲/破甲音量 0-1.5
     hitDuckingEnabled: true, // 命中时枪声微避让开关
-    hitDuckingAmount: 0.3 // 命中枪声微避让深度 0-0.6
+    hitDuckingAmount: 0.26 // 命中枪声微避让深度 0-0.6
   },
   impact: {
     particlesEnabled: true, // 受击粒子开关
@@ -312,7 +312,7 @@ const DEFAULT_CONFIG = {
     targetBodyWidth: 0.85, // 靶子躯干宽度倍率
     targetBodyHeight: 0.8, // 靶子躯干高度倍率
     targetHeadSize: 0.85, // 靶子头部尺寸倍率
-    movingTargetSlowMult: 0.45, // 移动靶命中后减速倍率 (0=刹停, 1=不减速)
+    movingTargetSlowMult: 0.6, // 移动靶命中后减速倍率 (0=刹停, 1=不减速)
     movingTargetSlowMs: 200, // 移动靶命中后 lingering 减速持续时长 (ms)
     decalGlowEnabled: true, // 弹孔命中余晖圆点开关
     decalGlowFloor: false, // 地面命中余晖开关
@@ -340,7 +340,7 @@ const DEFAULT_CONFIG = {
     decalHeadScorchRadius: 1, // 钢靶头部周围炭黑扩散半径
     hitmarkerEnabled: true, // 动态 Hitmarker 开关
     hitmarkerScale: 1, // Hitmarker 尺寸倍率 0.6-1.8
-    hitmarkerKick: 1.65, // Hitmarker 弹射力度 0-2.0
+    hitmarkerKick: 1, // Hitmarker 弹射力度 0-2.0
     targetCombatEnabled: true, // 靶标血量与击倒开关
     targetInfiniteHp: true, // 钢靶无限血量（不倒下，仅受击倾倒回正）
     targetMaxHp: 100, // 靶标血量 30-300
@@ -361,9 +361,9 @@ const DEFAULT_CONFIG = {
     dummyUseGlbModel: false, // 使用外部 Xbot.glb 全骨骼驱动模型（关闭时使用自建程序化战术假人）
     dummyShowHitboxes: false, // 显示略大于肢体的胶囊碰撞箱线框（调试用）
     dummyScale: 1.2, // 假人整体尺寸倍率 (0.5-2.0)
-    dummy1Preset: "半甲靶", // 假人1 (左近) 装备预设
-    dummy2Preset: "中甲靶", // 假人2 (右近) 装备预设
-    dummy3Preset: "重甲靶", // 假人3 (中远) 装备预设
+    dummy1Preset: "light", // 假人1 (左近) 装备预设
+    dummy2Preset: "无甲靶", // 假人2 (右近) 装备预设
+    dummy3Preset: "heavy", // 假人3 (中远) 装备预设
     dummyLoadouts: {
       "无甲靶": {
         "maxHp": 100,
@@ -391,7 +391,7 @@ const DEFAULT_CONFIG = {
         "armorHead": 1,
         "armorNeck": 0,
         "armorUpperBody": 1,
-        "armorLowerBody": 0,
+        "armorLowerBody": 1,
         "armorUpperLimb": 0,
         "armorLowerLimb": 0
       },
@@ -401,19 +401,19 @@ const DEFAULT_CONFIG = {
         "armorHead": 2,
         "armorNeck": 1,
         "armorUpperBody": 2,
-        "armorLowerBody": 1,
-        "armorUpperLimb": 0,
-        "armorLowerLimb": 0
+        "armorLowerBody": 2,
+        "armorUpperLimb": 1,
+        "armorLowerLimb": 1
       },
       "重甲靶": {
         "maxHp": 120,
         "maxStamina": 120,
-        "armorHead": 2,
+        "armorHead": 3,
         "armorNeck": 2,
         "armorUpperBody": 3,
-        "armorLowerBody": 2,
+        "armorLowerBody": 3,
         "armorUpperLimb": 2,
-        "armorLowerLimb": 1
+        "armorLowerLimb": 2
       },
       "超重甲靶": {
         "maxHp": 140,
@@ -456,7 +456,7 @@ const DEFAULT_CONFIG = {
         "armorLowerLimb": 0
       }
     },
-    dummyMaxHp: 100, // 核心生命（面板当前配置）
+    dummyMaxHp: 300, // 核心生命（面板当前配置）
     dummyHeadHp: 50,
     dummyHeadOverkillThreshold: 10, // 头部碎裂起始过量伤害 (HP)
     dummyHeadOverkillRange: 75, // 碎裂概率从 0 到 100% 所需的额外伤害 (HP)
@@ -473,11 +473,11 @@ const DEFAULT_CONFIG = {
     dummyLegTransfer: 0.5,
     dummyBleedDps: 3,
     dummyEqualPenChance: 0.2, // 满耐久同级击穿率
-    dummyMaxStamina: 100, // 假人最大体力值（面板当前配置）
-    dummyBaseDamage: 35, // 假人基础生命伤害
-    dummyBaseStaminaDamage: 28, // 假人基础体力伤害
+    dummyMaxStamina: 150, // 假人最大体力值（面板当前配置）
+    dummyBaseDamage: 36, // 假人基础生命伤害
+    dummyBaseStaminaDamage: 25, // 假人基础体力伤害
     dummyWeaponPen: 1, // 武器穿甲等级 (0-3.5)
-    dummyArmorDamage: 25, // 武器基础破甲耐久伤害
+    dummyArmorDamage: 20, // 武器基础破甲耐久伤害
     dummyArmorDurabilityEnabled: true, // 启用部位护甲耐久与破甲
     dummyArmor1Durability: 75, // 1级护甲基准耐久
     dummyArmor2Durability: 125, // 2级护甲基准耐久
@@ -499,39 +499,39 @@ const DEFAULT_CONFIG = {
     dummyArmorLowerBody: 0, // 下半身护甲等级 0-3
     dummyArmorUpperLimb: 0, // 上肢护甲等级 0-3
     dummyArmorLowerLimb: 0, // 下肢护甲等级 0-3
-    dummyMultHeadHp: 3, // 头部生命伤害倍率
-    dummyMultHeadStam: 1.4, // 头部体力伤害倍率
-    dummyMultNeckHp: 3.3, // 脖子生命伤害倍率
-    dummyMultNeckStam: 1.4, // 脖子体力伤害倍率
-    dummyMultUpperBodyHp: 1, // 上半身生命伤害倍率
-    dummyMultUpperBodyStam: 1, // 上半身体力伤害倍率
-    dummyMultLowerBodyHp: 1.15, // 下半身生命伤害倍率
-    dummyMultLowerBodyStam: 1, // 下半身体力伤害倍率
-    dummyMultUpperLimbHp: 0.55, // 上肢生命伤害倍率
-    dummyMultUpperLimbStam: 0.55, // 上肢体力伤害倍率
-    dummyMultLowerLimbHp: 0.6, // 下肢生命伤害倍率
-    dummyMultLowerLimbStam: 1.65, // 下肢体力伤害倍率
-    dummyArmor1HpRed: 0.55, // 1级甲生命减伤比例 (0-0.95)
-    dummyArmor1StamRed: 0.35, // 1级甲体力减伤比例 (0-0.95)
-    dummyArmor2HpRed: 0.72, // 2级甲生命减伤比例 (0-0.95)
-    dummyArmor2StamRed: 0.45, // 2级甲体力减伤比例 (0-0.95)
-    dummyArmor3HpRed: 0.95, // 3级甲生命减伤比例 (0-0.95)
+    dummyMultHeadHp: 2.75, // 头部生命伤害倍率
+    dummyMultHeadStam: 1.2, // 头部体力伤害倍率
+    dummyMultNeckHp: 4, // 脖子生命伤害倍率
+    dummyMultNeckStam: 1.2, // 脖子体力伤害倍率
+    dummyMultUpperBodyHp: 0.95, // 上半身生命伤害倍率
+    dummyMultUpperBodyStam: 1.2, // 上半身体力伤害倍率
+    dummyMultLowerBodyHp: 1.5, // 下半身生命伤害倍率
+    dummyMultLowerBodyStam: 0.75, // 下半身体力伤害倍率
+    dummyMultUpperLimbHp: 0.5, // 上肢生命伤害倍率
+    dummyMultUpperLimbStam: 0.45, // 上肢体力伤害倍率
+    dummyMultLowerLimbHp: 0.55, // 下肢生命伤害倍率
+    dummyMultLowerLimbStam: 1.6, // 下肢体力伤害倍率
+    dummyArmor1HpRed: 0.35, // 1级甲生命减伤比例 (0-0.95)
+    dummyArmor1StamRed: 0.25, // 1级甲体力减伤比例 (0-0.95)
+    dummyArmor2HpRed: 0.65, // 2级甲生命减伤比例 (0-0.95)
+    dummyArmor2StamRed: 0.35, // 2级甲体力减伤比例 (0-0.95)
+    dummyArmor3HpRed: 0.75, // 3级甲生命减伤比例 (0-0.95)
     dummyArmor3StamRed: 0.85, // 3级甲体力减伤比例 (0-0.95)
     dummyPidKp: 180, // Active Ragdoll PID 刚度 Kp
     dummyPidKi: 10, // Active Ragdoll PID 积分 Ki
     dummyPidKd: 21, // Active Ragdoll PID 阻尼 Kd
     dummyStrongAssist: true, // 多方向修正与撑停
     dummyPoolThreshold: 0.2, // 连击迈步阈值 (m/s)
-    dummyPoolDrainMs: 590, // 停击后冲量池排空时间 (ms)
-    dummyKnockdownSpeed: 1.35, // 强辅助击倒速度阈值 (m/s)
+    dummyPoolDrainMs: 370, // 停击后冲量池排空时间 (ms)
+    dummyKnockdownSpeed: 2.35, // 强辅助击倒速度阈值 (m/s)
     dummyRiseMs: 800, // 倒地后起身时长 (ms)
-    dummyPredictTime: 0.54, // 重心预测时间 (s)
-    dummyStepMargin: 0.11, // 迈步触发余量 (m)
+    dummyPredictTime: 0.47, // 重心预测时间 (s)
+    dummyStepMargin: 0.12, // 迈步触发余量 (m)
     dummyStepLimit: 6, // 单次失衡步数上限
-    dummyStableSpeed: 0.18, // 站稳速度阈值 (m/s)
-    dummyLiftLimit: 0.62, // 骨盆辅助力上限（体重比例）
+    dummyStableSpeed: 0.09, // 站稳速度阈值 (m/s)
+    dummyLiftLimit: 0.8, // 骨盆辅助力上限（体重比例）
     dummyBalanceDebug: true, // 显示主动平衡
-    dummyPelvisSpring: 470, // 骨盆归位弹簧刚度
+    dummyPelvisSpring: 310, // 骨盆归位弹簧刚度
     dummyPelvisDamp: 61, // 骨盆归位阻尼
     dummyStunBoost: 0.4, // 击晕附加速度 (m/s)
     dummyStunReleaseMs: 1333, // 击晕关节卸力时长
@@ -572,8 +572,8 @@ const DEFAULT_CONFIG = {
     dummyStunChainDecay: 0.35, // 连续击晕指数衰减系数
     dummyStunExtMs: 250, // 晕中命中单次延长基础值 (ms)
     dummyStunHitDecay: 0.45, // 晕中命中延长指数衰减系数
-    dummyStaminaRegenDelayMs: 600, // 脱战体力恢复延迟 (ms)
-    dummyStaminaRegenRate: 180 // 体力恢复速率 (/s)
+    dummyStaminaRegenDelayMs: 1600, // 脱战体力恢复延迟 (ms)
+    dummyStaminaRegenRate: 125 // 体力恢复速率 (/s)
   },
   ui: {
     panelSide: "left", // 调参面板位置: 'right' | 'left'
@@ -792,22 +792,24 @@ function buildFactoryPresets() {
         },
         "audio": {
           "soundPack": "sonniss_hk416",
+          "mainShotVolume": 1,
           "tailVolume": 1,
           "tailDelayMs": 0,
           "subPunchVolume": 1,
           "subPunchDelayMs": 0,
-          "boltFoleyVolume": 1,
           "boltFoleyDelayMs": 24,
-          "hitVolume": 0.85,
-          "headshotVolume": 1,
+          "hitEnabled": true,
+          "hitVolume": 1,
+          "headshotEnabled": true,
           "surfaceImpactVolume": 0.85,
           "impactMetalVolume": 1,
+          "impactMetalRing": 0.65,
           "impactArmorPlateVolume": 1,
           "impactConcreteVolume": 1,
+          "impactConcreteVol1": 1,
           "impactConcreteVol2": 1,
           "impactConcreteVol3": 1,
-          "ricochetVolume": 1,
-          "armorSoundVolume": 0.9
+          "ricochetVolume": 1
         },
         "impact": {
           "particleScale": 1,
@@ -852,13 +854,18 @@ function buildFactoryPresets() {
           "decalTargetScorch": 1,
           "decalTargetScorchRadius": 1,
           "decalHeadSize": 0.1,
-          "hitmarkerKick": 1,
           "targetInfiniteHp": false
         },
         "dummy": {
           "dummyScale": 1,
           "dummy1Preset": "无甲靶",
+          "dummy2Preset": "中甲靶",
+          "dummy3Preset": "重甲靶",
+          "dummyMaxHp": 100,
+          "dummyMaxStamina": 100,
           "dummyBaseDamage": 30,
+          "dummyBaseStaminaDamage": 28,
+          "dummyArmorDamage": 25,
           "dummyArmor3Durability": 260,
           "dummyImpulseScale": 1,
           "dummyWholeBodyKnockbackMult": 0.35,
@@ -871,6 +878,7 @@ function buildFactoryPresets() {
           "dummyMultHeadStam": 1.5,
           "dummyMultNeckHp": 1.25,
           "dummyMultNeckStam": 1.35,
+          "dummyMultUpperBodyHp": 1,
           "dummyMultUpperBodyStam": 0.65,
           "dummyMultLowerBodyHp": 0.9,
           "dummyMultLowerBodyStam": 0.85,
@@ -925,7 +933,6 @@ function buildFactoryPresets() {
           "dummyStunBraceChance": 1,
           "dummyBraceMs": 900,
           "dummyBraceSpeed": 1.1,
-          "dummyStunBaseMs": 2400,
           "dummyStunExtMs": 600,
           "dummyStaminaRegenDelayMs": 1800,
           "dummyStaminaRegenRate": 65
@@ -1135,22 +1142,24 @@ function buildFactoryPresets() {
         },
         "audio": {
           "soundPack": "sonniss_hk416",
+          "mainShotVolume": 1,
           "tailVolume": 1,
           "tailDelayMs": 0,
           "subPunchVolume": 1,
           "subPunchDelayMs": 0,
-          "boltFoleyVolume": 1,
           "boltFoleyDelayMs": 24,
-          "hitVolume": 0.85,
-          "headshotVolume": 1,
+          "hitEnabled": true,
+          "hitVolume": 1,
+          "headshotEnabled": true,
           "surfaceImpactVolume": 0.85,
           "impactMetalVolume": 1,
+          "impactMetalRing": 0.65,
           "impactArmorPlateVolume": 1,
           "impactConcreteVolume": 1,
+          "impactConcreteVol1": 1,
           "impactConcreteVol2": 1,
           "impactConcreteVol3": 1,
-          "ricochetVolume": 1,
-          "armorSoundVolume": 0.9
+          "ricochetVolume": 1
         },
         "impact": {
           "particleScale": 1,
@@ -1195,13 +1204,18 @@ function buildFactoryPresets() {
           "decalTargetScorch": 1,
           "decalTargetScorchRadius": 1,
           "decalHeadSize": 0.1,
-          "hitmarkerKick": 1,
           "targetInfiniteHp": false
         },
         "dummy": {
           "dummyScale": 1,
           "dummy1Preset": "无甲靶",
+          "dummy2Preset": "中甲靶",
+          "dummy3Preset": "重甲靶",
+          "dummyMaxHp": 100,
+          "dummyMaxStamina": 100,
           "dummyBaseDamage": 30,
+          "dummyBaseStaminaDamage": 28,
+          "dummyArmorDamage": 25,
           "dummyArmor3Durability": 260,
           "dummyImpulseScale": 1,
           "dummyWholeBodyKnockbackMult": 0.35,
@@ -1214,6 +1228,7 @@ function buildFactoryPresets() {
           "dummyMultHeadStam": 1.5,
           "dummyMultNeckHp": 1.25,
           "dummyMultNeckStam": 1.35,
+          "dummyMultUpperBodyHp": 1,
           "dummyMultUpperBodyStam": 0.65,
           "dummyMultLowerBodyHp": 0.9,
           "dummyMultLowerBodyStam": 0.85,
@@ -1268,7 +1283,6 @@ function buildFactoryPresets() {
           "dummyStunBraceChance": 1,
           "dummyBraceMs": 900,
           "dummyBraceSpeed": 1.1,
-          "dummyStunBaseMs": 2400,
           "dummyStunExtMs": 600,
           "dummyStaminaRegenDelayMs": 1800,
           "dummyStaminaRegenRate": 65
@@ -1473,22 +1487,24 @@ function buildFactoryPresets() {
         },
         "audio": {
           "soundPack": "sonniss_hk416",
+          "mainShotVolume": 1,
           "tailVolume": 1,
           "tailDelayMs": 0,
           "subPunchVolume": 1,
           "subPunchDelayMs": 0,
-          "boltFoleyVolume": 1,
           "boltFoleyDelayMs": 24,
-          "hitVolume": 0.85,
-          "headshotVolume": 1,
+          "hitEnabled": true,
+          "hitVolume": 1,
+          "headshotEnabled": true,
           "surfaceImpactVolume": 0.85,
           "impactMetalVolume": 1,
+          "impactMetalRing": 0.65,
           "impactArmorPlateVolume": 1,
           "impactConcreteVolume": 1,
+          "impactConcreteVol1": 1,
           "impactConcreteVol2": 1,
           "impactConcreteVol3": 1,
-          "ricochetVolume": 1,
-          "armorSoundVolume": 0.9
+          "ricochetVolume": 1
         },
         "impact": {
           "particleScale": 1,
@@ -1533,13 +1549,18 @@ function buildFactoryPresets() {
           "decalTargetScorch": 1,
           "decalTargetScorchRadius": 1,
           "decalHeadSize": 0.1,
-          "hitmarkerKick": 1,
           "targetInfiniteHp": false
         },
         "dummy": {
           "dummyScale": 1,
           "dummy1Preset": "无甲靶",
+          "dummy2Preset": "中甲靶",
+          "dummy3Preset": "重甲靶",
+          "dummyMaxHp": 100,
+          "dummyMaxStamina": 100,
           "dummyBaseDamage": 30,
+          "dummyBaseStaminaDamage": 28,
+          "dummyArmorDamage": 25,
           "dummyArmor3Durability": 260,
           "dummyImpulseScale": 1,
           "dummyWholeBodyKnockbackMult": 0.35,
@@ -1552,6 +1573,7 @@ function buildFactoryPresets() {
           "dummyMultHeadStam": 1.5,
           "dummyMultNeckHp": 1.25,
           "dummyMultNeckStam": 1.35,
+          "dummyMultUpperBodyHp": 1,
           "dummyMultUpperBodyStam": 0.65,
           "dummyMultLowerBodyHp": 0.9,
           "dummyMultLowerBodyStam": 0.85,
@@ -1606,7 +1628,6 @@ function buildFactoryPresets() {
           "dummyStunBraceChance": 1,
           "dummyBraceMs": 900,
           "dummyBraceSpeed": 1.1,
-          "dummyStunBaseMs": 2400,
           "dummyStunExtMs": 600,
           "dummyStaminaRegenDelayMs": 1800,
           "dummyStaminaRegenRate": 65
@@ -1781,22 +1802,24 @@ function buildFactoryPresets() {
         },
         "audio": {
           "soundPack": "sonniss_hk416",
+          "mainShotVolume": 1,
           "tailVolume": 1,
           "tailDelayMs": 0,
           "subPunchVolume": 1,
           "subPunchDelayMs": 0,
-          "boltFoleyVolume": 1,
           "boltFoleyDelayMs": 24,
-          "hitVolume": 0.85,
-          "headshotVolume": 1,
+          "hitEnabled": true,
+          "hitVolume": 1,
+          "headshotEnabled": true,
           "surfaceImpactVolume": 0.85,
           "impactMetalVolume": 1,
+          "impactMetalRing": 0.65,
           "impactArmorPlateVolume": 1,
           "impactConcreteVolume": 1,
+          "impactConcreteVol1": 1,
           "impactConcreteVol2": 1,
           "impactConcreteVol3": 1,
-          "ricochetVolume": 1,
-          "armorSoundVolume": 0.9
+          "ricochetVolume": 1
         },
         "impact": {
           "particleScale": 1,
@@ -1841,13 +1864,18 @@ function buildFactoryPresets() {
           "decalTargetScorch": 1,
           "decalTargetScorchRadius": 1,
           "decalHeadSize": 0.1,
-          "hitmarkerKick": 1,
           "targetInfiniteHp": false
         },
         "dummy": {
           "dummyScale": 1,
           "dummy1Preset": "无甲靶",
+          "dummy2Preset": "中甲靶",
+          "dummy3Preset": "重甲靶",
+          "dummyMaxHp": 100,
+          "dummyMaxStamina": 100,
           "dummyBaseDamage": 30,
+          "dummyBaseStaminaDamage": 28,
+          "dummyArmorDamage": 25,
           "dummyArmor3Durability": 260,
           "dummyImpulseScale": 1,
           "dummyWholeBodyKnockbackMult": 0.35,
@@ -1860,6 +1888,7 @@ function buildFactoryPresets() {
           "dummyMultHeadStam": 1.5,
           "dummyMultNeckHp": 1.25,
           "dummyMultNeckStam": 1.35,
+          "dummyMultUpperBodyHp": 1,
           "dummyMultUpperBodyStam": 0.65,
           "dummyMultLowerBodyHp": 0.9,
           "dummyMultLowerBodyStam": 0.85,
@@ -1914,7 +1943,6 @@ function buildFactoryPresets() {
           "dummyStunBraceChance": 1,
           "dummyBraceMs": 900,
           "dummyBraceSpeed": 1.1,
-          "dummyStunBaseMs": 2400,
           "dummyStunExtMs": 600,
           "dummyStaminaRegenDelayMs": 1800,
           "dummyStaminaRegenRate": 65
@@ -2119,22 +2147,24 @@ function buildFactoryPresets() {
         },
         "audio": {
           "soundPack": "sonniss_hk416",
+          "mainShotVolume": 1,
           "tailVolume": 1,
           "tailDelayMs": 0,
           "subPunchVolume": 1,
           "subPunchDelayMs": 0,
-          "boltFoleyVolume": 1,
           "boltFoleyDelayMs": 24,
-          "hitVolume": 0.85,
-          "headshotVolume": 1,
+          "hitEnabled": true,
+          "hitVolume": 1,
+          "headshotEnabled": true,
           "surfaceImpactVolume": 0.85,
           "impactMetalVolume": 1,
+          "impactMetalRing": 0.65,
           "impactArmorPlateVolume": 1,
           "impactConcreteVolume": 1,
+          "impactConcreteVol1": 1,
           "impactConcreteVol2": 1,
           "impactConcreteVol3": 1,
-          "ricochetVolume": 1,
-          "armorSoundVolume": 0.9
+          "ricochetVolume": 1
         },
         "impact": {
           "particleScale": 1,
@@ -2179,13 +2209,18 @@ function buildFactoryPresets() {
           "decalTargetScorch": 1,
           "decalTargetScorchRadius": 1,
           "decalHeadSize": 0.1,
-          "hitmarkerKick": 1,
           "targetInfiniteHp": false
         },
         "dummy": {
           "dummyScale": 1,
           "dummy1Preset": "无甲靶",
+          "dummy2Preset": "中甲靶",
+          "dummy3Preset": "重甲靶",
+          "dummyMaxHp": 100,
+          "dummyMaxStamina": 100,
           "dummyBaseDamage": 30,
+          "dummyBaseStaminaDamage": 28,
+          "dummyArmorDamage": 25,
           "dummyArmor3Durability": 260,
           "dummyImpulseScale": 1,
           "dummyWholeBodyKnockbackMult": 0.35,
@@ -2198,6 +2233,7 @@ function buildFactoryPresets() {
           "dummyMultHeadStam": 1.5,
           "dummyMultNeckHp": 1.25,
           "dummyMultNeckStam": 1.35,
+          "dummyMultUpperBodyHp": 1,
           "dummyMultUpperBodyStam": 0.65,
           "dummyMultLowerBodyHp": 0.9,
           "dummyMultLowerBodyStam": 0.85,
@@ -2252,7 +2288,6 @@ function buildFactoryPresets() {
           "dummyStunBraceChance": 1,
           "dummyBraceMs": 900,
           "dummyBraceSpeed": 1.1,
-          "dummyStunBaseMs": 2400,
           "dummyStunExtMs": 600,
           "dummyStaminaRegenDelayMs": 1800,
           "dummyStaminaRegenRate": 65
