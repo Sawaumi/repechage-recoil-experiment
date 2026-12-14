@@ -7,7 +7,7 @@
  *      全部预设 JSON 会复制到剪贴板。
  *   2. 运行 `node tools/sync-defaults.mjs`（优先读取下载目录，指定文件请用 --file）。
  *      也可以 `--file presets.json` 或 `--stdin`。
- *   3. 脚本会更新 index.html 的 DEFAULT_CONFIG / FACTORY_PRESETS，
+ *   3. 脚本会更新 config.js 的 DEFAULT_CONFIG / FACTORY_PRESETS，
  *      以及 guidelines/defaults.md 的 2.1 默认 JSON 与 2.3 预设覆盖表。
  *
  * 其他参数：
@@ -445,20 +445,20 @@ function updatePresetTables(md, diffs, baseLabel) {
   return md.slice(0, heading) + section + md.slice(sectionEnd);
 }
 
-function extractPresetLabels(html) {
-  const match = html.match(/const PRESET_LABELS = \[([\s\S]*?)\];/);
-  if (!match) throw new Error('index.html 中找不到 PRESET_LABELS');
+function extractPresetLabels(source) {
+  const match = source.match(/const PRESET_LABELS = \[([\s\S]*?)\];/);
+  if (!match) throw new Error('config.js 中找不到 PRESET_LABELS');
   const labels = [...match[1].matchAll(/'([^']+)'/g)].map((m) => m[1]);
   if (!labels.length) throw new Error('PRESET_LABELS 为空');
   return labels;
 }
 
-function extractBaseLabel(html) {
-  const base = html.match(/const BASE_PRESET = '([^']+)';/);
+function extractBaseLabel(source) {
+  const base = source.match(/const BASE_PRESET = '([^']+)';/);
   if (base) return base[1];
-  const fallback = html.match(/const DEFAULT_PRESET = '([^']+)';/);
+  const fallback = source.match(/const DEFAULT_PRESET = '([^']+)';/);
   if (fallback) return fallback[1];
-  throw new Error('index.html 中找不到 BASE_PRESET / DEFAULT_PRESET');
+  throw new Error('config.js 中找不到 BASE_PRESET / DEFAULT_PRESET');
 }
 
 function evaluateCurrentPresets(defaultConfig, functionText, deepAssignText) {
@@ -479,40 +479,40 @@ function main() {
     return;
   }
 
-  const indexPath = path.join(opts.root, 'index.html');
+  const configPath = path.join(opts.root, 'config.js');
   const designPath = path.join(opts.root, 'guidelines', 'defaults.md');
-  let html = fs.readFileSync(indexPath, 'utf8');
+  let source = fs.readFileSync(configPath, 'utf8');
   let md = fs.readFileSync(designPath, 'utf8');
-  const eolHtml = html.includes('\r\n') ? '\r\n' : '\n';
+  const eolSource = source.includes('\r\n') ? '\r\n' : '\n';
   const eolMd = md.includes('\r\n') ? '\r\n' : '\n';
-  html = html.replace(/\r\n/g, '\n');
+  source = source.replace(/\r\n/g, '\n');
   md = md.replace(/\r\n/g, '\n');
 
-  const configStart = html.indexOf('const DEFAULT_CONFIG = {');
-  if (configStart < 0) throw new Error('index.html 中找不到 DEFAULT_CONFIG');
-  const configBraceStart = html.indexOf('{', configStart);
-  const configBraceEnd = findMatching(html, configBraceStart, '{', '}');
+  const configStart = source.indexOf('const DEFAULT_CONFIG = {');
+  if (configStart < 0) throw new Error('config.js 中找不到 DEFAULT_CONFIG');
+  const configBraceStart = source.indexOf('{', configStart);
+  const configBraceEnd = findMatching(source, configBraceStart, '{', '}');
   if (configBraceEnd < 0) throw new Error('DEFAULT_CONFIG 对象未闭合');
-  const configText = html.slice(configBraceStart, configBraceEnd + 1);
+  const configText = source.slice(configBraceStart, configBraceEnd + 1);
   const defaultConfig = new Function('return (' + configText + ')')();
   const comments = extractComments(configText);
 
-  const factoryStart = html.indexOf('function buildFactoryPresets() {');
-  if (factoryStart < 0) throw new Error('index.html 中找不到 buildFactoryPresets');
-  const factoryBraceStart = html.indexOf('{', factoryStart);
-  const factoryBraceEnd = findMatching(html, factoryBraceStart, '{', '}');
+  const factoryStart = source.indexOf('function buildFactoryPresets() {');
+  if (factoryStart < 0) throw new Error('config.js 中找不到 buildFactoryPresets');
+  const factoryBraceStart = source.indexOf('{', factoryStart);
+  const factoryBraceEnd = findMatching(source, factoryBraceStart, '{', '}');
   if (factoryBraceEnd < 0) throw new Error('buildFactoryPresets 未闭合');
-  const factoryText = html.slice(factoryStart, factoryBraceEnd + 1);
+  const factoryText = source.slice(factoryStart, factoryBraceEnd + 1);
 
-  const deepAssignStart = html.indexOf('function deepAssign(');
-  if (deepAssignStart < 0) throw new Error('index.html 中找不到 deepAssign');
-  const deepAssignBraceStart = html.indexOf('{', deepAssignStart);
-  const deepAssignBraceEnd = findMatching(html, deepAssignBraceStart, '{', '}');
+  const deepAssignStart = source.indexOf('function deepAssign(');
+  if (deepAssignStart < 0) throw new Error('config.js 中找不到 deepAssign');
+  const deepAssignBraceStart = source.indexOf('{', deepAssignStart);
+  const deepAssignBraceEnd = findMatching(source, deepAssignBraceStart, '{', '}');
   if (deepAssignBraceEnd < 0) throw new Error('deepAssign 未闭合');
-  const deepAssignText = html.slice(deepAssignStart, deepAssignBraceEnd + 1);
+  const deepAssignText = source.slice(deepAssignStart, deepAssignBraceEnd + 1);
 
-  const labels = extractPresetLabels(html);
-  const baseLabel = extractBaseLabel(html);
+  const labels = extractPresetLabels(source);
+  const baseLabel = extractBaseLabel(source);
   if (!labels.includes(baseLabel)) throw new Error(`BASE_PRESET “${baseLabel}” 不在 PRESET_LABELS 中`);
   const currentPresets = evaluateCurrentPresets(defaultConfig, factoryText, deepAssignText);
   const bundle = parseBundle(readInput(opts), baseLabel);
@@ -558,25 +558,25 @@ function main() {
 
   // 吃掉 DEFAULT_CONFIG 结尾原有的一个或多个分号，避免重复同步时累积 “;;”。
   let afterConfig = configBraceEnd + 1;
-  while (html[afterConfig] === ';') afterConfig++;
+  while (source[afterConfig] === ';') afterConfig++;
 
-  let htmlWithFactory = html.slice(0, configStart) + newConfigBlock + html.slice(afterConfig);
-  const factoryStart2 = htmlWithFactory.indexOf('function buildFactoryPresets() {');
+  let sourceWithFactory = source.slice(0, configStart) + newConfigBlock + source.slice(afterConfig);
+  const factoryStart2 = sourceWithFactory.indexOf('function buildFactoryPresets() {');
   if (factoryStart2 < 0) throw new Error('替换 DEFAULT_CONFIG 后找不到 buildFactoryPresets');
-  htmlWithFactory =
-    htmlWithFactory.slice(0, factoryStart2) +
+  sourceWithFactory =
+    sourceWithFactory.slice(0, factoryStart2) +
     newFactoryText +
-    htmlWithFactory.slice(factoryStart2 + factoryText.length);
+    sourceWithFactory.slice(factoryStart2 + factoryText.length);
 
   let newMd = updateDesignDefaultJson(md, newDefault);
   newMd = updatePresetTables(newMd, diffs, baseLabel);
 
-  const changedHtml = htmlWithFactory !== html;
+  const changedSource = sourceWithFactory !== source;
   const changedMd = newMd !== md;
 
   if (opts.check) {
-    if (changedHtml || changedMd) {
-      console.error('默认值未同步：index.html / defaults.md 与浏览器导出数据不一致。');
+    if (changedSource || changedMd) {
+      console.error('默认值未同步：config.js / defaults.md 与浏览器导出数据不一致。');
       console.error('请运行 `node tools/sync-defaults.mjs` 写入后再推送。');
       process.exit(1);
     }
@@ -585,19 +585,19 @@ function main() {
   }
 
   if (opts.dryRun) {
-    console.log(changedHtml ? 'index.html 会更新。' : 'index.html 无变化。');
+    console.log(changedSource ? 'config.js 会更新。' : 'config.js 无变化。');
     console.log(changedMd ? 'defaults.md 会更新。' : 'defaults.md 无变化。');
     return;
   }
 
-  if (changedHtml) fs.writeFileSync(indexPath, htmlWithFactory.replace(/\n/g, eolHtml));
+  if (changedSource) fs.writeFileSync(configPath, sourceWithFactory.replace(/\n/g, eolSource));
   if (changedMd) fs.writeFileSync(designPath, newMd.replace(/\n/g, eolMd));
 
   console.log('同步完成：');
   console.log(`- DEFAULT_CONFIG ← ${bundle.presets[baseLabel] ? `浏览器 ${baseLabel}` : '当前值'}`);
   console.log(`- FACTORY_PRESETS：${labels.length} 个预设（其余相对 ${baseLabel} 存差异）`);
   console.log(`- defaults.md 2.1 / 2.3：${changedMd ? '已更新' : '无变化'}`);
-  console.log(`- index.html：${changedHtml ? '已更新' : '无变化'}`);
+  console.log(`- config.js：${changedSource ? '已更新' : '无变化'}`);
   console.log('请用 `git diff` 检查后再推送。');
 }
 

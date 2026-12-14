@@ -8,7 +8,7 @@ WebGL 第一人称射击手感 Demo：Source 风格移动、ADS、注入式后�
 
 ## 本地运行
 
-Windows 安装 Python 3 后，双击根目录的 `host.bat` 即可启动仅本机可访问的静态服务器。打开 http://localhost:8020/，关闭命令窗口即可停止。更换端口后，浏览器会单独保存调参数据。
+Windows 安装 Python 3 后，双击根目录的 `host-8021.bat`，打开 http://localhost:8021/。原有的 `host.bat` 仍使用 http://localhost:8020/。两个静态服务器都仅限本机访问，关闭对应命令窗口即可停止。浏览器会按端口单独保存调参数据。
 
 也可以在仓库根目录手动运行：
 
@@ -37,7 +37,7 @@ python -m http.server 8020 --bind 127.0.0.1
 - **写回源码默认值**（推送前）：
   1. 在实际调参的浏览器标签页点 **Download All Presets**，在下载记录中确认文件名和完成状态。新建的隔离浏览器即使访问同一网址也可能只有出厂值。
   2. 运行 `node tools/sync-defaults.mjs`（默认读 Downloads 最新导出，找不到时读剪贴板；支持 `--file` / `--downloads` / `--clipboard` / `--stdin` / `--dry-run` / `--check`）。
-  3. 脚本同步更新 `index.html` 的 `DEFAULT_CONFIG` / `FACTORY_PRESETS` 与 `guidelines/defaults.md` §2.1 / §2.3，保留行尾注释且重复运行幂等。
+  3. 脚本同步更新 `config.js` 的 `DEFAULT_CONFIG` / `FACTORY_PRESETS` 与 `guidelines/defaults.md` §2.1 / §2.3，保留行尾注释且重复运行幂等。
   4. 推送前用同一个文件执行 `node tools/sync-defaults.mjs --file "<下载文件路径>" --check`，逐项核对六套源码配置与下载内容，确认 `git diff` 后提交。多份下载并存时，写入和检查都显式传入同一个 `--file`。
 
 ## 部署与 Git 工作流
@@ -54,11 +54,14 @@ git push origin main
 ## 目录结构
 
 ```text
-index.html              # 全部 HTML / CSS / JS
+index.html              # 页面入口与 importmap
+styles.css              # 页面样式
+main.js                 # 初始化、输入与主循环，其他模块见 AGENTS.md
+config.js               # 默认值、预设与本地存储
 gun.glb                 # M4 + XPS2/EOTech 枪模
 Xbot.glb                # 布娃娃假人模型
 audio/                  # 开火、枪机、弹壳与命中音效（来源见 audio/CREDITS.md）
-tools/sync-defaults.mjs # 浏览器调参 → 源码 & design.md 同步脚本
+tools/sync-defaults.mjs # 浏览器调参 → 源码 & defaults.md 同步脚本
 guidelines/design.md    # 当前实现设计（唯一事实）
 guidelines/fps.md       # 早期需求文档（历史参考）
 handoffs/               # 历史 handoff 归档（见 handoffs/README.md）
