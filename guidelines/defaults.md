@@ -577,7 +577,7 @@ AR (JE) 的出厂默认（`DEFAULT_CONFIG`）：
     "dummyRiseMs": 800,
     "dummyPredictTime": 0.54,
     "dummyStepMargin": 0.11,
-    "dummyStepLimit": 3,
+    "dummyStepLimit": 6,
     "dummyStableSpeed": 0.18,
     "dummyLiftLimit": 0.62,
     "dummyBalanceDebug": true,

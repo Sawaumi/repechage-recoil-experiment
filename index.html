@@ -925,8 +925,8 @@ const DEFAULT_CONFIG = {
     dummyKnockdownSpeed: 1.35, // 强辅助击倒速度阈值 (m/s)
     dummyRiseMs: 800, // 倒地后起身时长 (ms)
     dummyPredictTime: 0.54, // 重心预测时间 (s)
-    dummyStepMargin: 0.11, // 后撤触发余量 (m)
-    dummyStepLimit: 3, // 单次失衡步数上限
+    dummyStepMargin: 0.11, // 迈步触发余量 (m)
+    dummyStepLimit: 6, // 单次失衡步数上限
     dummyStableSpeed: 0.18, // 站稳速度阈值 (m/s)
     dummyLiftLimit: 0.62, // 骨盆辅助力上限（体重比例）
     dummyBalanceDebug: true, // 显示主动平衡
@@ -3248,7 +3248,9 @@ function resetAllTargetsCombat() {
 }
 
 const _targetLocalHit = new THREE.Vector3();
-function onTargetHit(targetEntry, isHead, hitPoint, rayDir) {
+const ricochetDamageScale = 0.6;
+
+function onTargetHit(targetEntry, isHead, hitPoint, rayDir, damageScale = 1) {
   if (!targetEntry) return { isHead, isArmor: false, armorLevel: 1, isArmorBreak: false, isKill: false, ttkMs: 0, hits: 0 };
 
   // 计算实际水平入射方向 (dirX, dirZ)：+X 为右、+Z 为朝向玩家
@@ -3295,7 +3297,7 @@ function onTargetHit(targetEntry, isHead, hitPoint, rayDir) {
 
     const baseDmg = THREE.MathUtils.clamp(CONFIG.impact.targetBodyDamage ?? 30, 5, 200);
     const headMult = THREE.MathUtils.clamp(CONFIG.impact.targetHeadMult ?? 1.7, 1, 4);
-    const dmg = isHead ? baseDmg * headMult : baseDmg;
+    const dmg = baseDmg * damageScale * (isHead ? headMult : 1);
 
     if (targetEntry.armor > 0) {
       isArmor = true;
@@ -3548,7 +3550,7 @@ const DUMMY_ZONE_ARMOR_DUR_MULT = {
   lowerLimb: 0.70
 };
 
-function getDummyArmorReduction(armorLv) {
+function getDummyArmorReduction(armorLv, weaponPen) {
   const d = CONFIG.dummy || DEFAULT_CONFIG.dummy;
   if (armorLv <= 0) return { hpRed: 0, stamRed: 0, durMult: 1 };
 
@@ -3565,7 +3567,7 @@ function getDummyArmorReduction(armorLv) {
     baseStamRed = THREE.MathUtils.clamp(d.dummyArmor3StamRed ?? 0.25, 0, 0.95);
   }
 
-  const weaponPen = THREE.MathUtils.clamp(d.dummyWeaponPen ?? 1.0, 0, 3.5);
+
   if (weaponPen >= armorLv) {
     const over = weaponPen - armorLv;
     const hpRed = THREE.MathUtils.clamp(baseHpRed * THREE.MathUtils.clamp(1 - over * 0.35, 0.25, 1.0), 0, 0.95);
@@ -3581,9 +3583,9 @@ function getDummyArmorReduction(armorLv) {
 
 // 16 个略大于肢体的胶囊碰撞箱定义（含头、脖子、上半身、下半身、大臂/小臂/手、大腿/小腿/脚）
 const DUMMY_HITBOX_SPECS = [
-  { id: 'head',      part: 'head',      zone: 'head',      r: 0.10,  len: 0.04,  sx: 1.0,  sy: 1.0, sz: 1.05, localPos: [0, 0.065, 0],     localRot: [0, 0, 0],           boneA: 'mixamorigHead',          boneB: 'mixamorigHeadTop_End',    boneExt: 0.12 },
-  { id: 'neck',      part: 'torso',     zone: 'neck',      r: 0.068, len: 0.014, sx: 1.0,  sy: 1.0, sz: 1.0,  localPos: [0, 0.225, 0],     localRot: [0, 0, 0],           boneA: 'mixamorigNeck',          boneB: 'mixamorigHead',           boneExt: 0.0 },
-  { id: 'torso',     part: 'torso',     zone: 'upperBody', r: 0.15,  len: 0.13,  sx: 1.12, sy: 1.0, sz: 0.72, localPos: [0, -0.055, 0],    localRot: [0, 0, 0],           boneA: 'mixamorigSpine1',        boneB: 'mixamorigSpine2',         boneExt: 0.04 },
+  { id: 'head',      part: 'head',      zone: 'head',      r: 0.10,  len: 0.04,  sx: 1.0,  sy: 1.0, sz: 1.05, localPos: [0, 0.049, 0],     localRot: [0, 0, 0],           boneA: 'mixamorigHead',          boneB: 'mixamorigHeadTop_End',    boneExt: 0.12 },
+  { id: 'neck',      part: 'torso',     zone: 'neck',      r: 0.046, len: 0.010, sx: 1.0,  sy: 1.0, sz: 1.0,  localPos: [0, 0.22, 0],     localRot: [0, 0, 0],           boneA: 'mixamorigNeck',          boneB: 'mixamorigHead',           boneExt: 0.0 },
+  { id: 'torso',     part: 'torso',     zone: 'upperBody', r: 0.15,  len: 0.13,  sx: 1.12, sy: 1.0, sz: 0.72, localPos: [0, -0.043, 0],    localRot: [0, 0, 0],           boneA: 'mixamorigSpine1',        boneB: 'mixamorigSpine2',         boneExt: 0.04 },
   { id: 'pelvis',    part: 'pelvis',    zone: 'lowerBody', r: 0.16,  len: 0.07, sx: 1.05, sy: 1.0, sz: 0.78, localPos: [0, 0.0, 0],       localRot: [0, 0, 0],           boneA: 'mixamorigHips',          boneB: 'mixamorigSpine1',         boneExt: 0.0 },
   { id: 'upperArmL', part: 'upperArmL', zone: 'upperLimb', r: 0.07,  len: 0.18, sx: 1.0,  sy: 1.0, sz: 1.0,  localPos: [0, 0.0, 0],       localRot: [0, 0, 0],           boneA: 'mixamorigRightArm',      boneB: 'mixamorigRightForeArm',   boneExt: 0.0 },
   { id: 'lowerArmL', part: 'lowerArmL', zone: 'upperLimb', r: 0.062, len: 0.17, sx: 1.0,  sy: 1.0, sz: 1.0,  localPos: [0, -0.009, 0],     localRot: [0, 0, 0],           boneA: 'mixamorigRightForeArm',  boneB: 'mixamorigRightHand',      boneExt: 0.0 },
@@ -4974,7 +4976,7 @@ createDummy(0, -18);
 refreshDummyArmorVisuals();
 if ((CONFIG.dummy && CONFIG.dummy.dummyScale) !== 1.0) applyDummyScale();
 
-function applyDummyHit(dummyEntry, blockId, cannonBody, hitPoint, rayDir, partRef) {
+function applyDummyHit(dummyEntry, blockId, cannonBody, hitPoint, rayDir, partRef, ricochet = false) {
   if (!dummyEntry || dummyEntry.destroyed.has(blockId)) {
     // 脱离后只响应自身的碰撞与冲量，不再触发本体反馈。
     if (dummyEntry && !dummyEntry.removed.has(blockId) && cannonBody && rayDir) {
@@ -4986,7 +4988,9 @@ function applyDummyHit(dummyEntry, blockId, cannonBody, hitPoint, rayDir, partRe
   const hitZone = dummyBlocks[blockId].zone;
   const zoneMult = getDummyZoneMult(hitZone);
   const armorLv = getDummyArmorLevel(blockId, dummyEntry);
-  const armorRed = getDummyArmorReduction(armorLv);
+  const pen = THREE.MathUtils.clamp(dCfg.dummyWeaponPen - (ricochet ? 1 : 0), 0, 3.5);
+  const armorRed = getDummyArmorReduction(armorLv, pen);
+  const damageScale = ricochet ? ricochetDamageScale : 1;
   const durEnabled = dCfg.dummyArmorDurabilityEnabled !== false;
 
   const baseHpDmg = dCfg.dummyBaseDamage ?? 35;
@@ -4996,8 +5000,8 @@ function applyDummyHit(dummyEntry, blockId, cannonBody, hitPoint, rayDir, partRe
   const curDur = dummyEntry.armorDurability[blockId];
   const ratio = armorLv && durEnabled ? curDur / dummyEntry.armorMaxDurability[blockId] : 1;
   const chance = 1 - (1 - dCfg.dummyEqualPenChance) * ratio;
-  const penetrated = !armorLv || dCfg.dummyWeaponPen > armorLv ||
-    (dCfg.dummyWeaponPen === armorLv && Math.random() < chance);
+  const penetrated = !armorLv || pen > armorLv ||
+    (pen === armorLv && Math.random() < chance);
   let isArmorBreak = false;
   if (armorLv && durEnabled && dummyEntry.state !== 'dead') {
     const remaining = Math.max(0, curDur - dCfg.dummyArmorDamage * armorRed.durMult);
@@ -5009,8 +5013,8 @@ function applyDummyHit(dummyEntry, blockId, cannonBody, hitPoint, rayDir, partRe
   }
   const effHpMult = penetrated ? 1 - armorRed.hpRed : 0;
   const effStamMult = 1 - armorRed.stamRed;
-  const finalHpDmg = baseHpDmg * zoneMult.hp * effHpMult;
-  const finalStamDmg = baseStamDmg * zoneMult.stamina * effStamMult;
+  const finalHpDmg = baseHpDmg * damageScale * zoneMult.hp * effHpMult;
+  const finalStamDmg = baseStamDmg * damageScale * zoneMult.stamina * effStamMult;
 
   if (cannonBody && rayDir) {
     const strength = Math.min(32, baseHpDmg * effStamMult * 0.65 * getDummyImpulseMult(hitZone)) * dCfg.dummyImpulseScale;
@@ -5137,6 +5141,7 @@ function applyLocalDummyImpulse(body, point, dir, strength) {
 function clearDummyPool(d) {
   d.pool.set(0, 0, 0);
   d.poolHits = 0;
+  d.rapidImpact = false;
   d.poolAge = Infinity;
 }
 
@@ -5172,16 +5177,17 @@ function applyDummyImpact(d, body, point, dir, strength) {
     d.push.x += dir.x * dv;
     d.push.z += dir.z * dv;
     // 迈步池按水平速度变化累积，击倒仍使用上面的短时冲量。
-    if (cfg.dummyStrongAssist && Math.hypot(dir.x, dir.z) * dv > 1e-6) {
+    if (Math.hypot(dir.x, dir.z) * dv > 1e-6) {
       d.pool.x += dir.x * dv;
       d.pool.z += dir.z * dv;
       d.pool.clampLength(0, cfg.dummyPoolThreshold * 2);
+      d.rapidImpact = d.poolAge <= 0.25 + 1e-9;
       d.poolHits++;
       d.poolAge = 0;
       if (d.pool.lengthSq() < 1e-10) clearDummyPool(d);
     }
     // 连续受击从当前偏移继续叠加，限制最大偏移，反向冲击可抵消。
-    d.hitOffset.multiplyScalar(dummyHitEnvelope(d.hitAge, cfg))
+    d.hitOffset.multiplyScalar(dummyRecoilEnvelope(d.hitAge, cfg))
       .addScaledVector(dir, speed * cfg.dummyHitTravel)
       .clampLength(0, 0.42 * d.parts.pelvis.group.scale.x);
     d.hitAge = 0;
@@ -5211,6 +5217,11 @@ function applyDummyImpact(d, body, point, dir, strength) {
 function dummyHitEnvelope(age, cfg) {
   const t = Math.min(1, age * 1000 / cfg.dummyHitRecoveryMs);
   return 1 - t * t * (3 - 2 * t);
+}
+
+// 每发只累加上一发尚未回正的偏移，避免重置计时后放大旧反冲。
+function dummyRecoilEnvelope(age, cfg) {
+  return dummyHitEnvelope(age, cfg) * (0.52 + 0.48 * Math.exp(-age / 0.055));
 }
 
 const fallTarget = new THREE.Quaternion();
@@ -5262,7 +5273,7 @@ const swingDuration = 0.29;
 const thighLength = 0.42, shinLength = 0.364;
 const legLength = thighLength + shinLength;
 
-function aimDummyLeg(d, side, ankleZ, lift, scale) {
+function aimDummyLeg(d, side, ankleX, ankleZ, lift, scale) {
   const thigh = d.parts['upperLeg' + side];
   const pelvis = d.parts.pelvis.body;
   balanceHip.copy(thigh.joint.constraint.pivotA).applyQuaternion(pelvis.quaternion).add(pelvis.position);
@@ -5270,7 +5281,11 @@ function aimDummyLeg(d, side, ankleZ, lift, scale) {
   // 承重腿主动伸膝，避免把冲击后的下蹲高度当成永久站姿。
   const hipHeight = d.balance.swing === side ? balanceHip.y : Math.max(balanceHip.y, 0.82 * scale);
   const down = (hipHeight - lift) / scale - 0.086;
-  solveDummyLeg(d, side, dz, down);
+  const dx = (ankleX - balanceHip.x) / scale;
+  solveDummyLeg(d, side, dz, Math.hypot(down, dx));
+  _tmpQuat.setFromAxisAngle(balanceRollAxis, Math.atan2(dx, Math.max(0.1, down)));
+  thigh.stanceQuat.premultiply(_tmpQuat);
+  d.parts['lowerLeg' + side].stanceQuat.premultiply(_tmpQuat);
 }
 
 function solveDummyLeg(d, side, dz, down) {
@@ -5284,13 +5299,16 @@ function solveDummyLeg(d, side, dz, down) {
 }
 
 function planDummyStep(a, pelvis, scale) {
-  // 以屈膝落地时的髋高估计可达范围，另限两脚间距，避免支撑腿被拖走。
-  const base = a[a.support].position.z;
-  const hipZ = pelvis.position.z + a.v * swingDuration;
+  const base = a[a.support].position;
+  const hipZ = pelvis.position.z + a.v * swingDuration + 0.024 * scale;
+  const hipX = pelvis.position.x + a.vx * swingDuration;
   const radius = Math.sqrt(legLength ** 2 - 0.70 ** 2) * scale;
-  const minZ = Math.max(base - 0.30 * scale, hipZ + 0.024 * scale - radius);
-  const maxZ = Math.min(base - 0.15 * scale, hipZ + 0.024 * scale + radius);
-  if (minZ > maxZ) {
+  const sign = a.support === 'L' ? 1 : -1;
+  const minX = Math.max(base.x + (sign > 0 ? 0.16 : -0.50) * scale, hipX - radius);
+  const maxX = Math.min(base.x + (sign > 0 ? 0.50 : -0.16) * scale, hipX + radius);
+  const minZ = Math.max(base.z - 0.30 * scale, hipZ - radius);
+  const maxZ = Math.min(base.z + 0.30 * scale, hipZ + radius);
+  if (minZ > maxZ || minX > maxX) {
     a.phase = 'fallen';
     return;
   }
@@ -5298,6 +5316,8 @@ function planDummyStep(a, pelvis, scale) {
   a.phase = 'step';
   a.elapsed = a.stable = a.loaded = a.loadImpulse = 0;
   a.lifted = false;
+  a.startX = a[a.swing].position.x;
+  a.goalX = THREE.MathUtils.clamp(a.predX + sign * 0.10 * scale, minX, maxX);
   a.start = a[a.swing].position.z;
   a.goal = THREE.MathUtils.clamp(a.pred, minZ, maxZ);
 }
@@ -5306,7 +5326,7 @@ function updateDummyBalance(d, dt, cfg) {
   const assisted = cfg.dummyStrongAssist || d.state === 'recovering';
   if (d.balance && d.balance.assisted !== assisted) d.balance = null;
   const a = d.balance ??= {
-    assisted,
+    assisted, counter: new THREE.Vector3(), incoming: new THREE.Vector3(), sinceImpact: Infinity, guardAge: 0, brace: 0,
     phase: 'stand', steps: 0, swing: null, stable: 0, elapsed: 0, unsupported: 0,
     L: d.parts.footL.body, R: d.parts.footR.body
   };
@@ -5324,11 +5344,12 @@ function updateDummyBalance(d, dt, cfg) {
   a.x = x / d.attachedMass;
   a.z = z / d.attachedMass;
   a.v = v / d.attachedMass;
-  a.speed = Math.hypot(a.v, vx / d.attachedMass);
+  a.vx = vx / d.attachedMass;
+  a.speed = Math.hypot(a.v, a.vx);
   a.pred = a.z + a.v * cfg.dummyPredictTime;
   a.predX = a.x + vx / d.attachedMass * cfg.dummyPredictTime;
   a.contacts = '';
-  let rear = Infinity, front = -Infinity;
+  let rear = Infinity, front = -Infinity, left = Infinity, right = -Infinity;
   for (const side of balanceSides) {
     const foot = a[side];
     if (d.destroyed.has('foot' + side) || !groundedParts.has(foot)) continue;
@@ -5336,6 +5357,9 @@ function updateDummyBalance(d, dt, cfg) {
     const h = foot.shapes[0].halfExtents;
     const q = foot.quaternion;
     const extent = h.z * Math.abs(1 - 2 * (q.x * q.x + q.y * q.y)) + h.x * Math.abs(2 * (q.x * q.z - q.w * q.y));
+    const width = h.x * Math.abs(1 - 2 * (q.y * q.y + q.z * q.z)) + h.z * Math.abs(2 * (q.x * q.z + q.w * q.y));
+    left = Math.min(left, foot.position.x - width);
+    right = Math.max(right, foot.position.x + width);
     rear = Math.min(rear, foot.position.z - extent);
     front = Math.max(front, foot.position.z + extent);
   }
@@ -5343,6 +5367,25 @@ function updateDummyBalance(d, dt, cfg) {
     a.phase = 'fallen';
     return false;
   }
+  // 单发只给冲量。快速连击启动迎力，后续命中只更新方向和保持时间。
+  if (d.poolAge === 0 && d.rapidImpact) {
+    const charge = d.pool.length() / cfg.dummyPoolThreshold;
+    if (a.sinceImpact > 0.25 && a.brace < 0.01) a.guardAge = 0;
+    a.incoming.copy(d.pool).normalize().multiplyScalar(-Math.min(0.55 * charge, 0.1 + 0.45 * charge, 1));
+    a.sinceImpact = 0;
+  } else if (d.hitAge <= dt) {
+    // 孤立冲击或反向抵消时，平滑撤掉残余迎力。
+    a.incoming.set(0, 0, 0);
+    a.guardAge = 0;
+    a.sinceImpact = Infinity;
+  }
+  a.sinceImpact += dt;
+  if (Number.isFinite(a.sinceImpact)) a.guardAge += dt;
+  const attack = THREE.MathUtils.smoothstep(a.guardAge, 0.035, 0.10);
+  const fade = THREE.MathUtils.smoothstep(a.sinceImpact, 0.08, 0.08 + cfg.dummyHitRecoveryMs * 0.001);
+  const response = 1 - Math.exp(-dt * 18);
+  a.counter.multiplyScalar(1 - response).addScaledVector(a.incoming, (1 - fade) * attack * response);
+  a.brace = a.counter.length();
   if (assisted) {
     updateAssistedPose(d, a, dt, cfg, scale);
     return true;
@@ -5352,13 +5395,15 @@ function updateDummyBalance(d, dt, cfg) {
   a.unsupported = supported ? 0 : a.unsupported + dt;
   a.elapsed += dt;
   const speed = a.speed;
-  const inside = a.pred >= rear && a.pred <= front;
-  const behind = a.contacts && a.pred < rear - cfg.dummyStepMargin;
+  const overX = a.predX - THREE.MathUtils.clamp(a.predX, left, right);
+  const overZ = a.pred - THREE.MathUtils.clamp(a.pred, rear, front);
+  const outside = Math.hypot(overX, overZ);
+  const inside = a.contacts && outside === 0;
   if (a.swing) {
     const foot = a[a.swing];
     if (foot.position.y > 0.055 * scale && !groundedParts.has(foot)) a.lifted = true;
     const landed = a.lifted && groundedParts.has(foot) && Math.abs(foot.velocity.y) < 0.24
-      && foot.position.z < a[a.support].position.z - 0.06 * scale && Math.abs(foot.position.z - a.goal) < 0.11 * scale;
+      && Math.hypot(foot.position.x - a.goalX, foot.position.z - a.goal) < 0.11 * scale;
     a.loaded = landed ? a.loaded + dt : 0;
     a.loadImpulse = landed ? a.loadImpulse + groundLoad.get(foot) * dt : 0;
     if (a.loaded >= 0.042 && a.loadImpulse / a.loaded > 0.04 * d.attachedMass * 9.82) {
@@ -5381,8 +5426,10 @@ function updateDummyBalance(d, dt, cfg) {
         a.phase = 'stand';
         a.support = null;
         d.restZ = pelvis.position.z;
-      } else if (behind) {
-        a.support ??= a.contacts.length === 1 ? a.contacts : (a.L.position.z < a.R.position.z ? 'L' : 'R');
+      } else if (a.contacts && outside > cfg.dummyStepMargin) {
+        const leadLeft = (a.L.position.z - a.R.position.z) * overZ > 0;
+        a.support ??= a.contacts.length === 1 ? a.contacts : Math.abs(overX) > Math.abs(overZ)
+          ? (overX > 0 ? 'L' : 'R') : (leadLeft ? 'L' : 'R');
         if (a.steps >= cfg.dummyStepLimit) a.phase = 'fallen';
         else if (a.contacts.includes(a.support)) planDummyStep(a, pelvis, scale);
       }
@@ -5403,9 +5450,11 @@ function updateDummyBalance(d, dt, cfg) {
   const t = Math.min(1, a.elapsed / swingDuration);
   for (const side of balanceSides) {
     const swing = a.swing === side;
-    const z = swing ? THREE.MathUtils.lerp(a.start, a.goal, t * t * (3 - 2 * t)) : a[side].position.z;
+    const phase = t * t * (3 - 2 * t);
+    const x = swing ? THREE.MathUtils.lerp(a.startX, a.goalX, phase) : a[side].position.x;
+    const z = swing ? THREE.MathUtils.lerp(a.start, a.goal, phase) : a[side].position.z;
     const lift = swing ? 0.15 * scale * Math.sin(Math.PI * t) : 0;
-    aimDummyLeg(d, side, z - 0.024 * scale, lift, scale);
+    aimDummyLeg(d, side, x, z - 0.024 * scale, lift, scale);
     // 接地静摩擦只作用于脚，离地即释放。超过摩擦上限允许打滑。
     const foot = a[side], key = 'plant' + side;
     if (swing || !groundedParts.has(foot)) {
@@ -5493,10 +5542,10 @@ function advanceGuard(d, a, dt, cfg, scale) {
   a.elapsed += dt;
   const smooth = THREE.MathUtils.smoothstep;
   const charge = d.pool.length() / cfg.dummyPoolThreshold;
-  const triggered = d.poolAge === 0 && d.poolHits >= 2 && charge >= 1;
+  const triggered = d.poolAge === 0 && d.rapidImpact && charge >= 1;
   if (triggered) {
     a.pressure = Math.min(1, charge - 1);
-    a.sinceImpact = 0;
+    a.lastStepHit = 0;
     a.direction.copy(d.pool).normalize();
     if (a.phase === 'stand') {
       a.steps = 0;
@@ -5506,8 +5555,8 @@ function advanceGuard(d, a, dt, cfg, scale) {
       startGuardStep(a, first, scale);
     }
   }
-  a.sinceImpact += dt;
-  const continuing = d.poolHits >= 2 && a.sinceImpact < cfg.dummyPoolDrainMs * 0.001;
+  a.lastStepHit += dt;
+  const continuing = d.poolHits >= 2 && a.lastStepHit < cfg.dummyPoolDrainMs * 0.001;
   if (a.swing && a.elapsed >= swingDuration + 0.065 &&
       (a.contacts.includes(a.swing) || a.elapsed >= swingDuration + 0.16)) {
     a.feet[a.swing].copy(a.goal);
@@ -5524,13 +5573,7 @@ function advanceGuard(d, a, dt, cfg, scale) {
   if (a.phase === 'hold' && triggered && a.steps < cfg.dummyStepLimit) {
     startGuardStep(a, a.support === 'L' ? 'R' : 'L', scale);
   }
-  // 脚步沿冲量移动，上身朝来力方向抵抗。方向改变时平滑过渡。
-  const resistance = 1 - smooth(a.sinceImpact, 0.08, 0.08 + cfg.dummyHitRecoveryMs * 0.001);
-  const strength = a.phase === 'stand' ? 0 : (0.55 + 0.45 * a.pressure) * resistance;
-  const response = 1 - Math.exp(-dt * 18);
-  a.counter.multiplyScalar(1 - response).addScaledVector(a.direction, -strength * response);
-  a.brace = a.counter.length();
-  if (a.phase === 'hold' && !resistance && a.brace < 0.01 && a.speed < cfg.dummyStableSpeed && a.contacts === 'LR') {
+  if (a.phase === 'hold' && a.brace < 0.01 && a.speed < cfg.dummyStableSpeed && a.contacts === 'LR') {
     a.phase = 'stand';
   }
 }
@@ -5542,12 +5585,10 @@ function updateAssistedPose(d, a, dt, cfg, scale) {
     const foot = sign => new THREE.Vector3(d.restX + sign * 0.16 * scale, 0, d.restZ + (0.024 - sign * 0.115) * scale);
     a.feet = { L: foot(-1), R: foot(1) };
     a.direction = new THREE.Vector3();
-    a.counter = new THREE.Vector3();
-    a.sinceImpact = Infinity;
+    a.lastStepHit = Infinity;
     a.pressure = 0;
     a.goal = new THREE.Vector3();
     a.moving = new THREE.Vector3();
-    a.brace = 0;
   }
   if (rising) a.phase = 'rise';
   else advanceGuard(d, a, dt, cfg, scale);
@@ -5563,9 +5604,12 @@ function updateAssistedPose(d, a, dt, cfg, scale) {
   const progress = rising ? d.recoverTimer / d.riseDuration : 1;
   const crouch = 1 - smooth(progress, 0.38, 0.92);
   const press = rising ? 1 - smooth(progress, 0.39, 0.68) : 0;
-  const hipY = 0.91 - 0.32 * crouch - 0.05 * arc - 0.075 * a.brace - 0.025 * d.stagger;
-  const hipX = d.restX + (0.04 * a.counter.x + 0.02 * d.stagger * a.direction.x) * scale;
-  const hipZ = d.restZ + (0.04 * a.counter.z + 0.02 * d.stagger * a.direction.z - 0.16 * crouch) * scale;
+  const weightShift = (a.swing === 'L' ? 1 : -1) * arc;
+  const landing = a.swing ? Math.sin(Math.PI * smooth(a.elapsed, swingDuration - 0.06, swingDuration + 0.065)) : 0;
+  const hipY = 0.91 - 0.32 * crouch - 0.035 * arc - 0.035 * landing - 0.075 * a.brace - 0.025 * d.stagger;
+  const hit = dummyRecoilEnvelope(d.hitAge, cfg);
+  const hipX = d.restX + (0.042 * weightShift + 0.055 * a.counter.x) * scale + 0.16 * hit * d.hitOffset.x;
+  const hipZ = d.restZ + (0.055 * a.counter.z - 0.16 * crouch) * scale + 0.16 * hit * d.hitOffset.z;
   pelvis.stanceOffset.set(hipX, hipY * scale, hipZ);
   pelvis.stanceQuat.identity();
   if (d.stance === 'stand') {
@@ -5575,6 +5619,10 @@ function updateAssistedPose(d, a, dt, cfg, scale) {
       const dz = (pos.z - hipZ) / scale - 0.024;
       const down = hipY - 0.156 - (a.swing === side ? 0.12 * arc : 0);
       solveDummyLeg(d, side, dz, Math.hypot(down, dx));
+      if (side === a.swing) {
+        const travel = (a.goal.z - a.feet[side].z) / scale;
+        d.parts['foot' + side].stanceQuat.setFromAxisAngle(dummyPitchAxis, -travel * arc * (1 - t) * 1.8);
+      }
       // 在矢状面解膝角后，绕 Z 轴展开整条腿，脚掌保持水平。
       _tmpQuat.setFromAxisAngle(balanceRollAxis, Math.atan2(dx, down));
       d.parts['upperLeg' + side].stanceQuat.premultiply(_tmpQuat);
@@ -5601,7 +5649,6 @@ function updateAssistedPose(d, a, dt, cfg, scale) {
   }
 
   // 短促的受击晃动独立叠加到抵抗姿态上，连续受击也保留每次的反冲。
-  const hit = dummyHitEnvelope(d.hitAge, cfg) * (0.52 + 0.48 * Math.exp(-d.hitAge / 0.055));
   const pitch = 0.48 * crouch + 0.75 * press + a.counter.z * 0.48 + hit * d.hitOffset.z * 0.55;
   const tilt = -d.armBias - d.lean - a.counter.x * 0.39 - hit * d.hitOffset.x * 0.43
     - (press ? d.rise.shift * press * 0.22 : 0);
@@ -5612,6 +5659,15 @@ function updateAssistedPose(d, a, dt, cfg, scale) {
     if (!p.parentPart || d.destroyed.has(p.name)) continue;
     if (p !== torso && p.zone !== 'lowerLimb') {
       p.stanceQuat.copy(torso.stanceQuat).multiply(p.targetQuat);
+      if (!rising && p.name === 'head') {
+        p.stanceQuat.slerp(p.targetQuat, 0.38);
+      } else if (!rising && p.zone === 'upperLimb') {
+        const side = p.name.endsWith('L') ? -1 : 1;
+        const swing = side * weightShift * a.direction.z;
+        const elbow = p.name.startsWith('upperArm') ? 0 : 0.13 * a.brace;
+        p.stanceQuat.premultiply(_tmpQuat.setFromAxisAngle(dummyPitchAxis, -0.24 * swing - elbow));
+        p.stanceQuat.premultiply(_tmpQuat.setFromAxisAngle(balanceRollAxis, side * (0.20 * a.brace + 0.09 * arc)));
+      }
       if (press && p.zone === 'upperLimb') aimRiseArm(d, p, press);
     }
     const { pivotA, pivotB } = p.joint.constraint;
@@ -5626,7 +5682,7 @@ function driveAssistedPart(p, gain, balance) {
   const b = p.body;
   const foot = p.name.startsWith('foot');
   const upper = p.name === 'torso' || p.name === 'head' || p.zone === 'upperLimb';
-  const k = (foot ? 1050 : upper ? 440 + 760 * balance.snap : 440) * gain;
+  const k = (foot ? 1050 : 440) * gain;
   const damping = 1.75 * Math.sqrt(k);
   const limit = THREE.MathUtils.clamp;
   // 保留部分重力和脚底预压，避免站稳后浮在接触面上方。
@@ -5635,7 +5691,9 @@ function driveAssistedPart(p, gain, balance) {
   const pressure = foot && !swinging ? (bearing ? 0.025 : 0.009) * p.group.scale.x : 0;
   for (const axis of ['x', 'y', 'z']) {
     const preload = axis === 'y' ? pressure : 0;
-    const accel = k * (p.stanceOffset[axis] - preload - b.position[axis]) - damping * b.velocity[axis];
+    // 冲击初段让身体顺势移动，脚底支撑和竖直承重保持不变。
+    const follow = upper && axis !== 'y' ? balance.follow : 1;
+    const accel = follow * (k * (p.stanceOffset[axis] - preload - b.position[axis]) - damping * b.velocity[axis]);
     b.force[axis] += b.mass * (limit(accel, -65, 65) + (axis === 'y' ? 8.9 * gain : 0));
   }
 }
@@ -5653,7 +5711,7 @@ function applyDummyPidSubstep(subDt) {
     if (d.brace) updateDummyBrace(d, subDt);
     if (fall && fall.elapsed < fall.duration + 0.32) updateDummyFall(d, subDt);
     d.hitAge += subDt;
-    const envelope = dummyHitEnvelope(d.hitAge, dCfg);
+    const envelope = dummyRecoilEnvelope(d.hitAge, dCfg);
     const standing = d.stance === 'stand';
     const balance = !fall && ((standing && d.state === 'alive') || d.state === 'recovering' || d.state === 'knocked');
     if (!balance) d.balance = null;
@@ -5661,7 +5719,7 @@ function applyDummyPidSubstep(subDt) {
     drainDummyPool(d, subDt, dCfg);
     if (!controlled) continue;
     const assisted = d.balance?.assisted;
-    if (assisted) d.balance.snap = 1 - THREE.MathUtils.smoothstep(d.hitAge, 0.035, 0.10);
+    if (assisted) d.balance.follow = 0.22 + 0.78 * THREE.MathUtils.smoothstep(d.hitAge, 0.035, 0.10);
     d.stagger *= Math.exp(-6 * subDt);
     d.lean *= Math.exp(-3 * subDt);
     const g = d.pidGainScale;
@@ -5736,8 +5794,8 @@ function applyDummyPidSubstep(subDt) {
         .addScaledVector(p.intErr, ki).addScaledVector(_tmpWLocal, balance && support ? -Math.min(kd, 21) : -kd).multiplyScalar(sGain);
       if (balance && !assisted && p.name === 'torso') {
         // 受击位移包络转换为上身俯仰，不再施加世界坐标位置弹簧。
-        _tmpTorqueWorld.x += kp * envelope * d.hitOffset.z * 0.65;
-        _tmpTorqueWorld.z -= kp * (envelope * d.hitOffset.x * 0.65 + d.lean + d.armBias);
+        _tmpTorqueWorld.x += kp * (envelope * d.hitOffset.z * 0.65 + d.balance.counter.z);
+        _tmpTorqueWorld.z -= kp * (envelope * d.hitOffset.x * 0.65 + d.balance.counter.x + d.lean + d.armBias);
       }
       if (balance && !assisted && support && !p.name.startsWith('foot') && (!d.balance.swing || !p.name.endsWith(d.balance.swing))) {
         _tmpTorqueWorld.x += d.balance.pitch * kp;
@@ -12908,13 +12966,13 @@ function hitscan() {
         const isHead = !!ricUd.isHead;
         let ricRes;
         if (ricUd.isDummy) {
-          ricRes = applyDummyHit(ricUd.dummyEntry, ricUd.blockId, ricUd.cannonBody, ricHit.point, _ricDir, ricUd.partRef);
+          ricRes = applyDummyHit(ricUd.dummyEntry, ricUd.blockId, ricUd.cannonBody, ricHit.point, _ricDir, ricUd.partRef, true);
           if (ricRes.justStunned) {
             showKillBanner(`<span class="kb-tag">STUNNED</span>`, false, true);
           }
         } else {
           if (ricUd.movingTarget) triggerMovingTargetSlow(ricUd.movingTarget);
-          ricRes = onTargetHit(ricUd.targetEntry, isHead, ricHit.point, _ricDir);
+          ricRes = onTargetHit(ricUd.targetEntry, isHead, ricHit.point, _ricDir, ricochetDamageScale);
         }
         if (!ricRes.ignoreFeedback) {
           showHitmarker(ricRes);

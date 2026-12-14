@@ -8,13 +8,15 @@ WebGL 第一人称射击手感 Demo：Source 风格移动、ADS、注入式后�
 
 ## 本地运行
 
-无需安装依赖或构建，在仓库根目录启动任意静态服务器：
+Windows 安装 Python 3 后，双击根目录的 `host.bat` 即可启动仅本机可访问的静态服务器。打开 http://localhost:8020/，关闭命令窗口即可停止。更换端口后，浏览器会单独保存调参数据。
+
+也可以在仓库根目录手动运行：
 
 ```bash
-python -m http.server 8000
+python -m http.server 8020 --bind 127.0.0.1
 ```
 
-访问 http://localhost:8000/（也可用 `npx serve .` 或 Live Server）。运行时从 unpkg 加载 `three`、`lil-gui`、`cannon-es`，需要联网。
+运行时从 unpkg 加载 `three`、`lil-gui`、`cannon-es`，需要联网。
 
 ## 操作
 
