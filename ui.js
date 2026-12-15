@@ -531,15 +531,18 @@ export function initUi({
   const fBlocks = fDummy.addFolder('分块生命与核心传导');
   for (const [key, label] of Object.entries({
     dummyTorsoHp: '上躯干破坏', dummyPelvisHp: '下躯干破坏',
-    dummyHeadHp: '头部（致死）', dummyNeckHp: '颈部（致死）', dummyArmHp: '大臂 / 小臂',
+    dummyHeadHp: '头部（致死）', dummyNeckHp: '颈部（致死流血）', dummyArmHp: '大臂 / 小臂',
     dummyHandHp: '手', dummyLegHp: '大腿 / 小腿', dummyFootHp: '脚'
   })) fBlocks.add(CONFIG.dummy, key, 1, 200, 1).name(label + ' HP').onFinishChange(ragdoll.resetAllDummies);
   for (const [key, label] of Object.entries({
     dummyVitalTransfer: '头颈', dummyBodyTransfer: '躯干', dummyArmTransfer: '上肢', dummyLegTransfer: '下肢'
   })) fBlocks.add(CONFIG.dummy, key, 0, 1, 0.05).name(label + '核心传导率');
+  fBlocks.add(CONFIG.dummy, 'dummyArmTransferCap', 0, 150, 1).name('上肢传导上限 (HP)');
+  fBlocks.add(CONFIG.dummy, 'dummyLegTransferCap', 0, 150, 1).name('下肢传导上限 (HP)');
   fBlocks.add(CONFIG.dummy, 'dummyHeadOverkillThreshold', 0, 200, 1).name('头部碎裂起始过伤 (HP)');
   fBlocks.add(CONFIG.dummy, 'dummyHeadOverkillRange', 1, 200, 1).name('碎裂概率爬升区间 (HP)');
   fBlocks.add(CONFIG.dummy, 'dummyBleedDps', 0, 20, 0.5).name('每处流血 HP/s');
+  fBlocks.add(CONFIG.dummy, 'dummyNeckBleedDps', 10, 200, 5).name('颈部致死流血 HP/s');
   fBlocks.close();
   fDummyArmorRed.add(CONFIG.dummy, 'dummyEqualPenChance', 0, 1, 0.05).name('同级满耐久击穿率');
   fDummy.add(CONFIG.dummy, 'dummyBaseDamage', 5, 100, 1).name('基础生命伤害');
@@ -554,16 +557,27 @@ export function initUi({
   fBalance.add(CONFIG.dummy, 'dummyPoolThreshold', 0.2, 4, 0.05).name('受击迈步阈值 (m/s)');
   fBalance.add(CONFIG.dummy, 'dummyPoolDrainMs', 80, 800, 10).name('冲量池排空 (ms)');
   fBalance.add(CONFIG.dummy, 'dummyKnockdownSpeed', 0.5, 5, 0.05).name('冲量击倒阈值 (m/s)');
+  const fKdMult = fBalance.addFolder('冲量击倒部位倍率');
+  fKdMult.add(CONFIG.dummy, 'dummyKdHead', 0, 3.0, 0.05).name('头部击倒倍率');
+  fKdMult.add(CONFIG.dummy, 'dummyKdNeck', 0, 3.0, 0.05).name('颈部击倒倍率');
+  fKdMult.add(CONFIG.dummy, 'dummyKdUpperBody', 0, 3.0, 0.05).name('胸部击倒倍率');
+  fKdMult.add(CONFIG.dummy, 'dummyKdLowerBody', 0, 3.0, 0.05).name('腹部击倒倍率');
+  fKdMult.add(CONFIG.dummy, 'dummyKdUpperLimb', 0, 3.0, 0.05).name('上肢击倒倍率');
+  fKdMult.add(CONFIG.dummy, 'dummyKdLowerLimb', 0, 3.0, 0.05).name('下肢击倒倍率');
+  fKdMult.close();
   fBalance.add(CONFIG.dummy, 'dummyRiseMs', 800, 2600, 50).name('倒地后起身 (ms)');
   fBalance.add(CONFIG.dummy, 'dummyPredictTime', 0.1, 0.65, 0.01).name('重心预测时间 (s)');
   fBalance.add(CONFIG.dummy, 'dummyStepMargin', 0, 0.15, 0.005).name('弱辅助迈步余量 (m)');
   fBalance.add(CONFIG.dummy, 'dummyStepLimit', 1, 6, 1).name('步数上限');
   fBalance.add(CONFIG.dummy, 'dummyStableSpeed', 0.03, 0.35, 0.01).name('站稳速度 (m/s)');
   fBalance.add(CONFIG.dummy, 'dummyLiftLimit', 0, 0.95, 0.01).name('弱辅助上限 / 体重');
+  fBalance.add(CONFIG.dummy, 'dummyBraceUpperStamRed', 0, 0.95, 0.05).name('抗冲击上半身体力减伤');
   fBalance.add(CONFIG.dummy, 'dummyBalanceDebug').name('显示平衡调试');
   fDummy.add(CONFIG.dummy, 'dummyPelvisSpring', 50, 800, 10).name('骨盆归位刚度');
   fDummy.add(CONFIG.dummy, 'dummyPelvisDamp', 5, 100, 1).name('骨盆归位阻尼');
   const fFall = fDummy.addFolder('倒地与失力');
+  fFall.add(CONFIG.dummy, 'dummyJointDamping', 0.2, 2.5, 0.05).name('关节内部旋转阻尼');
+  fFall.add(CONFIG.dummy, 'dummyRagdollMaxSpin', 3, 20, 0.5).name('布娃娃最大角速度 (rad/s)');
   const fBrace = fFall.addFolder('腿部绷紧与直倒');
   fBrace.add(CONFIG.dummy, 'dummyBraceOnStun').name('击晕时绷紧');
   fBrace.add(CONFIG.dummy, 'dummyBraceOnDeath').name('死亡时绷紧');

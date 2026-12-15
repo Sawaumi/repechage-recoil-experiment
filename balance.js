@@ -65,11 +65,11 @@ function drainDummyPool(d, dt, cfg) {
   }
 }
 
-function recordImpact(d, dir, dv, speed, cfg, block, point) {
-  // 只累计实际施加的水平冲量。快速同向连击可击倒，反向冲量相抵。
+function recordImpact(d, dir, dv, speed, cfg, block, point, knockDv = dv) {
+  // 只累计实际施加的水平冲量。快速同向连击可击倒，反向冲量相抵。击倒使用独立部位倍率。
   d.push.multiplyScalar(Math.exp(-d.hitAge / 0.23));
-  d.push.x += dir.x * dv;
-  d.push.z += dir.z * dv;
+  d.push.x += dir.x * knockDv;
+  d.push.z += dir.z * knockDv;
   // 迈步池按水平速度变化累积，击倒仍使用上面的短时冲量。
   if (Math.hypot(dir.x, dir.z) * dv > 1e-6) {
     d.pool.x += dir.x * dv;
@@ -373,22 +373,28 @@ function captureRiseStance(d) {
   updateRiseSupports(d);
 }
 
-function beginDummyRise(d, cfg, releaseDummyBrace) {
+function beginDummyRise(d, cfg, releaseDummyBrace, opts = null) {
   releaseDummyBrace(d);
   // 胸部正面朝天为仰卧，朝地为俯卧。侧卧按贴地侧决定先用哪只手。
   const chest = d.parts.torso.body;
   const facing = _balancePos.set(0, 0, 1).applyQuaternion(chest.quaternion).y;
   const right = _balancePos.set(1, 0, 0).applyQuaternion(chest.quaternion).y;
+  const quick = !!opts?.quick;
+  const knockDir = opts?.knockDir ? opts.knockDir.clone() : null;
+  const catchSide = opts?.catchSide ?? 0;
+  const startGain = quick ? 0.48 : 0;
   d.rise = {
     back: facing > 0.38, side: Math.abs(facing) <= 0.38,
-    lead: right < 0 ? 1 : -1,
+    lead: catchSide || (right < 0 ? 1 : -1),
+    quick, knockDir, catchSide, startGain,
     origin: new THREE.Vector3().copy(d.parts.pelvis.body.position),
     from: new Map(d.partList.map(p => [p, new THREE.Quaternion().copy(p.body.quaternion)]))
   };
   d.fall = d.balance = null;
   d.state = 'recovering';
-  d.recoverTimer = d.pidGainScale = 0;
-  d.riseDuration = cfg.dummyRiseMs / 1000;
+  d.recoverTimer = 0;
+  d.pidGainScale = startGain;
+  d.riseDuration = (cfg.dummyRiseMs / 1000) * (quick ? 0.62 : knockDir ? 0.78 : 1.0);
   d.restX = d.parts.pelvis.body.position.x;
   d.restZ = d.parts.pelvis.body.position.z + (d.rise.back ? 0.22 : -0.07) * d.parts.pelvis.group.scale.x;
   d.stagger = 0;
@@ -429,9 +435,13 @@ function aimRiseArm(d, p, press) {
   const elbow = d.destroyed.has('hand' + side);
   const tuck = d.destroyed.has('lowerArm' + side);
   const behind = d.rise.back;
-  const pitch = tuck ? -0.8 : upper ? (behind ? 0.61 : 0.21) : elbow ? -0.73 : behind ? 0.18 : -0.45;
+  const prop = behind && d.rise.catchSide && sign === d.rise.catchSide;
+  const counterSweep = behind && d.rise.catchSide && sign !== d.rise.catchSide;
+  const pitch = tuck ? -0.8
+    : upper ? (prop ? 0.78 : counterSweep ? -0.68 : behind ? 0.61 : 0.21)
+    : elbow ? -0.73 : (prop ? -0.22 : counterSweep ? -1.05 : behind ? 0.18 : -0.45);
   _balanceQuat.setFromAxisAngle(dummyPitchAxis, pitch);
-  _balanceInv.setFromAxisAngle(balanceRollAxis, sign * (tuck ? 0.08 : behind ? 0.42 : 0.27));
+  _balanceInv.setFromAxisAngle(balanceRollAxis, sign * (tuck ? 0.08 : prop ? 0.52 : behind ? 0.42 : 0.27));
   p.stanceQuat.slerp(_balanceQuat.premultiply(_balanceInv), press);
 }
 
@@ -521,6 +531,13 @@ function updateAssistedPose(d, a, dt, cfg, scale) {
   const crouch = 1 - smooth(progress, 0.48, 0.96);
   const press = 1 - smooth(progress, 0.27, 0.62);
   const gather = 1 - smooth(progress, 0, 0.31);
+  if (rising && d.rise.knockDir) {
+    const braceBlend = smooth(progress, 0.45, 0.95);
+    if (braceBlend > 0) {
+      a.counter.lerp(_balancePos.copy(d.rise.knockDir).multiplyScalar(-0.88), braceBlend);
+      a.brace = a.counter.length();
+    }
+  }
   const weightShift = (a.swing === 'L' ? 1 : -1) * arc;
   const landing = a.swing ? Math.sin(Math.PI * smooth(a.elapsed, swingDuration - 0.06, swingDuration + 0.065)) : 0;
   d.breath += dt * (2.1 + 1.9 * a.brace);
@@ -570,7 +587,8 @@ function updateAssistedPose(d, a, dt, cfg, scale) {
   torso.stanceQuat.setFromAxisAngle(dummyPitchAxis, pitch);
   _balanceQuat.setFromAxisAngle(balanceRollAxis, tilt);
   torso.stanceQuat.premultiply(_balanceQuat);
-  torso.stanceQuat.premultiply(_balanceQuat.setFromAxisAngle(balanceYawAxis, 0.105 + a.yaw));
+  const riseYaw = (rising && d.rise.back && d.rise.catchSide && press > 0) ? -d.rise.catchSide * 0.45 * press : 0;
+  torso.stanceQuat.premultiply(_balanceQuat.setFromAxisAngle(balanceYawAxis, 0.105 + a.yaw + riseYaw));
   for (const p of d.partList) {
     if (!p.parentPart || d.destroyed.has(p.name)) continue;
     if (p !== torso && p.zone !== 'lowerLimb') {

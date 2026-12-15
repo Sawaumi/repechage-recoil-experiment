@@ -3,24 +3,26 @@ import * as THREE from 'three';
 // ==== SECTION: 按人体截面放样，尺寸单位 mm，+Z 为正面 ====
 // 每个部位一次生成，分材质合批。渲染和射线共用同一份闭合表面。
 const cache = new Map();
+const armorCache = new Map();
+const helmetBreakCache = new Map();
 const shell = null;
-const rubber = 0x25272a, seam = 0x393935, webbing = 0x635d4f, edge = 0x94866c;
-const canvas = 0x817969, orange = 0xff922d, lens = 0x854117;
+const plate = null;
+const accent = -1;
+const rubber = 0x25272a, seam = 0x393935;
 const sides = [-1, 1];
 const signedPow = (x, p) => Math.sign(x) * Math.abs(x) ** p;
 
-function tailor(name) {
+function createLoftBuilder(side, bucketForColor) {
   const position = [], colors = [], uv = [], faces = [[], [], []];
-  const side = name.endsWith('L') ? -1 : 1;
   const tint = new THREE.Color();
 
   // 每圈为 [高度, 半宽, 半深, 前后偏心, 左右偏心, 遮蔽系数]。衣料沿斜向错开褶线。
   function loft(color, rings, power = 1, wrinkle = 0, n = 24, rotation = null) {
-    const index = faces[color === shell ? 0 : color === lens ? 2 : 1];
+    const index = faces[bucketForColor(color)];
     const start = position.length / 3;
     const v = new THREE.Vector3();
     const center = (rings[0][0] + rings.at(-1)[0]) / 2;
-    tint.setHex(color ?? 0xffffff);
+    tint.setHex(color === null || color === accent ? 0xffffff : color);
     for (const [y, w, r, z = 0, x = 0, ao = 1] of rings) {
       const first = position.length / 3;
       for (let i = 0; i < n; i++) {
@@ -50,146 +52,230 @@ function tailor(name) {
   function pad(color, x, y, z, w, h, depth, rz = 0, ry = 0, rx = 0) {
     const b = Math.min(6, h * 0.24, depth * 0.26, w * 0.26);
     const a = w / 2, r = depth / 2, low = y - h / 2, high = y + h / 2;
-    loft(color, [[low, a-b, r-b, z, x, 0.64], [low+b, a, r, z, x, 0.88],
-      [high-b, a, r, z, x], [high, a-b, r-b, z, x]], 0.38, 0, 12,
+    loft(color, [[low, a - b, r - b, z, x, 0.64], [low + b, a, r, z, x, 0.88],
+      [high - b, a, r, z, x], [high, a - b, r - b, z, x]], 0.38, 0, 12,
       new THREE.Euler(rx, ry, rz));
   }
 
-  if (name === 'head') {
-    // 针织面罩、颧弓、下颌，面屏两翼绕过太阳穴。
-    loft(seam, [[-107,34,42,27],[-93,51,65,23],[-67,65,83,13],[-40,72,97,11],
-      [-17,76,99,8],[6,78,105,3],[46,80,98], [86,61,73],[102,28,43]], 0.93, 1);
-    loft(rubber, [[-96,40,37,50],[-78,55,49,50],[-53,64,62,46],[-30,50,51,62],
-      [-13,25,35,78],[1,12,28,81]], 0.86);
-    for (const s of sides) {
-      for (let j = 0; j < 3; j++) pad(webbing,s*31,-48-j*10,102-j*3,26,4,5,s*0.3,s*0.46);
-      pad(rubber, s*39, 6, 90, 88, 57, 39, s*0.08, s*0.43);
-      pad(lens, s*42, 7, 101, 74, 42, 24, s*0.1, s*0.43);
-      pad(0xf7b553,s*42,21,113,56,2.5,2,s*0.1,s*0.43);
-      pad(rubber,s*83,-3,-3,33,90,69,-s*0.05);
-      pad(shell,s*95,-4,-6,21,73,59);
-      pad(seam,s*105,-3,-6,5,42,37);
-      pad(edge,s*108,6,-6,3,6,24);
-    }
-    loft(shell, [[23,91,109,-6,0,0.55],[34,100,121,-3],[65,96,113,-6],
-      [88,83,98,-9],[107,57,70,-11],[117,26,35,-12],[119,8,12,-12]], 0.88);
-    loft(rubber, [[22,93,112,-6],[26,100,120,-4],[32,101,123,-4],[35,99,121,-4]],0.88);
-    pad(seam,0,59,108,50,52,14,0,0,-0.28);
-    pad(rubber,0,59,117,33,32,12,0,0,-0.28);
-    pad(edge,0,60,124,21,4,3);
-    for (const s of sides) {
-      pad(webbing,s*87,53,14,19,29,112,0,s*0.08);
-      for (let j = 0; j < 4; j++) pad(seam,s*98,53,37-j*16,5,18,8);
-    }
-  } else if (name === 'neck') {
-    loft(shell, [[159,77,72],[199,63,63],[219,57,61,3],[239,53,59,7],[264,51,51,9]],1,1.6);
-  } else if (name === 'torso') {
-    loft(canvas, [[-233,133,93],[-191,142,100],[-167,137,99],[-135,144,103],
-      [-42,156,109],[64,176,112],[120,202,111],[155,222,95],[182,198,81],[204,93,73],[211,55,58]],0.9,2);
-    // 前后背心、胸前织带、带翻盖的独立软袋。
-    loft(shell, [[-167,135,107,0,0,0.56],[-152,158,118],[-74,164,120],
-      [61,174,125],[105,151,123],[151,108,106],[158,95,98]],0.64);
-    loft(seam,[[-151,157,119],[-143,161,122],[-137,162,123]],0.64);
-    for (const s of sides) {
-      pad(webbing,s*105,137,86,48,142,47,s*0.21, s*0.16,-0.37);
-      pad(seam,s*115,111,110,52,37,24,s*0.19);
-      pad(edge,s*115,111,123,37,8,6,s*0.19);
-      pad(seam,s*111,128,-80,54,142,52,s*0.18,0,0.47);
-      pad(webbing,s*158,-44,0,29,143,147);
-      for (let i=0;i<3;i++) pad(seam,s*170,-88+i*41,0,11,20,131);
-    }
-    pad(seam,0,87,121,155,51,13);
-    pad(0xaba387,0,87,128,133,34,4);
-    // 识别章
-    for (let i=-1;i<=1;i++) pad(rubber, i*27,87,131,14,27,3,-0.32);
-    pad(orange,0,49,126,118,7,5);
-    for (let i=-1;i<=1;i++) {
-      const x = i*84, z = i ? 126 : 136;
-      pad(seam,x,-55,z,81,144,40,0,i*0.19);
-      pad(shell,x,-63,z+7,75,120,42,0,i*0.19);
-      pad(webbing,x,-15,z+22,76,47,19,0,i*0.19);
-      pad(edge,x,-38,z+29,71,5,7,0,i*0.19);
-      pad(seam,x,-54,z+30,18,42,7,0,i*0.19);
-      pad(rubber,x,-52,z+36,26,21,7,0,i*0.19);
-    }
-    pad(seam,0,8,-120,222,247,32);
-    for (let i=0;i<6;i++) pad(webbing,0,-85+i*34,-137,202,19,8);
-  } else if (name === 'pelvis') {
-    loft(shell,[[-124,74,72,-11,0,0.8],[-95,136,107,-10],[-52,169,122,-7],
-      [15,168,119,-6],[68,156,109],[112,141,94]],0.88,2);
-    loft(rubber,[[29,164,117],[35,172,123],[83,165,119],[88,156,112]],0.76);
-    pad(webbing,0,58,124,84,47,18);
-    pad(shell,0,-30,109,39,144,16);
-    pad(seam,15,-27,116,3,109,4);
-    pad(rubber,0,58,133,62,33,11);
-    for(const s of sides) {
-      pad(seam,s*102,55,103,63,84,33,0,s*0.49);
-      pad(webbing,s*104,78,115,64,33,18,0,s*0.49);
-      pad(webbing,s*166,47,-14,41,94,87);
-    }
-  } else if (name.startsWith('upperArm')) {
-    loft(shell,[[-172,32,35],[-143,49,50],[-111,54,52],[-91,48,51],[-68,59,57],[-27,60,65],
-      [24,64,69],[82,68,69],[134,74,77],[170,64,66],[192,48,49],[204,22,23]],1,2.1);
-    pad(webbing,side*57,57,2,30,105,101,side*-0.09);
-    pad(seam,side*71,62,3,12,75,81);
-    pad(orange,side*78,70,4,4,13,66);
-    loft(webbing,[[-62,57,60],[-59,62,62],[-34,63,66],[-32,60,63]]);
-  } else if (name.startsWith('lowerArm')) {
-    loft(shell,[[-126,35,36],[-91,42,43],[-76,47,48],[-60,43,46],[-39,52,50],
-      [13,57,58],[63,60,58],[95,56,54],[122,48,50],[146,30,32]],1,1.8);
-    loft(seam,[[-119,41,43],[-111,46,46],[-84,47,48],[-81,42,44]]);
-    pad(rubber,side*47,84,-17,28,91,79);
-    pad(webbing,side*58,82,-18,16,74,60);
-    if (side < 0) pad(rubber,-46,-95,2,16,41,49);
-  } else if (name.startsWith('hand')) {
-    loft(shell,[[-65,27,31,7],[-48,43,46,4],[-19,46,53],[12,37,48],[39,33,36],[52,30,32]],0.75);
-    for(let i=0;i<4;i++) {
-      pad(rubber, -side*19, -36, -32+i*23, 48, 62, 22, -side*0.19);
-      pad(seam, side*22, -45, -32+i*23, 38, 41, 22, side*0.09);
-    }
-    pad(webbing,-side*36,-7,29,36,69,38,side*0.24,0,0.35);
-  } else if (name.startsWith('upperLeg')) {
-    loft(shell,[[-244,43,52],[-218,66,69],[-193,71,74],[-159,66,71],[-135,75,78],[-112,71,75],
-      [-75,79,83],[3,85,94],[76,90,106],[144,94,112,-5],[199,92,105,-11],[247,76,87,-13],[267,57,65,-12]],1,2.8);
-    pad(webbing,side*77,15,6,47,163,137);
-    loft(webbing,[[86,91,109,-2],[90,94,112,-3],[113,95,114,-4],[116,91,109,-4]],1,0.7);
-    pad(seam,side*28,96,102,49,30,13,0,side*0.26);
-    pad(edge,side*28,96,109,26,7,5,0,side*0.26);
-    pad(canvas,side*95,24,7,23,140,124);
-    pad(seam,side*103,69,7,20,48,131);
-    pad(edge,side*112,48,7,6,7,121);
-    loft(seam,[[-172,68,75],[-166,71,77],[-139,75,80],[-135,72,76]]);
-  } else if (name.startsWith('lowerLeg')) {
-    loft(shell, [[-190,46,45],[-151,51,56],[-126,59,62],[-115,50,58],[-92,58,59],[-74,56,58],
-      [-31,65,74,-7],[26,69,82,-10],[91,65,73,-7],[130,58,67],[178,64,72],[202,61,64],[224,36,42]],1,2.4);
-    loft(seam,[[71,68,76,-7],[77,71,79,-7],[101,67,76,-5],[105,63,72,-5]]);
-    pad(rubber,0,169,61,126,149,44);
-    pad(webbing,0,170,76,107,128,38);
-    for(let j=0;j<3;j++) pad(seam,0,138+j*26,95,69,6,5);
-    loft(rubber,[[-188,55,65],[-169,61,69],[-108,62,69],[-101,59,66]]);
-    loft(webbing,[[-153,60,69],[-149,63,71],[-136,63,71],[-133,60,69]]);
-  } else if (name.startsWith('foot')) {
-    loft(rubber,[[-43,55,126,27],[-36,59,133,27],[-18,58,134,27],[-11,55,128,27]],0.67);
-    loft(shell,[[-18,55,128,27],[6,55,126,27],[24,54,106,13],[47,53,76,-13],[72,51,65,-24],[94,49,59,-24]],0.75);
-    pad(seam,0,2,125,106,33,69);
-    pad(rubber,0,47,66,72,95,24,0,0,-0.86);
-    for(let j=0;j<5;j++) pad(rubber,0,22+j*10,110-j*12,81,6,11,j%2 ? 0.13 : -0.13);
-    for(let j=0;j<8;j++) pad(seam,0,-33,126-j*29,118,15,16);
+  function build() {
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
+    geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+    geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    let offset = 0;
+    faces.forEach((indices, i) => {
+      if (indices.length) geometry.addGroup(offset, indices.length, i);
+      offset += indices.length;
+    });
+    geometry.setIndex(faces.flat());
+    geometry.computeVertexNormals();
+    geometry.computeBoundingSphere();
+    return geometry;
   }
 
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
-  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
-  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-  let offset = 0;
-  faces.forEach((indices, i) => {
-    if (indices.length) geometry.addGroup(offset, indices.length, i);
-    offset += indices.length;
-  });
-  geometry.setIndex(faces.flat());
-  geometry.computeVertexNormals();
-  geometry.computeBoundingSphere();
-  return geometry;
+  return { loft, pad, build };
+}
+
+// ==== SECTION: 真无甲素体（仅头套 + 素色服装，无头盔/防弹衣/挂载装备） ====
+function tailor(name) {
+  const side = name.endsWith('L') ? -1 : 1;
+  const { loft, pad, build } = createLoftBuilder(side, color => (color === shell ? 0 : 1));
+
+  if (name === 'head') {
+    // 仅针织头套（无头盔、无护目镜、无面罩、无耳机）。
+    loft(shell, [[-107,34,42,27],[-93,51,65,23],[-67,65,83,13],[-40,72,97,11],
+      [-17,76,99,8],[6,78,105,3],[46,80,98],[86,61,73],[104,28,43]], 0.93, 1);
+    pad(rubber, 0, 12, 92, 86, 20, 22);
+  } else if (name === 'neck') {
+    loft(shell, [[159,77,72],[199,63,63],[219,57,61,3],[239,53,59,7],[264,51,51,9]], 1, 1.4);
+  } else if (name === 'torso') {
+    // 素色上衣，无防弹背心、弹匣袋与织带。
+    loft(shell, [[-233,133,93],[-191,142,100],[-167,137,99],[-135,144,103],
+      [-42,156,109],[64,176,112],[120,202,111],[155,222,95],[182,198,81],[204,93,73],[211,55,58]], 0.9, 2);
+  } else if (name === 'pelvis') {
+    // 素色长裤髋部，无战术腰带与副包。
+    loft(shell, [[-124,74,72,-11,0,0.8],[-95,136,107,-10],[-52,169,122,-7],
+      [15,168,119,-6],[68,156,109],[112,141,94]], 0.88, 2);
+  } else if (name.startsWith('upperArm')) {
+    // 素色大臂衣袖，无臂章、肩袋与绑带。
+    loft(shell, [[-172,32,35],[-143,49,50],[-111,54,52],[-91,48,51],[-68,59,57],[-27,60,65],
+      [24,64,69],[82,68,69],[134,74,77],[170,64,66],[192,48,49],[204,22,23]], 1, 2.1);
+  } else if (name.startsWith('lowerArm')) {
+    // 素色小臂衣袖，无护肘与腕部挂载。
+    loft(shell, [[-126,35,36],[-91,42,43],[-76,47,48],[-60,43,46],[-39,52,50],
+      [13,57,58],[63,60,58],[95,56,54],[122,48,50],[146,30,32]], 1, 1.8);
+  } else if (name.startsWith('hand')) {
+    loft(shell, [[-65,27,31,7],[-48,43,46,4],[-19,46,53],[12,37,48],[39,33,36],[52,30,32]], 0.75);
+    for (let i = 0; i < 4; i++) {
+      pad(shell, -side * 18, -36, -30 + i * 21, 44, 58, 20, -side * 0.18);
+      pad(seam, side * 18, -44, -30 + i * 21, 34, 38, 19, side * 0.08);
+    }
+    pad(shell, -side * 34, -8, 28, 32, 64, 34, side * 0.22, 0, 0.34);
+  } else if (name.startsWith('upperLeg')) {
+    // 素色大腿裤腿，无腿挂袋与绑带。
+    loft(shell, [[-244,43,52],[-218,66,69],[-193,71,74],[-159,66,71],[-135,75,78],[-112,71,75],
+      [-75,79,83],[3,85,94],[76,90,106],[144,94,112,-5],[199,92,105,-11],[247,76,87,-13],[267,57,65,-12]], 1, 2.8);
+  } else if (name.startsWith('lowerLeg')) {
+    // 素色小腿裤腿，无护膝与护腿绑带。
+    loft(shell, [[-190,46,45],[-151,51,56],[-126,59,62],[-115,50,58],[-92,58,59],[-74,56,58],
+      [-31,65,74,-7],[26,69,82,-10],[91,65,73,-7],[130,58,67],[178,64,72],[202,61,64],[224,36,42]], 1, 2.4);
+  } else if (name.startsWith('foot')) {
+    // 简洁素色鞋靴。
+    loft(rubber, [[-43,55,126,27],[-36,59,133,27],[-18,58,134,27],[-11,55,128,27]], 0.67);
+    loft(shell, [[-18,55,128,27],[6,55,126,27],[24,54,106,13],[47,53,76,-13],[72,51,65,-24],[94,49,59,-24]], 0.75);
+  }
+
+  return build();
+}
+
+// ==== SECTION: 独立分部位护甲建模（生效时包裹素体，破甲后隐藏/飞出） ====
+function tailorArmor(name) {
+  const side = name.endsWith('L') ? -1 : 1;
+  // group 0 = 护甲主色 (armorMat), group 1 = 护甲饰边 (armorTrimMat), group 2 = 暗色绑带/胶边 (trim)
+  const { loft, pad, build } = createLoftBuilder(side, color => (color === plate ? 0 : color === accent ? 1 : 2));
+
+  if (name === 'head') {
+    // 独立战术头盔：盔壳、胶边、前部夜视仪底座、侧导轨与护耳盔片
+    loft(plate, [[22,92,110,-6,0,0.62],[34,102,123,-3],[66,98,115,-6],
+      [90,85,100,-9],[109,59,72,-11],[119,27,36,-12],[121,9,13,-12]], 0.88);
+    loft(rubber, [[20,94,113,-6],[26,102,122,-4],[32,103,125,-4],[35,101,123,-4]], 0.88);
+    pad(seam, 0, 59, 110, 48, 50, 14, 0, 0, -0.28);
+    pad(accent, 0, 60, 120, 26, 22, 8, 0, 0, -0.28);
+    for (const s of sides) {
+      pad(seam, s * 90, 53, 14, 18, 26, 108, 0, s * 0.08);
+      pad(accent, s * 99, 53, 14, 6, 10, 86, 0, s * 0.08);
+      pad(rubber, s * 84, 2, -6, 24, 72, 62);
+      pad(plate, s * 94, 2, -6, 20, 64, 54);
+    }
+  } else if (name === 'neck') {
+    // 防弹护颈项圈
+    loft(plate, [[164,89,84,0,0,0.75],[182,82,79,2],[214,74,74,4],[240,68,70,7],[248,64,66,8]], 0.92);
+    loft(accent, [[242,69,71,7],[248,66,68,8],[252,63,65,8]], 0.92);
+  } else if (name === 'torso') {
+    // 独立防弹背心 / 插板承载背心
+    loft(plate, [[-172,149,117,0,0,0.65],[-152,167,128],[-74,174,130],
+      [61,184,134],[108,162,130],[152,118,112],[162,102,103]], 0.62);
+    loft(accent, [[-162,164,127],[-154,169,130],[-146,168,129]], 0.62);
+    pad(plate, 0, -2, 124, 210, 255, 26);
+    pad(accent, 0, 92, 135, 150, 18, 8);
+    pad(plate, 0, 6, -122, 218, 252, 26);
+    pad(accent, 0, 92, -133, 150, 18, 8);
+    for (const s of sides) {
+      pad(rubber, s * 108, 140, 84, 48, 136, 44, s * 0.21, s * 0.16, -0.37);
+      pad(rubber, s * 110, 132, -80, 50, 136, 46, s * 0.18, 0, 0.47);
+      pad(rubber, s * 166, -44, 0, 24, 136, 156);
+    }
+  } else if (name === 'pelvis') {
+    // 独立下躯干护甲：防弹腰封、护裆与侧胯甲片
+    loft(rubber, [[26,172,125],[34,180,131],[84,172,126],[90,164,119]], 0.78);
+    pad(plate, 0, -32, 122, 148, 148, 26);
+    pad(accent, 0, 26, 134, 118, 14, 8);
+    pad(plate, 0, -20, -124, 172, 136, 24);
+    for (const s of sides) {
+      pad(plate, s * 174, 18, -4, 26, 126, 136);
+      pad(accent, s * 186, 56, -4, 8, 16, 110);
+    }
+  } else if (name.startsWith('upperArm')) {
+    // 独立大臂护甲：包裹式臂甲 + 肩甲片 + 固定绑带
+    loft(plate, [[-98,66,68],[-40,72,76],[36,76,80],[108,82,85],[158,76,78],[178,62,64]], 0.88);
+    pad(plate, side * 66, 78, 0, 34, 150, 124, side * -0.08);
+    pad(accent, side * 80, 92, 0, 10, 24, 96, side * -0.08);
+    loft(rubber, [[-96,67,69],[-88,69,71],[-72,70,72],[-66,68,70]], 0.92);
+  } else if (name.startsWith('lowerArm')) {
+    // 独立小臂护甲：包裹式护腕/护臂 + 外侧护板 + 护肘
+    loft(plate, [[-96,55,56],[-45,62,62],[20,68,67],[78,67,65],[112,59,60]], 0.85);
+    pad(plate, side * 56, 32, -8, 28, 152, 92);
+    pad(accent, side * 68, 42, -8, 8, 18, 74);
+    loft(rubber, [[-98,54,56],[-90,57,58],[-76,58,59],[-70,56,57]], 0.92);
+  } else if (name.startsWith('hand')) {
+    // 独立手部护甲：包裹手背与指节装甲壳
+    loft(plate, [[-44,52,58,4],[-16,56,63],[18,48,57],[42,42,46]], 0.72);
+    pad(accent, side * 16, -24, 4, 44, 34, 82);
+  } else if (name.startsWith('upperLeg')) {
+    // 独立大腿护甲：包裹式腿甲 + 外侧防弹插板 + 绑带
+    loft(plate, [[-148,86,90],[-75,91,96],[12,98,108],[95,103,119,-3],[164,104,121,-7],[198,98,112,-10]], 0.88);
+    pad(plate, side * 86, 26, 12, 34, 210, 148);
+    pad(accent, side * 100, 62, 12, 10, 24, 118);
+    loft(rubber, [[-146,87,91],[-138,90,94],[-120,91,95],[-114,88,92]], 0.92);
+  } else if (name.startsWith('lowerLeg')) {
+    // 独立小腿护甲：包裹式胫甲 + 护膝甲 + 绑带
+    loft(plate, [[-128,70,73],[-74,70,72],[-15,78,87,-7],[45,81,93,-9],[108,76,84,-5],[150,74,80]], 0.86);
+    pad(plate, 0, 155, 72, 134, 128, 42);
+    pad(accent, 0, 160, 92, 92, 22, 10);
+    pad(plate, 0, 10, 74, 112, 172, 32);
+    pad(accent, 0, 18, 88, 76, 18, 8);
+    loft(rubber, [[-122,70,74],[-114,73,77],[-98,74,77],[-92,71,74]], 0.92);
+  } else if (name.startsWith('foot')) {
+    // 独立脚部护甲：包裹脚面与脚踝护甲
+    loft(plate, [[-14,66,138,27],[12,66,135,27],[36,64,112,12],[62,62,82,-14],[86,59,70,-22]], 0.72);
+    pad(accent, 0, 22, 118, 94, 24, 54);
+  }
+
+  return build();
+}
+
+// ==== SECTION: 头盔破甲整体或 2-3 大块分片几何体 ====
+export function getHelmetBreakGeometries(pieceCount = 1) {
+  const count = pieceCount <= 1 ? 1 : pieceCount >= 3 ? 3 : 2;
+  if (helmetBreakCache.has(count)) return helmetBreakCache.get(count);
+  if (!armorCache.has('head')) armorCache.set('head', tailorArmor('head'));
+  const source = armorCache.get('head');
+  if (count === 1) {
+    const res = [{ geometry: source, angle: 0 }];
+    helmetBreakCache.set(1, res);
+    return res;
+  }
+
+  const pos = source.attributes.position;
+  const col = source.attributes.color;
+  const uv = source.attributes.uv;
+  const idx = source.index;
+  const buckets = Array.from({ length: count }, (_, i) => ({
+    position: [], colors: [], uv: [], faces: [[], [], []],
+    angle: (i + 0.5) * (Math.PI * 2 / count)
+  }));
+
+  for (const group of source.groups) {
+    const end = group.start + group.count;
+    const matIdx = group.materialIndex ?? 0;
+    for (let i = group.start; i < end; i += 3) {
+      const a = idx.getX(i), b = idx.getX(i + 1), c = idx.getX(i + 2);
+      const cx = (pos.getX(a) + pos.getX(b) + pos.getX(c)) / 3;
+      const cy = (pos.getY(a) + pos.getY(b) + pos.getY(c)) / 3 - 0.072;
+      const cz = (pos.getZ(a) + pos.getZ(b) + pos.getZ(c)) / 3 + 0.006;
+      let ang = Math.atan2(cx, cz) + 0.22 * Math.sin(cy * 38);
+      if (ang < 0) ang += Math.PI * 2;
+      const bucket = buckets[Math.floor((ang / (Math.PI * 2)) * count) % count];
+      const base = bucket.position.length / 3;
+      for (const vIdx of [a, b, c]) {
+        bucket.position.push(pos.getX(vIdx), pos.getY(vIdx), pos.getZ(vIdx));
+        bucket.colors.push(col.getX(vIdx), col.getY(vIdx), col.getZ(vIdx));
+        bucket.uv.push(uv.getX(vIdx), uv.getY(vIdx));
+      }
+      bucket.faces[matIdx].push(base, base + 1, base + 2);
+    }
+  }
+
+  const result = [];
+  for (const b of buckets) {
+    const totalIndices = b.faces[0].length + b.faces[1].length + b.faces[2].length;
+    if (!totalIndices) continue;
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(b.position, 3));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(b.colors, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(b.uv, 2));
+    let offset = 0;
+    b.faces.forEach((indices, mIdx) => {
+      if (indices.length) geo.addGroup(offset, indices.length, mIdx);
+      offset += indices.length;
+    });
+    geo.setIndex(b.faces.flat());
+    geo.computeVertexNormals();
+    geo.computeBoundingSphere();
+    result.push({ geometry: geo, angle: b.angle });
+  }
+  helmetBreakCache.set(count, result);
+  return result;
 }
 
 // ==== SECTION: 布纹、护具与面屏 ====
@@ -199,13 +285,13 @@ function weaveMap() {
   for (let i = 0; i < 256 * 256; i++) {
     const u = (i % 256) * Math.PI / 128, v = (i >> 8) * Math.PI / 128;
     const grain = (i * 73 % 19) + ((i + (i >> 8)) % 4 < 2 ? 11 : 0);
-    const field = Math.sin(3*u + 4*v + Math.sin(5*v)) + Math.sin(4*u - 2*v + Math.sin(8*u))
-      + 0.69 * Math.cos(11*u + 6*v) + 0.4 * Math.sin(17*u - 15*v) + 0.2 * Math.sin(31*u + 26*v);
+    const field = Math.sin(3 * u + 4 * v + Math.sin(5 * v)) + Math.sin(4 * u - 2 * v + Math.sin(8 * u))
+      + 0.69 * Math.cos(11 * u + 6 * v) + 0.4 * Math.sin(17 * u - 15 * v) + 0.2 * Math.sin(31 * u + 26 * v);
     const value = (field < -1.5 ? 112 : field < -0.45 ? 172 : field < 1.25 ? 222 : 255) - grain;
     pixels.fill(value, i * 4, i * 4 + 3);
     pixels[i * 4 + 3] = 255;
   }
-  const map = new THREE.DataTexture(pixels,256,256);
+  const map = new THREE.DataTexture(pixels, 256, 256);
   map.wrapS = map.wrapT = THREE.RepeatWrapping;
   map.generateMipmaps = true;
   map.minFilter = THREE.LinearMipmapLinearFilter;
@@ -216,23 +302,38 @@ function weaveMap() {
 
 const weave = weaveMap();
 const trim = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.86 });
-const glass = new THREE.MeshStandardMaterial({ vertexColors:true, metalness:0.58, roughness:0.18, envMapIntensity:2.4 });
 
-export function buildDummyPartVisuals(name, shellMat, neckMat) {
+export function buildDummyPartVisuals(name, shellMat, neckMat, armorMat, armorTrimMat, neckArmorMat, neckArmorTrimMat) {
   const group = new THREE.Group();
   function surface(key, material) {
     if (!cache.has(key)) cache.set(key, tailor(key));
     material.vertexColors = true;
-    if (/Leg|Arm|pelvis|head/.test(key)) material.map = weave;
-    const mesh = new THREE.Mesh(cache.get(key), [material, trim, glass]);
+    if (/Leg|Arm|pelvis|torso|head|neck/.test(key)) material.map = weave;
+    const mesh = new THREE.Mesh(cache.get(key), [material, trim]);
     mesh.name = key;
     mesh.castShadow = mesh.receiveShadow = true;
     group.add(mesh);
     return mesh;
   }
+  function armorSurface(key, plateMat, trimMat) {
+    if (!armorCache.has(key)) armorCache.set(key, tailorArmor(key));
+    plateMat.vertexColors = true;
+    trimMat.vertexColors = true;
+    const mesh = new THREE.Mesh(armorCache.get(key), [plateMat, trimMat, trim]);
+    mesh.name = key + '_armor';
+    mesh.castShadow = mesh.receiveShadow = true;
+    mesh.visible = false;
+    group.add(mesh);
+    return { id: key, mesh, mat: plateMat, trimMat, active: false };
+  }
+
   const hitMeshes = [surface(name, shellMat)];
-  if (neckMat) hitMeshes.push(surface('neck', neckMat));
-  return { group, hitMeshes };
+  const armorMeshes = [armorSurface(name, armorMat, armorTrimMat)];
+  if (neckMat) {
+    hitMeshes.push(surface('neck', neckMat));
+    armorMeshes.push(armorSurface('neck', neckArmorMat, neckArmorTrimMat));
+  }
+  return { group, hitMeshes, armorMeshes };
 }
 
 // ==== SECTION: 贴地软阴影 ====

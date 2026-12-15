@@ -90,7 +90,8 @@ export function initDummyHud(ragdoll, world) {
       if (d.state !== 'alive') {
         const rising = d.state === 'recovering';
         const stunned = d.state === 'stunned';
-        d.barEl.stunBadge.textContent = rising ? 'RISING' : stunned ? 'STUNNED' : 'DOWN';
+        const bracing = d.state === 'knocked' && d.fall?.catching && d.fall.caught > 0;
+        d.barEl.stunBadge.textContent = rising ? 'RISING' : stunned ? (d.neckFatal ? 'BLEEDING' : 'STUNNED') : bracing ? 'BRACE' : 'DOWN';
         d.barEl.stunBadge.style.display = 'block';
         d.barEl.stunBar.style.display = stunned || rising ? 'block' : 'none';
         const progress = rising ? d.recoverTimer / d.riseDuration : stunned ? d.stunTimer / d.stunDuration : 0;

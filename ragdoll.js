@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import * as CANNON from 'cannon-es';
-import { buildDummyPartVisuals, createDummyShadows } from './dummyModel.js';
+import { buildDummyPartVisuals, createDummyShadows, getHelmetBreakGeometries } from './dummyModel.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { CONFIG, DEFAULT_CONFIG } from './config.js';
 import { clearDummyPool, setDummyStance, captureRiseStance, updateRiseSupports, recordImpact,
@@ -27,7 +27,7 @@ export function initRagdoll(world, steel) {
     gravity: new CANNON.Vec3(0, -9.82, 0)
   });
   cannonWorld.broadphase = new CANNON.SAPBroadphase(cannonWorld);
-  cannonWorld.solver.iterations = 16;
+  cannonWorld.solver.iterations = 24;
   cannonWorld.defaultContactMaterial.friction = 0.78;
   cannonWorld.defaultContactMaterial.restitution = 0;
 
@@ -78,6 +78,17 @@ export function initRagdoll(world, steel) {
     if (hitZone === 'lowerBody') return d.dummyImpLowerBody ?? 0.90;
     if (hitZone === 'upperLimb') return d.dummyImpUpperLimb ?? 0.75;
     if (hitZone === 'lowerLimb') return d.dummyImpLowerLimb ?? 1.15;
+    return 1.0;
+  }
+
+  function getDummyKnockdownMult(hitZone) {
+    const d = CONFIG.dummy || DEFAULT_CONFIG.dummy;
+    if (hitZone === 'head') return d.dummyKdHead ?? 1.35;
+    if (hitZone === 'neck') return d.dummyKdNeck ?? 1.35;
+    if (hitZone === 'upperBody') return d.dummyKdUpperBody ?? 1.00;
+    if (hitZone === 'lowerBody') return d.dummyKdLowerBody ?? 1.35;
+    if (hitZone === 'upperLimb') return d.dummyKdUpperLimb ?? 0.45;
+    if (hitZone === 'lowerLimb') return d.dummyKdLowerLimb ?? 1.75;
     return 1.0;
   }
 
@@ -223,7 +234,7 @@ export function initRagdoll(world, steel) {
   const dummyBlocks = Object.fromEntries(DUMMY_HITBOX_SPECS.map(spec => [spec.id, spec]));
   const dummyBlockRules = {
     head:   { label: '头', hp: 'dummyHeadHp', transfer: 'dummyVitalTransfer', lethal: true },
-    neck:   { label: '颈', hp: 'dummyNeckHp', transfer: 'dummyVitalTransfer', lethal: true },
+    neck:   { label: '颈', hp: 'dummyNeckHp', transfer: 'dummyVitalTransfer', neckFatal: true },
     torso:  { label: '上躯干', trunk: true, hp: 'dummyTorsoHp', transfer: 'dummyBodyTransfer' },
     pelvis: { label: '下躯干', trunk: true, hp: 'dummyPelvisHp', transfer: 'dummyBodyTransfer' }
   };
@@ -233,9 +244,12 @@ export function initRagdoll(world, steel) {
       ['upperArm', '大臂', 'Arm', 'lowerArm'], ['lowerArm', '小臂', 'Arm', 'hand'], ['hand', '手', 'Hand'],
       ['upperLeg', '大腿', 'Leg', 'lowerLeg'], ['lowerLeg', '小腿', 'Leg', 'foot'], ['foot', '脚', 'Foot']
     ]) {
+      const isArm = hp === 'Arm' || hp === 'Hand';
       dummyBlockRules[key + side] = {
         label: prefix + label, hp: 'dummy' + hp + 'Hp', next: next && next + side,
-        transfer: hp === 'Arm' || hp === 'Hand' ? 'dummyArmTransfer' : 'dummyLegTransfer'
+        transfer: isArm ? 'dummyArmTransfer' : 'dummyLegTransfer',
+        limb: (isArm ? 'arm' : 'leg') + side,
+        cap: isArm ? 'dummyArmTransferCap' : 'dummyLegTransferCap'
       };
     }
   }
@@ -283,6 +297,8 @@ export function initRagdoll(world, steel) {
     for (const item of d.xbotBoneOrder || []) item.bone.position.copy(item.restPosition);
     if (d.skins) updateDummySkinCuts(d);
     d.bleeds = 0;
+    d.neckFatal = false;
+    d.limbTransferred = { armL: 0, armR: 0, legL: 0, legR: 0 };
     d.blockHp = {};
     for (const [id, rule] of Object.entries(dummyBlockRules)) {
       if (rule.hp) d.blockHp[id] = CONFIG.dummy[rule.hp];
@@ -363,6 +379,18 @@ export function initRagdoll(world, steel) {
       color: tint, emissive, metalness: 0.55, roughness: 0.32, flatShading: true
     }))
   );
+  const armorBreakTrimMat = new THREE.MeshStandardMaterial({
+    color: 0x25272a, roughness: 0.78, metalness: 0.15, vertexColors: true, side: THREE.DoubleSide
+  });
+  const armorBreakMaterials = DUMMY_ARMOR_TABLE.map(({ color, trim, emissive }) => [
+    new THREE.MeshStandardMaterial({
+      color, emissive, metalness: 0.25, roughness: 0.56, vertexColors: true, side: THREE.DoubleSide
+    }),
+    new THREE.MeshStandardMaterial({
+      color: trim, emissive, metalness: 0.45, roughness: 0.4, vertexColors: true, side: THREE.DoubleSide
+    }),
+    armorBreakTrimMat
+  ]);
   const plateShardGeometry = new THREE.IcosahedronGeometry(1);
 
   function scatterDummyShell(d, id, count, radius, origin = null, armorLv = 0) {
@@ -391,6 +419,93 @@ export function initRagdoll(world, steel) {
     }
   }
 
+  function spawnHelmetBreak(d, hitPoint, rayDir, armorLv) {
+    const head = d.parts.head;
+    const scale = head.group.scale.x;
+    const pieceCount = Math.random() < 0.5 ? 1 : (Math.random() < 0.5 ? 2 : 3);
+    const chunks = getHelmetBreakGeometries(pieceCount);
+    const mats = armorBreakMaterials[armorLv];
+    const baseDir = new THREE.Vector3();
+    if (rayDir) baseDir.copy(rayDir).normalize();
+    else baseDir.set(0, 0.2, -1);
+    const headVel = head.body.velocity;
+    const life = pieceCount === 1 ? 1.85 : 1.55;
+
+    for (const chunk of chunks) {
+      const mesh = new THREE.Mesh(chunk.geometry, mats);
+      mesh.position.copy(head.group.position);
+      mesh.quaternion.copy(head.group.quaternion);
+      mesh.scale.setScalar(scale);
+      mesh.castShadow = true;
+
+      const spread = new THREE.Vector3(Math.sin(chunk.angle), 0.35 + Math.random() * 0.4, Math.cos(chunk.angle))
+        .applyQuaternion(head.group.quaternion);
+      const speed = pieceCount === 1 ? (3.6 + Math.random() * 1.4) : (2.6 + Math.random() * 1.6);
+      const velocity = baseDir.clone().multiplyScalar(speed);
+      if (pieceCount > 1) velocity.addScaledVector(spread, 1.4 + Math.random() * 1.1);
+      else velocity.addScaledVector(spread, 0.45);
+      velocity.y += (pieceCount === 1 ? 2.1 : 1.6) + Math.random() * 0.9;
+      velocity.x += headVel.x * 0.6 + (Math.random() - 0.5) * 0.6;
+      velocity.y += headVel.y * 0.6;
+      velocity.z += headVel.z * 0.6 + (Math.random() - 0.5) * 0.6;
+
+      const angVel = new THREE.Vector3(
+        (Math.random() - 0.5) * 14,
+        (Math.random() - 0.5) * 12,
+        (Math.random() - 0.5) * 14
+      );
+      world.scene.add(mesh);
+      d.fragments.push({
+        isChunk: true,
+        mesh,
+        velocity,
+        angVel,
+        baseScale: scale,
+        groundRadius: (pieceCount === 1 ? 0.085 : 0.055) * scale,
+        life,
+        fadeTime: 0.35
+      });
+    }
+    scatterDummyShell(d, 'head', 6, 0.065, hitPoint, armorLv);
+  }
+
+  function scatterArmorBreak(d, blockId, hitPoint, rayDir, armorLv) {
+    const hb = d.hitboxes.find(h => h.spec.id === blockId);
+    if (!hb) return;
+    const scale = hb.part.group.scale.x;
+    const source = hb.part.body;
+    const center = hitPoint ? hitPoint.clone() : (blockId === 'neck' && hb.mesh.geometry === hb.surface
+      ? hb.surface.boundingSphere.center.clone().applyMatrix4(hb.mesh.matrixWorld) : hb.mesh.position.clone());
+    const outward = new THREE.Vector3().subVectors(center, hb.mesh.position);
+    if (outward.lengthSq() < 1e-6) outward.set(0, 0.2, 1);
+    outward.normalize();
+    const mats = armorBreakMaterials[armorLv];
+    const count = 10 + armorLv * 2;
+    const radius = /torso|pelvis/.test(blockId) ? 0.11 : 0.072;
+
+    for (let i = 0; i < count; i++) {
+      const dir = new THREE.Vector3().randomDirection().addScaledVector(outward, 0.8).normalize();
+      const mat = mats[i % 3 === 0 ? 1 : 0];
+      const mesh = new THREE.Mesh(plateShardGeometry, mat);
+      mesh.position.copy(center).addScaledVector(dir, radius * scale * 0.45);
+      const size = radius * scale * (0.28 + Math.random() * 0.32);
+      mesh.scale.set(size, size * 0.22, size * 0.88);
+      mesh.rotation.set(Math.random() * 6, Math.random() * 6, i);
+      mesh.castShadow = true;
+      const velocity = dir.multiplyScalar(1.0 + Math.random() * 2.1).addScaledVector(source.velocity, 0.55);
+      if (rayDir) velocity.addScaledVector(rayDir, 0.8 + Math.random() * 0.7);
+      velocity.y += 0.75 + Math.random() * 0.6;
+      world.scene.add(mesh);
+      d.fragments.push({
+        mesh,
+        velocity,
+        size,
+        thickness: 0.22,
+        life: 1.05 + Math.random() * 0.55
+      });
+    }
+  }
+
   function updateDummyBreaks(d, dt) {
     for (let i = d.fragments.length - 1; i >= 0; i--) {
       const f = d.fragments[i];
@@ -400,17 +515,32 @@ export function initRagdoll(world, steel) {
         d.fragments.splice(i, 1);
         continue;
       }
-      const { mesh, velocity, size } = f;
+      const { mesh, velocity } = f;
       velocity.y -= 9.82 * dt;
       mesh.position.addScaledVector(velocity, dt);
-      if (mesh.position.y < size) {
-        mesh.position.y = size;
-        velocity.multiplyScalar(0.56);
-        velocity.y *= -0.4;
+      if (f.isChunk) {
+        if (mesh.position.y < f.groundRadius) {
+          mesh.position.y = f.groundRadius;
+          velocity.x *= 0.68;
+          velocity.z *= 0.68;
+          velocity.y = Math.abs(velocity.y) > 0.35 ? -velocity.y * 0.36 : 0;
+          f.angVel.multiplyScalar(0.65);
+        }
+        mesh.rotation.x += f.angVel.x * dt;
+        mesh.rotation.y += f.angVel.y * dt;
+        mesh.rotation.z += f.angVel.z * dt;
+        if (f.life < f.fadeTime) mesh.scale.setScalar(f.baseScale * Math.max(0, f.life / f.fadeTime));
+      } else {
+        const size = f.size;
+        if (mesh.position.y < size) {
+          mesh.position.y = size;
+          velocity.multiplyScalar(0.56);
+          velocity.y *= -0.4;
+        }
+        mesh.rotation.x += velocity.length() * dt * 5;
+        mesh.rotation.z += velocity.x * dt * 7;
+        if (f.life < 0.2) mesh.scale.set(1, f.thickness, 0.78).multiplyScalar(size * f.life * 5);
       }
-      mesh.rotation.x += velocity.length() * dt * 5;
-      mesh.rotation.z += velocity.x * dt * 7;
-      if (f.life < 0.2) mesh.scale.set(1, f.thickness, 0.78).multiplyScalar(size * f.life * 5);
     }
   }
 
@@ -484,6 +614,7 @@ export function initRagdoll(world, steel) {
         p.shattered = false;
       }
       for (const m of p.hitMeshes) m.userData.removed = false;
+      for (const am of p.armorMeshes || []) am.mesh.userData.removed = false;
     }
     d.fragments = [];
     d.splits = [];
@@ -497,6 +628,9 @@ export function initRagdoll(world, steel) {
     if (id === 'neck') {
       for (const mesh of d.parts.torso.hitMeshes) {
         if (mesh.name === 'neck') mesh.userData.removed = true;
+      }
+      for (const am of d.parts.torso.armorMeshes || []) {
+        if (am.id === 'neck') am.mesh.userData.removed = true;
       }
     } else {
       hb.part.shattered = true;
@@ -674,6 +808,7 @@ export function initRagdoll(world, steel) {
     clearDummyPool(d);
     const cfg = CONFIG.dummy;
     const knock = cause === 'knock';
+    const conscious = knock && d.stamina > 0;
     const profile = knock ? dummyFallProfiles.stun : dummyFallProfiles[cause];
     const stun = cause === 'stun';
     const entering = !d.fall;
@@ -681,7 +816,7 @@ export function initRagdoll(world, steel) {
     const channels = {};
     let duration = 0;
     for (const key of Object.keys(releaseChannels)) {
-      const ms = knock ? (key === 'Release' ? 490 : 0) : cfg[profile.prefix + key + 'Ms'];
+      const ms = knock ? (key === 'Release' ? (conscious ? 950 : 490) : 0) : cfg[profile.prefix + key + 'Ms'];
       const initial = d.balance?.phase === 'fallen' ? 0 : (d.fall?.channels[key].gain ?? d.pidGainScale);
       const seconds = initial > 0 ? Math.min(Math.max(0, ms) / 1000, stun ? d.stunTimer * 0.8 : Infinity) : 0;
       channels[key] = { initial, seconds, gain: seconds > 0 ? initial : 0 };
@@ -694,6 +829,18 @@ export function initRagdoll(world, steel) {
     const forward = direction.z, lateral = direction.x;
     const last = d.reactions.at(-1);
     const bias = side || Math.sign(last?.yaw || lateral || d.balance?.yaw || 1);
+    let catchSide = 0;
+    if (conscious) {
+      const hasArm = s => !d.destroyed.has('upperArm' + s) && !d.destroyed.has('lowerArm' + s);
+      const hasL = hasArm('L'), hasR = hasArm('R');
+      if (hasL && hasR) {
+        catchSide = Math.abs(lateral) > 0.35 ? Math.sign(lateral) : (bias || 1);
+      } else if (hasL) {
+        catchSide = -1;
+      } else if (hasR) {
+        catchSide = 1;
+      }
+    }
     d.reactions.length = 0;
     d.push.set(0, 0, 0);
     // 二次失能从当前控制强度继续衰减，已倒地时不会重新启动防守或屈膝。
@@ -702,7 +849,11 @@ export function initRagdoll(world, steel) {
     d.hitAge = Infinity;
     for (const p of d.partList) p.intErr.set(0, 0, 0);
     d.fall = {
-      cause, profile, start, forward, lateral, bias, elapsed: 0, grounded: 0, duration, channels
+      cause, profile, start, forward, lateral, bias, elapsed: 0, grounded: 0, duration, channels,
+      knockDir: knock ? direction.clone() : null,
+      catching: conscious,
+      catchSide,
+      caught: 0
     };
     // 直倒先补足最低初速度，再单独叠加状态切换的速度，晕中追加命中不重复触发。
     if (entering && !knock && d.balance?.phase !== 'fallen') startDummyBrace(d, stun);
@@ -743,13 +894,46 @@ export function initRagdoll(world, steel) {
     if (grounded || f.grounded > 0) f.grounded += dt;
     // 主体落地后迅速卸去残余支撑，避免长卸力预设把手脚持续推离地面。
     if (f.grounded) {
-      const release = 1 - THREE.MathUtils.smoothstep(f.grounded, 0.035, 0.34);
+      const release = f.catching
+        ? 1 - THREE.MathUtils.smoothstep(f.grounded, 0.08, 0.42)
+        : 1 - THREE.MathUtils.smoothstep(f.grounded, 0.035, 0.34);
       for (const channel of Object.values(f.channels)) channel.gain *= release;
     }
+    if (f.catching && d.state === 'knocked' && d.stamina > 0) {
+      if (!f.grounded) f.channels.Release.gain = Math.max(f.channels.Release.gain, 0.45);
+      const scale = d.parts.pelvis.group.scale.x;
+      const checkArm = s => {
+        if (d.destroyed.has('upperArm' + s) || d.destroyed.has('lowerArm' + s)) return 0;
+        const hand = !d.destroyed.has('hand' + s) ? d.parts['hand' + s].body : null;
+        const forearm = d.parts['lowerArm' + s].body;
+        const touched = (hand && (groundedParts.has(hand) || (hand.position.y < 0.22 * scale && hand.velocity.y <= 0.3)))
+          || groundedParts.has(forearm) || (forearm.position.y < 0.20 * scale && forearm.velocity.y <= 0.3);
+        return touched ? (hand ? 1.0 : 0.65) : 0;
+      };
+      let support = 0;
+      if (f.forward > 0.25) support = Math.max(checkArm('L'), checkArm('R'));
+      else if (f.catchSide) support = checkArm(f.catchSide < 0 ? 'L' : 'R');
+
+      if (support > 0) {
+        f.caught += dt;
+        const torso = d.parts.torso.body;
+        const pelvis = d.parts.pelvis.body;
+        for (const b of [torso, pelvis]) {
+          const vyTerm = Math.max(0, -b.velocity.y) * 18;
+          const lift = Math.min(1.25 * 9.82, 8.2 + vyTerm) * support;
+          b.force.y += b.mass * lift;
+          b.force.x -= b.mass * b.velocity.x * 5.5 * support;
+          b.force.z -= b.mass * b.velocity.z * 5.5 * support;
+        }
+        const propSide = f.catchSide ? (f.catchSide < 0 ? 'L' : 'R') : (checkArm('L') >= checkArm('R') ? 'L' : 'R');
+        const propBody = (!d.destroyed.has('hand' + propSide) ? d.parts['hand' + propSide] : d.parts['lowerArm' + propSide]).body;
+        propBody.force.y -= propBody.mass * 18 * support;
+      }
+    }
     d.pidGainScale = f.channels.Release.gain;
-    // 屈膝与折髋是独立的短暂物理动作。
+    // 屈膝与折髋是独立的短暂物理动作；有体力试图撑住时不主动屈膝瘫软。
     const phase = f.elapsed / 0.32;
-    if (!f.straight && !f.grounded && phase > 0 && phase < 1 && start > 0) {
+    if (!f.straight && !f.catching && !f.grounded && phase > 0 && phase < 1 && start > 0) {
       const pulse = start * Math.sin(Math.PI * phase) ** 2;
       if (d.stance === 'stand' || d.stance === 'lean') {
         for (const side of ['L', 'R']) {
@@ -780,6 +964,28 @@ export function initRagdoll(world, steel) {
     if (rule.trunk) {
       d.hp = Math.max(0, d.hp - damage * cfg[rule.transfer]);
       if (broken) d.bleeds++;
+    } else if (rule.neckFatal) {
+      if (broken) {
+        d.neckFatal = true;
+        // 颈部破坏不直接秒杀，保留至少 1 点生命进入击晕并超快速流血至死。
+        d.hp = Math.max(1, d.hp - before * cfg[rule.transfer]);
+      } else {
+        d.hp = Math.max(0, d.hp - damage * cfg[rule.transfer]);
+      }
+    } else if (rule.limb) {
+      const cap = Math.max(0, cfg[rule.cap] ?? (rule.limb.startsWith('arm') ? 25 : 40));
+      const used = d.limbTransferred[rule.limb] || 0;
+      const rem = Math.max(0, cap - used);
+      if (!broken) {
+        const transferDmg = Math.min(damage * cfg[rule.transfer], rem);
+        d.hp = Math.max(0, d.hp - transferDmg);
+        d.limbTransferred[rule.limb] = used + transferDmg;
+      } else {
+        // 断肢或手脚碎裂时立刻结算剩余限度内传导伤害。
+        d.hp = Math.max(0, d.hp - rem);
+        d.limbTransferred[rule.limb] = cap;
+        destroyDummyChain(d, id);
+      }
     } else if (!broken) {
       d.hp = Math.max(0, d.hp - damage * cfg[rule.transfer]);
     } else if (rule.lethal) {
@@ -789,11 +995,16 @@ export function initRagdoll(world, steel) {
     }
     if (d.blockHp[id] === 0) {
       const label = id === 'head' && !d.removed.has(id) ? '致死'
-        : rule.trunk || id === 'neck' ? '破坏' : rule.next ? '断肢' : '碎裂';
+        : rule.neckFatal ? '致命流血'
+        : rule.trunk ? '破坏' : rule.next ? '断肢' : '碎裂';
       result = result ? result + ' · ' + label : label;
     }
     if (d.barEl) {
-      d.barEl.detail.textContent = [rule.label, result, d.bleeds ? '流血×' + d.bleeds : ''].filter(Boolean).join(' · ');
+      d.barEl.detail.textContent = [
+        rule.label, result,
+        d.neckFatal ? '颈部大出血' : '',
+        d.bleeds ? '流血×' + d.bleeds : ''
+      ].filter(Boolean).join(' · ');
       d.barEl.local.style.width = (100 * d.blockHp[id] / cfg[rule.hp]) + '%';
     }
   }
@@ -816,20 +1027,28 @@ export function initRagdoll(world, steel) {
     });
     cannonWorld.addBody(body);
 
-    const baseColor = name === 'head' ? 0xb5a17d : name === 'torso' ? 0xa39271
-      : name.startsWith('hand') || name.startsWith('foot') ? 0x5e5444
-      : zone === 'upperLimb' ? 0xb4aa90 : 0x918970;
+    const baseColor = name === 'head' ? 0x3b3d3a : name === 'torso' ? 0xa39271
+      : name.startsWith('hand') || name.startsWith('foot') ? 0x454038
+      : zone === 'upperLimb' ? 0xb4aa90 : 0x7c7663;
 
     const shellMat = new THREE.MeshStandardMaterial({
       color: baseColor,
-      roughness: 0.52,
-      metalness: 0.12
+      roughness: 0.83,
+      metalness: 0.02
     });
     const neckMat = name === 'torso'
-      ? new THREE.MeshStandardMaterial({ color: 0x504d45, roughness: 0.52, metalness: 0.12 })
+      ? new THREE.MeshStandardMaterial({ color: 0x3b3d3a, roughness: 0.83, metalness: 0.02 })
+      : null;
+    const armorMat = new THREE.MeshStandardMaterial({ color: 0x6d8eb5, roughness: 0.56, metalness: 0.2 });
+    const armorTrimMat = new THREE.MeshStandardMaterial({ color: 0x9fc2ea, roughness: 0.44, metalness: 0.35 });
+    const neckArmorMat = name === 'torso'
+      ? new THREE.MeshStandardMaterial({ color: 0x6d8eb5, roughness: 0.56, metalness: 0.2 })
+      : null;
+    const neckArmorTrimMat = name === 'torso'
+      ? new THREE.MeshStandardMaterial({ color: 0x9fc2ea, roughness: 0.44, metalness: 0.35 })
       : null;
 
-    const vis = buildDummyPartVisuals(name, shellMat, neckMat);
+    const vis = buildDummyPartVisuals(name, shellMat, neckMat, armorMat, armorTrimMat, neckArmorMat, neckArmorTrimMat);
     vis.group.position.set(pos[0], pos[1], pos[2]);
     vis.group.quaternion.copy(q0);
     world.scene.add(vis.group);
@@ -845,7 +1064,12 @@ export function initRagdoll(world, steel) {
       group: vis.group,
       shellMat,
       neckMat,
+      armorMat,
+      armorTrimMat,
+      neckArmorMat,
+      neckArmorTrimMat,
       hitMeshes: vis.hitMeshes,
+      armorMeshes: vis.armorMeshes,
       baseHomeOffset: new THREE.Vector3(pos[0] - dummyEntry.homeX, pos[1], pos[2] - dummyEntry.homeZ),
       homeOffset: new THREE.Vector3(pos[0] - dummyEntry.homeX, pos[1], pos[2] - dummyEntry.homeZ),
       targetQuat: q0,
@@ -1005,9 +1229,10 @@ export function initRagdoll(world, steel) {
         spec: hs,
         capsule: geo,
         surface: part.hitMeshes.find(m => m.name === hs.id).geometry,
+        armorEntry: (part.armorMeshes || []).find(a => a.id === hs.id) || null,
         flash: 0,
         material: hs.id === 'neck' ? part.neckMat : part.shellMat,
-        baseColor: hs.id === 'neck' ? 0x504d45 : part.baseColor,
+        baseColor: hs.id === 'neck' ? 0x3b3d3a : part.baseColor,
         part,
         mesh,
         boneA: null,
@@ -1018,21 +1243,21 @@ export function initRagdoll(world, steel) {
     const P = entry.parts;
     for (const side of ['L', 'R']) {
       connectDummyJoint(entry, P['lowerArm' + side].body, P['hand' + side].body, [0, -0.111, 0], [0, 0.038, -0.008],
-        { minX: -0.6, maxX: 0.6, minY: -0.45, maxY: 0.45, minZ: -0.3, maxZ: 0.3 });
+        { minX: -0.55, maxX: 0.55, minY: -0.14, maxY: 0.14, minZ: -0.22, maxZ: 0.22 });
       connectDummyJoint(entry, P['lowerLeg' + side].body, P['foot' + side].body, [0, -0.182, 0], [0, 0.043, -0.024],
-        { minX: -0.55, maxX: 0.4, minY: -0.25, maxY: 0.25, minZ: -0.2, maxZ: 0.2 });
+        { minX: -0.48, maxX: 0.40, minY: -0.14, maxY: 0.14, minZ: -0.15, maxZ: 0.15 });
     }
     // 其余 10 组解剖学关节限位（+Z 朝向玩家，+X 为视角右侧）：
-    connectDummyJoint(entry, P.pelvis.body,    P.torso.body,     [0, 0.095, 0],      [0, -0.215, 0], { minX: -0.35, maxX: 0.55, minY: -0.45, maxY: 0.45, minZ: -0.35, maxZ: 0.35 });
-    connectDummyJoint(entry, P.torso.body,     P.head.body,      [0, 0.225, 0],      [0, -0.115, 0], { minX: -0.55, maxX: 0.55, minY: -0.75, maxY: 0.75, minZ: -0.40, maxZ: 0.40 });
-    connectDummyJoint(entry, P.torso.body,     P.upperArmL.body, [-0.225, 0.155, 0], [0, 0.135, 0],  { minX: -1.85, maxX: 0.85, minY: -0.75, maxY: 0.75, minZ: -1.65, maxZ: 0.32 });
-    connectDummyJoint(entry, P.upperArmL.body, P.lowerArmL.body, [0, -0.135, 0],     [0, 0.111, 0],  { minX: -2.45, maxX: 0.02, minY: -0.45, maxY: 0.45, minZ: -0.25, maxZ: 0.25 });
-    connectDummyJoint(entry, P.torso.body,     P.upperArmR.body, [0.225, 0.155, 0],  [0, 0.135, 0],  { minX: -1.85, maxX: 0.85, minY: -0.75, maxY: 0.75, minZ: -0.32, maxZ: 1.65 });
-    connectDummyJoint(entry, P.upperArmR.body, P.lowerArmR.body, [0, -0.135, 0],     [0, 0.111, 0],  { minX: -2.45, maxX: 0.02, minY: -0.45, maxY: 0.45, minZ: -0.25, maxZ: 0.25 });
-    connectDummyJoint(entry, P.pelvis.body,    P.upperLegL.body, [-0.10, -0.07, 0],  [0, 0.21, 0],   { minX: -1.55, maxX: 0.55, minY: -0.45, maxY: 0.45, minZ: -0.85, maxZ: 0.10 });
-    connectDummyJoint(entry, P.upperLegL.body, P.lowerLegL.body, [0, -0.21, 0],      [0, 0.182, 0],  { minX: -0.02, maxX: 2.05, minY: -0.18, maxY: 0.18, minZ: -0.12, maxZ: 0.12 });
-    connectDummyJoint(entry, P.pelvis.body,    P.upperLegR.body, [0.10, -0.07, 0],   [0, 0.21, 0],   { minX: -1.55, maxX: 0.55, minY: -0.45, maxY: 0.45, minZ: -0.10, maxZ: 0.85 });
-    connectDummyJoint(entry, P.upperLegR.body, P.lowerLegR.body, [0, -0.21, 0],      [0, 0.182, 0],  { minX: -0.02, maxX: 2.05, minY: -0.18, maxY: 0.18, minZ: -0.12, maxZ: 0.12 });
+    connectDummyJoint(entry, P.pelvis.body,    P.torso.body,     [0, 0.095, 0],      [0, -0.215, 0], { minX: -0.28, maxX: 0.48, minY: -0.34, maxY: 0.34, minZ: -0.26, maxZ: 0.26 });
+    connectDummyJoint(entry, P.torso.body,     P.head.body,      [0, 0.225, 0],      [0, -0.115, 0], { minX: -0.42, maxX: 0.52, minY: -0.62, maxY: 0.62, minZ: -0.32, maxZ: 0.32 });
+    connectDummyJoint(entry, P.torso.body,     P.upperArmL.body, [-0.225, 0.155, 0], [0, 0.135, 0],  { minX: -1.45, maxX: 0.62, minY: -0.55, maxY: 0.55, minZ: -1.35, maxZ: 0.20 });
+    connectDummyJoint(entry, P.upperArmL.body, P.lowerArmL.body, [0, -0.135, 0],     [0, 0.111, 0],  { minX: -2.25, maxX: 0.0,  minY: -0.32, maxY: 0.32, minZ: -0.14, maxZ: 0.14 });
+    connectDummyJoint(entry, P.torso.body,     P.upperArmR.body, [0.225, 0.155, 0],  [0, 0.135, 0],  { minX: -1.45, maxX: 0.62, minY: -0.55, maxY: 0.55, minZ: -0.20, maxZ: 1.35 });
+    connectDummyJoint(entry, P.upperArmR.body, P.lowerArmR.body, [0, -0.135, 0],     [0, 0.111, 0],  { minX: -2.25, maxX: 0.0,  minY: -0.32, maxY: 0.32, minZ: -0.14, maxZ: 0.14 });
+    connectDummyJoint(entry, P.pelvis.body,    P.upperLegL.body, [-0.10, -0.07, 0],  [0, 0.21, 0],   { minX: -1.62, maxX: 0.38, minY: -0.30, maxY: 0.30, minZ: -0.55, maxZ: 0.08 });
+    connectDummyJoint(entry, P.upperLegL.body, P.lowerLegL.body, [0, -0.21, 0],      [0, 0.182, 0],  { minX: 0.0,   maxX: 1.95, minY: -0.07, maxY: 0.07, minZ: -0.06, maxZ: 0.06 });
+    connectDummyJoint(entry, P.pelvis.body,    P.upperLegR.body, [0.10, -0.07, 0],   [0, 0.21, 0],   { minX: -1.62, maxX: 0.38, minY: -0.30, maxY: 0.30, minZ: -0.08, maxZ: 0.55 });
+    connectDummyJoint(entry, P.upperLegR.body, P.lowerLegR.body, [0, -0.21, 0],      [0, 0.182, 0],  { minX: 0.0,   maxX: 1.95, minY: -0.07, maxY: 0.07, minZ: -0.06, maxZ: 0.06 });
 
     // 核心、体力、分块护甲及最近命中块生命
     if (dummyBarsLayer) {
@@ -1072,6 +1297,9 @@ export function initRagdoll(world, steel) {
   function setDummyPartVisible(p, visible, glbMode = false) {
     p.group.visible = visible && !p.shattered;
     for (const m of p.hitMeshes) m.visible = visible && !glbMode && !p.split && !m.userData.removed;
+    for (const am of p.armorMeshes || []) {
+      am.mesh.visible = visible && !glbMode && !p.split && !am.mesh.userData.removed && am.active;
+    }
     if (p.split) {
       p.split.near.visible = visible;
       p.split.near.material = p.split.far.material = glbMode ? splitGlbMat : p.shellMat;
@@ -1318,21 +1546,20 @@ export function initRagdoll(world, steel) {
     }
   }
 
-  function applyPartArmorColor(mat, baseColor, armorLv) {
-    if (!mat) return;
-    if (armorLv > 0) {
-      const spec = DUMMY_ARMOR_TABLE[armorLv];
-      mat.color.setHex(spec.color);
-      mat.emissive.setHex(spec.emissive);
-      mat.emissiveIntensity = 1.0;
-      mat.metalness = armorLv * 0.06;
-      mat.roughness = 0.68;
-    } else {
-      mat.color.setHex(baseColor);
-      mat.emissive.setHex(0x000000);
-      mat.emissiveIntensity = 0;
-      mat.metalness = 0.02;
-      mat.roughness = 0.83;
+  function applyArmorVisualStyle(mat, trimMat, armorLv) {
+    if (!mat || armorLv <= 0) return;
+    const spec = DUMMY_ARMOR_TABLE[armorLv];
+    mat.color.setHex(spec.color);
+    mat.emissive.setHex(spec.emissive);
+    mat.emissiveIntensity = 1.0;
+    mat.metalness = armorLv * 0.08 + 0.12;
+    mat.roughness = 0.56;
+    if (trimMat) {
+      trimMat.color.setHex(spec.trim);
+      trimMat.emissive.setHex(spec.emissive);
+      trimMat.emissiveIntensity = 0.8;
+      trimMat.metalness = 0.35;
+      trimMat.roughness = 0.44;
     }
   }
 
@@ -1340,9 +1567,14 @@ export function initRagdoll(world, steel) {
     if (!d) return;
     const dCfg = CONFIG.dummy || DEFAULT_CONFIG.dummy;
     const durEnabled = dCfg.dummyArmorDurabilityEnabled !== false;
+    const useGlb = !!(dCfg.dummyUseGlbModel && d.xbotRoot);
     for (const hb of d.hitboxes) {
       const lv = getDummyArmorLevel(hb.spec.id, d);
-      applyPartArmorColor(hb.material, hb.baseColor, lv);
+      if (hb.armorEntry) {
+        hb.armorEntry.active = lv > 0;
+        if (lv > 0) applyArmorVisualStyle(hb.armorEntry.mat, hb.armorEntry.trimMat, lv);
+        hb.armorEntry.mesh.visible = hb.part.group.visible && !useGlb && !hb.part.split && !d.removed.has(hb.spec.id) && lv > 0;
+      }
       hb.mesh.userData.surface = lv > 0 ? (hb.spec.zone === 'head' ? 'targetHead' : 'target') : 'flesh';
     }
     if (d.barEl) {
@@ -1475,6 +1707,12 @@ export function initRagdoll(world, steel) {
 
     const baseHpDmg = dCfg.dummyBaseDamage ?? 35;
     const baseStamDmg = dCfg.dummyBaseStaminaDamage ?? 28;
+    const braceFactor = (dummyEntry.state === 'alive' && dummyEntry.balance)
+      ? THREE.MathUtils.clamp(dummyEntry.balance.brace / 0.35, 0, 1)
+      : 0;
+    const upperBraceStamMult = (hitZone === 'upperBody' && braceFactor > 0)
+      ? 1 - braceFactor * THREE.MathUtils.clamp(dCfg.dummyBraceUpperStamRed ?? 0.75, 0, 0.95)
+      : 1;
 
     // 按本次命中前的耐久判定。挡下本发的护甲即使破碎也不会溢出生命伤害。
     const curDur = dummyEntry.armorDurability[blockId];
@@ -1488,17 +1726,20 @@ export function initRagdoll(world, steel) {
       dummyEntry.armorDurability[blockId] = remaining;
       isArmorBreak = remaining === 0;
       if (isArmorBreak) {
-        scatterDummyShell(dummyEntry, blockId, 10 + armorLv * 2, 0.075, hitPoint, armorLv);
+        if (blockId === 'head') spawnHelmetBreak(dummyEntry, hitPoint, rayDir, armorLv);
+        else scatterArmorBreak(dummyEntry, blockId, hitPoint, rayDir, armorLv);
       }
     }
     const effHpMult = penetrated ? 1 - armorRed.hpRed : 0;
     const effStamMult = 1 - armorRed.stamRed;
     const finalHpDmg = baseHpDmg * damageScale * zoneMult.hp * effHpMult;
-    const finalStamDmg = baseStamDmg * damageScale * zoneMult.stamina * effStamMult;
+    const finalStamDmg = baseStamDmg * damageScale * zoneMult.stamina * effStamMult * upperBraceStamMult;
 
     if (cannonBody && rayDir) {
-      const strength = Math.min(32, baseHpDmg * effStamMult * 0.65 * getDummyImpulseMult(hitZone)) * dCfg.dummyImpulseScale;
-      applyDummyImpact(dummyEntry, cannonBody, hitPoint, rayDir, strength, blockId);
+      const baseImpulse = Math.min(32, baseHpDmg * effStamMult * 0.65);
+      const strength = Math.min(32, baseImpulse * getDummyImpulseMult(hitZone)) * dCfg.dummyImpulseScale;
+      const kdStrength = baseImpulse * getDummyKnockdownMult(hitZone) * dCfg.dummyImpulseScale;
+      applyDummyImpact(dummyEntry, cannonBody, hitPoint, rayDir, strength, blockId, kdStrength);
     }
 
     dummyEntry.hitboxes.find(h => h.spec.id === blockId).flash = 1;
@@ -1513,9 +1754,11 @@ export function initRagdoll(world, steel) {
     dummyEntry.hitCount++;
     dummyEntry.lastDamageTime = now;
 
+    const wasNeckFatal = dummyEntry.neckFatal;
     damageDummyBlock(dummyEntry, blockId, finalHpDmg, !armorLv ? '' : penetrated ? '击穿' : '未击穿');
     if ((armorLv && durEnabled) || dummyEntry.destroyed.has(blockId)) refreshDummyArmorVisualsForEntry(dummyEntry);
     dummyEntry.stamina = Math.max(0, dummyEntry.stamina - finalStamDmg);
+    const justNeckFatal = !wasNeckFatal && dummyEntry.neckFatal;
 
     const isHead = hitZone === 'head';
     const isArmor = armorLv > 0;
@@ -1527,6 +1770,21 @@ export function initRagdoll(world, steel) {
       killDummy(dummyEntry, blockId, rayDir);
       isKill = true;
       ttkMs = Math.round(now - dummyEntry.firstHitTime);
+    } else if (justNeckFatal) {
+      dummyEntry.stamina = 0;
+      const dur = Math.max(15, dummyEntry.hp / Math.max(1, dCfg.dummyNeckBleedDps ?? 65) + 5);
+      if (dummyEntry.state !== 'stunned') {
+        dummyEntry.state = 'stunned';
+        dummyEntry.stunTimer = dur;
+        beginDummyFall(dummyEntry, 'stun', rayDir);
+        dummyEntry.stunDuration = dur;
+        dummyEntry.stunChainCount++;
+        dummyEntry.stunHits = 0;
+        justStunned = true;
+      } else {
+        dummyEntry.stunTimer = Math.max(dummyEntry.stunTimer, dur);
+        dummyEntry.stunDuration = Math.max(dummyEntry.stunDuration, dummyEntry.stunTimer);
+      }
     } else if (dummyEntry.stamina <= 0) {
       if (dummyEntry.state !== 'stunned') {
         const tBase = (dCfg.dummyStunBaseMs ?? 2400) / 1000;
@@ -1565,22 +1823,25 @@ export function initRagdoll(world, steel) {
   const _zeroVec3 = new CANNON.Vec3(0, 0, 0);
 
   // ==== SECTION: 全身受击、失衡与被动倒地 ====
-  function applyLocalDummyImpulse(body, point, dir, strength) {
+  function applyLocalDummyImpulse(body, point, dir, strength, maxLever = 0.16) {
     const offset = new CANNON.Vec3();
     if (point) {
       offset.set(point.x - body.position.x, point.y - body.position.y, point.z - body.position.z);
-      const limit = Math.min(0.16, body.boundingRadius * 0.55);
+      const limit = Math.min(maxLever, body.boundingRadius * 0.55);
       if (offset.length() > limit) offset.scale(limit / offset.length(), offset);
     }
     body.applyImpulse(new CANNON.Vec3(dir.x * strength, dir.y * strength, dir.z * strength), offset);
   }
 
-  function applyDummyImpact(d, body, point, dir, strength, blockId) {
+  function applyDummyImpact(d, body, point, dir, strength, blockId, kdStrength = strength) {
     // 局部偏心力矩受质量限制。其余动量分配给仍连接的身体，脚底少移、肩背先退。
-    // 倒地追加命中以局部受力为主，地面承重后限制整具身体的滑移。
-    if (d.fall?.grounded) strength *= 0.36;
+    // 倒地追加命中以局部受力为主，地面承重后限制整具身体的滑移与旋转力臂。
+    if (d.fall?.grounded) {
+      strength *= 0.36;
+      kdStrength *= 0.36;
+    }
     const local = Math.min(strength * 0.42, body.mass * 2.25);
-    applyLocalDummyImpulse(body, point, dir, local);
+    applyLocalDummyImpulse(body, point, dir, local, d.fall ? 0.075 : 0.16);
     const shared = strength - local + strength * CONFIG.dummy.dummyWholeBodyKnockbackMult;
     let weight = 0;
     for (const p of d.partList) {
@@ -1592,10 +1853,13 @@ export function initRagdoll(world, steel) {
     const cfg = CONFIG.dummy;
     const speed = (shared + local) / d.attachedMass;
     const active = d.state === 'alive' || d.state === 'recovering';
-    if (active && speed > 0) {
-      // 只累计实际施加的水平冲量。快速同向连击可击倒，反向冲量相抵。
+    if (active && (speed > 0 || kdStrength > 0)) {
+      // 只累计实际施加的水平冲量。击倒向量使用独立部位倍率（kdStrength），与视觉受击退耦。
       const dv = (local + shared * cfg.dummyHitSpeed) / d.attachedMass;
-      recordImpact(d, dir, dv, speed, cfg, blockId, point);
+      const kdLocal = Math.min(kdStrength * 0.42, body.mass * 2.25);
+      const kdShared = kdStrength - kdLocal + kdStrength * cfg.dummyWholeBodyKnockbackMult;
+      const knockDv = (kdLocal + kdShared * cfg.dummyHitSpeed) / d.attachedMass;
+      recordImpact(d, dir, dv, speed, cfg, blockId, point, knockDv);
     }
     const impulse = new CANNON.Vec3();
     for (const p of d.partList) {
@@ -1610,27 +1874,55 @@ export function initRagdoll(world, steel) {
   const fallTarget = new THREE.Quaternion();
   // ==== SECTION: 以真实关节角进入失能，收颏、错膝、收臂或撑地 ====
   function captureFallPose(d) {
-    const { cause, forward, lateral, bias, straight } = d.fall;
-    const conscious = cause === 'knock';
+    const { cause, forward, lateral, bias, straight, catching, catchSide } = d.fall;
+    const conscious = cause === 'knock' && d.stamina > 0;
+    const backCatch = catching && forward < -0.25 && catchSide !== 0;
+    const fwdCatch = catching && forward > 0.25;
+    const sideCatch = catching && !backCatch && !fwdCatch && Math.abs(lateral) >= 0.25 && catchSide !== 0;
     for (const p of d.partList) {
       if (!p.parentPart || d.destroyed.has(p.name)) continue;
       const local = new THREE.Quaternion().copy(p.parentPart.body.quaternion).invert().multiply(fallTarget.copy(p.body.quaternion));
       const side = p.name.endsWith('L') ? -1 : 1;
       const leading = side === bias;
+      const isCatchArm = side === catchSide;
       const reach = conscious && (forward > 0.35 || lateral * side > 0.42);
       const angle = new THREE.Euler();
       if (p.name === 'torso') {
-        angle.set(straight ? 0 : cause === 'head' ? 0.11 : 0.32, 0.21 * bias, straight ? 0 : -0.19 * lateral);
+        if (backCatch) angle.set(0.28, -catchSide * 0.58, catchSide * 0.24);
+        else if (sideCatch) angle.set(0.18, catchSide * 0.34, -catchSide * 0.20);
+        else angle.set(straight ? 0 : cause === 'head' ? 0.11 : 0.32, 0.21 * bias, straight ? 0 : -0.19 * lateral);
       } else if (p.name === 'head') {
-        angle.set(conscious ? 0.38 : 0.18, -0.21 * bias, 0.16 * bias);
+        if (backCatch) angle.set(0.32, catchSide * 0.38, -catchSide * 0.14);
+        else angle.set(conscious ? 0.38 : 0.18, -0.21 * bias, 0.16 * bias);
       } else if (p.name.startsWith('upperArm')) {
-        angle.set(reach ? -1.32 : leading ? -0.20 : 0.13, side * 0.25, side * (leading ? 0.62 : 0.30));
+        if (backCatch) {
+          angle.set(isCatchArm ? 0.62 : -0.78, side * (isCatchArm ? 0.24 : 0.18), side * (isCatchArm ? 0.45 : 0.32));
+        } else if (fwdCatch) {
+          angle.set(-1.25, side * 0.15, side * 0.25);
+        } else if (sideCatch && isCatchArm) {
+          angle.set(-0.35, side * 0.18, side * 0.98);
+        } else {
+          angle.set(reach ? -1.32 : leading ? -0.20 : 0.13, side * 0.25, side * (leading ? 0.62 : 0.30));
+        }
       } else if (p.name.startsWith('lowerArm')) {
-        angle.set(reach ? -0.41 : leading ? -0.54 : -0.96, 0, -side * 0.12);
+        if (backCatch) {
+          angle.set(isCatchArm ? -0.34 : -0.88, 0, -side * (isCatchArm ? 0.08 : 0.10));
+        } else if (fwdCatch) {
+          angle.set(-0.35, 0, 0);
+        } else if (sideCatch && isCatchArm) {
+          angle.set(-0.32, 0, 0);
+        } else {
+          angle.set(reach ? -0.41 : leading ? -0.54 : -0.96, 0, -side * 0.12);
+        }
+      } else if (p.name.startsWith('hand')) {
+        if (backCatch && isCatchArm) angle.set(-0.45, 0, 0);
+        else if (fwdCatch) angle.set(0.45, 0, 0);
       } else if (p.name.startsWith('upperLeg')) {
-        angle.set(straight ? 0 : leading ? -0.88 : -0.33, side * 0.14, side * 0.19);
+        if (backCatch) angle.set(isCatchArm ? -0.68 : -0.42, side * 0.12, side * 0.16);
+        else angle.set(straight ? 0 : leading ? -0.88 : -0.33, side * 0.14, side * 0.19);
       } else if (p.name.startsWith('lowerLeg')) {
-        angle.x = straight ? 0 : leading ? 1.35 : 0.66;
+        if (backCatch) angle.x = isCatchArm ? 1.15 : 0.85;
+        else angle.x = straight ? 0 : leading ? 1.35 : 0.66;
       } else if (p.name.startsWith('foot')) {
         angle.x = -0.22;
       }
@@ -1820,15 +2112,61 @@ export function initRagdoll(world, steel) {
   }
 
   const _limParentQ = new THREE.Quaternion();
+  const _limParentInvQ = new THREE.Quaternion();
   const _limChildQ = new THREE.Quaternion();
   const _limRelQ = new THREE.Quaternion();
   const _limEuler = new THREE.Euler(0, 0, 0, 'XYZ');
   const _limRelW = new THREE.Vector3();
-  const _limTorque = new THREE.Vector3();
+  const _limDeltaW = new THREE.Vector3();
+  const _limCannonW = new CANNON.Vec3();
+  const _limInvP = new CANNON.Vec3();
+  const _limInvC = new CANNON.Vec3();
+  const _limImpulse = new CANNON.Vec3();
+  const _limDwP = new CANNON.Vec3();
+  const _limDwC = new CANNON.Vec3();
 
-  function enforceDummyJointLimits() {
-    const kLim = 210;
-    const dLim = 22;
+  // 按关节两端约化转动惯量直接修正相对角速度，动量守恒且不会因轻肢体产生积分爆震。
+  function applyJointAngularDelta(pb, cb, deltaWorldW) {
+    const lenSq = deltaWorldW.lengthSq();
+    if (lenSq < 1e-12) return;
+    _limCannonW.set(deltaWorldW.x, deltaWorldW.y, deltaWorldW.z);
+    pb.invInertiaWorld.vmult(_limCannonW, _limInvP);
+    cb.invInertiaWorld.vmult(_limCannonW, _limInvC);
+    const invDenom = _limCannonW.dot(_limInvP) + _limCannonW.dot(_limInvC);
+    if (invDenom <= 1e-12) return;
+    const mEff = lenSq / invDenom;
+    _limImpulse.set(_limCannonW.x * mEff, _limCannonW.y * mEff, _limCannonW.z * mEff);
+    cb.invInertiaWorld.vmult(_limImpulse, _limDwC);
+    pb.invInertiaWorld.vmult(_limImpulse, _limDwP);
+    cb.angularVelocity.vadd(_limDwC, cb.angularVelocity);
+    pb.angularVelocity.vsub(_limDwP, pb.angularVelocity);
+  }
+
+  function limitAxisDelta(val, relW, min, max, baseDamp, subDt) {
+    const span = Math.max(0.05, max - min);
+    const softBand = span * 0.15;
+    let axisDamp = baseDamp;
+    if ((val < min + softBand && relW < 0) || (val > max - softBand && relW > 0)) {
+      axisDamp += 18;
+    }
+    const dampFrac = 1 - Math.exp(-axisDamp * subDt);
+    let deltaW = -relW * dampFrac;
+
+    const err = val < min ? min - val : val > max ? max - val : 0;
+    if (err !== 0) {
+      const remW = relW + deltaW;
+      // 越界时单向消除继续向外推的相对角速度，再温和拉回限位内避免反弹抽动。
+      if ((err > 0 && remW < 0) || (err < 0 && remW > 0)) {
+        deltaW -= remW;
+      }
+      deltaW += THREE.MathUtils.clamp(err * 11, -4.0, 4.0) * (1 - Math.exp(-26 * subDt));
+    }
+    return { deltaW, err };
+  }
+
+  function enforceDummyJointLimits(subDt) {
+    const dCfg = CONFIG.dummy || DEFAULT_CONFIG.dummy;
+    const dampMult = THREE.MathUtils.clamp(dCfg.dummyJointDamping ?? 1.0, 0.2, 2.5);
     for (const d of dummies) {
       if (!d.joints) continue;
       for (const j of d.joints) {
@@ -1836,54 +2174,52 @@ export function initRagdoll(world, steel) {
         const pb = j.parentBody;
         const cb = j.childBody;
         _limParentQ.set(pb.quaternion.x, pb.quaternion.y, pb.quaternion.z, pb.quaternion.w);
+        _limParentInvQ.copy(_limParentQ).invert();
         _limChildQ.set(cb.quaternion.x, cb.quaternion.y, cb.quaternion.z, cb.quaternion.w);
-        _limRelQ.copy(_limParentQ).invert().multiply(_limChildQ);
+        _limRelQ.copy(_limParentInvQ).multiply(_limChildQ);
         if (_limRelQ.w < 0) _limRelQ.set(-_limRelQ.x, -_limRelQ.y, -_limRelQ.z, -_limRelQ.w);
         _limEuler.setFromQuaternion(_limRelQ, 'XYZ');
 
-        let ex = 0, ey = 0, ez = 0;
-        if (_limEuler.x < j.minX) ex = j.minX - _limEuler.x;
-        else if (_limEuler.x > j.maxX) ex = j.maxX - _limEuler.x;
-        if (_limEuler.y < j.minY) ey = j.minY - _limEuler.y;
-        else if (_limEuler.y > j.maxY) ey = j.maxY - _limEuler.y;
-        if (_limEuler.z < j.minZ) ez = j.minZ - _limEuler.z;
-        else if (_limEuler.z > j.maxZ) ez = j.maxZ - _limEuler.z;
-
-        const passive = d.fall || d.destroyed.has(j.childName);
-        const damping = passive ? (d.fall?.grounded ? 23 : 14) : 8 * (1 - d.pidGainScale);
-        if (!damping && ex === 0 && ey === 0 && ez === 0) continue;
-
-        // 在父骨骼局部系计算相对角速度，按子骨骼惯量施加等大反向恢复力矩（无求解器爆炸）
         _limRelW.set(
           cb.angularVelocity.x - pb.angularVelocity.x,
           cb.angularVelocity.y - pb.angularVelocity.y,
           cb.angularVelocity.z - pb.angularVelocity.z
-        ).applyQuaternion(_limParentQ.invert());
-        _limParentQ.invert();
+        ).applyQuaternion(_limParentInvQ);
 
-        // 对相连的被动肢节施加相对角速度阻尼，防止倒地后反复摆动。
-        const inertia = Math.min(cb.inertia.x, cb.inertia.y, cb.inertia.z, pb.inertia.x, pb.inertia.y, pb.inertia.z);
-        const tx = (kLim * ex - (ex ? dLim : damping) * _limRelW.x) * Math.min(cb.inertia.x, inertia * 4);
-        const ty = (kLim * ey - (ey ? dLim : damping) * _limRelW.y) * Math.min(cb.inertia.y, inertia * 4);
-        const tz = (kLim * ez - (ez ? dLim : damping) * _limRelW.z) * Math.min(cb.inertia.z, inertia * 4);
+        const passive = !!(d.fall || d.destroyed.has(j.childName));
+        const baseDamp = (passive ? (d.fall?.grounded ? 36 : 20) : (3.5 + 8 * (1 - d.pidGainScale))) * dampMult;
 
-        _limTorque.set(tx, ty, tz).applyQuaternion(_limParentQ);
-        cb.torque.x += _limTorque.x;
-        cb.torque.y += _limTorque.y;
-        cb.torque.z += _limTorque.z;
-        pb.torque.x -= _limTorque.x;
-        pb.torque.y -= _limTorque.y;
-        pb.torque.z -= _limTorque.z;
+        const rx = limitAxisDelta(_limEuler.x, _limRelW.x, j.minX, j.maxX, baseDamp, subDt);
+        const ry = limitAxisDelta(_limEuler.y, _limRelW.y, j.minY, j.maxY, baseDamp, subDt);
+        const rz = limitAxisDelta(_limEuler.z, _limRelW.z, j.minZ, j.maxZ, baseDamp, subDt);
+
+        _limDeltaW.set(rx.deltaW, ry.deltaW, rz.deltaW).applyQuaternion(_limParentQ);
+        applyJointAngularDelta(pb, cb, _limDeltaW);
+
+        // 极端冲量导致明显越界时平滑投影回允许区间，防止关节反折或扭转 180 度。
+        if (Math.abs(rx.err) > 0.16 || Math.abs(ry.err) > 0.16 || Math.abs(rz.err) > 0.16) {
+          _limEuler.set(
+            THREE.MathUtils.lerp(_limEuler.x, THREE.MathUtils.clamp(_limEuler.x, j.minX, j.maxX), 0.35),
+            THREE.MathUtils.lerp(_limEuler.y, THREE.MathUtils.clamp(_limEuler.y, j.minY, j.maxY), 0.35),
+            THREE.MathUtils.lerp(_limEuler.z, THREE.MathUtils.clamp(_limEuler.z, j.minZ, j.maxZ), 0.35),
+            'XYZ'
+          );
+          _limRelQ.setFromEuler(_limEuler);
+          _limChildQ.copy(_limParentQ).multiply(_limRelQ).normalize();
+          cb.quaternion.set(_limChildQ.x, _limChildQ.y, _limChildQ.z, _limChildQ.w);
+          cb.updateInertiaWorld(true);
+        }
       }
     }
   }
 
-  // 接地后只耗散接触块的侧滑与翻滚，不改变空中的重力加速度。
+  // 接地后只耗散接触块的侧滑与翻滚，并对倒地布娃娃施加角速度上限与微颤收敛，增强重量感。
   const DUMMY_STEP = 1 / 120;
   const groundedParts = new Set();
   const groundLoad = new Map();
   const supportContacts = { groundedParts, groundLoad, material: cannonWorld.defaultContactMaterial };
   cannonWorld.addEventListener('preStep', () => {
+    const dCfg = CONFIG.dummy || DEFAULT_CONFIG.dummy;
     groundedParts.clear();
     groundLoad.clear();
     for (const contact of cannonWorld.contacts) {
@@ -1893,12 +2229,39 @@ export function initRagdoll(world, steel) {
       groundLoad.set(body, (groundLoad.get(body) || 0) + contact.multiplier);
     }
     for (const b of groundedParts) {
-      b.velocity.x *= 0.96;
-      b.velocity.z *= 0.96;
-      b.angularVelocity.scale(0.93, b.angularVelocity);
+      b.velocity.x *= 0.94;
+      b.velocity.z *= 0.94;
+      b.angularVelocity.scale(0.89, b.angularVelocity);
     }
     applyDummyPidSubstep(DUMMY_STEP);
-    enforceDummyJointLimits();
+    enforceDummyJointLimits(DUMMY_STEP);
+
+    const baseMaxSpin = THREE.MathUtils.clamp(dCfg.dummyRagdollMaxSpin ?? 9.0, 3, 20);
+    for (const d of dummies) {
+      if (!d.fall) continue;
+      const grounded = d.fall.grounded;
+      const spinCap = (grounded ? 0.65 : 1.0) * baseMaxSpin;
+      for (const p of d.partList) {
+        if (d.destroyed.has(p.name)) continue;
+        const b = p.body;
+        const extremity = p.name.startsWith('hand') || p.name.startsWith('foot') || p.name === 'head';
+        const cap = extremity ? spinCap * 0.75 : spinCap;
+        const wLen = b.angularVelocity.length();
+        if (wLen > cap) b.angularVelocity.scale(cap / wLen, b.angularVelocity);
+
+        if (grounded > 0.25) {
+          const vLen = b.velocity.length();
+          if (vLen < 0.22 && wLen < 0.9) {
+            b.velocity.scale(0.88, b.velocity);
+            b.angularVelocity.scale(0.78, b.angularVelocity);
+            if (vLen < 0.035 && wLen < 0.14) {
+              b.velocity.setZero();
+              b.angularVelocity.setZero();
+            }
+          }
+        }
+      }
+    }
   });
 
   function updateDummies(dt, showKillBanner, playHitSound) {
@@ -1912,32 +2275,55 @@ export function initRagdoll(world, steel) {
     const regenRate = dCfg.dummyStaminaRegenRate ?? 65;
     for (const d of dummies) {
       const { maxStamina: maxStam } = getDummyMaxStats(d);
-      if (d.state !== 'dead' && d.bleeds > 0) {
-        d.hp -= d.bleeds * dCfg.dummyBleedDps * clampedDt;
+      const bleedDps = d.bleeds * dCfg.dummyBleedDps + (d.neckFatal ? (dCfg.dummyNeckBleedDps ?? 65) : 0);
+      if (d.state !== 'dead' && bleedDps > 0) {
+        d.hp -= bleedDps * clampedDt;
         if (d.hp <= 0) {
+          const neckFatal = d.neckFatal;
           killDummy(d, 'bleed');
-          showKillBanner(`<span class="kb-tag">流血击杀</span> ${d.hitCount} HIT · ${Math.round(now - d.firstHitTime)} ms`, false);
+          const tag = neckFatal ? '颈部失血击杀' : '流血击杀';
+          showKillBanner(`<span class="kb-tag">${tag}</span> ${d.hitCount} HIT · ${Math.round(now - d.firstHitTime)} ms`, false);
           playHitSound({ isKill: true });
         }
       }
       // 状态机更新
       if (d.state === 'knocked') {
-        if (d.fall.grounded >= 0.32 || d.fall.elapsed >= 1.6) beginDummyRise(d, dCfg, releaseDummyBrace);
+        const caughtReady = d.fall.catching && d.fall.caught >= 0.14 && d.parts.torso.body.velocity.y > -1.3;
+        if (caughtReady || d.fall.grounded >= (d.fall.catching ? 0.16 : 0.32) || d.fall.elapsed >= (d.fall.catching ? 1.1 : 1.6)) {
+          beginDummyRise(d, dCfg, releaseDummyBrace, {
+            quick: caughtReady && d.fall.grounded < 0.12,
+            knockDir: d.fall.knockDir,
+            catchSide: d.fall.catchSide
+          });
+        }
       } else if (d.state === 'stunned') {
         d.stunTimer = Math.max(0, d.stunTimer - clampedDt);
-        if (d.stunTimer <= 0 && (d.fall.grounded >= 0.16 || d.fall.elapsed >= 1.6)) {
+        if (!d.neckFatal && d.stunTimer <= 0 && (d.fall.grounded >= 0.16 || d.fall.elapsed >= 1.6)) {
           d.stamina = maxStam;
           beginDummyRise(d, dCfg, releaseDummyBrace);
         }
       } else if (d.state === 'recovering') {
         d.recoverTimer += clampedDt;
         const progress = Math.min(1, d.recoverTimer / d.riseDuration);
-        d.pidGainScale = THREE.MathUtils.smoothstep(progress, 0, 0.38);
+        const startGain = d.rise?.startGain ?? 0;
+        d.pidGainScale = THREE.MathUtils.lerp(startGain, 1, THREE.MathUtils.smoothstep(progress, 0, 0.38));
         if (progress >= 1) {
+          const knockDir = d.rise?.knockDir;
           d.state = 'alive';
           d.rise = null;
           if (d.stance !== 'stand') setDummyStance(d);
-          if (d.balance) d.balance.phase = 'stand';
+          if (d.balance) {
+            if (knockDir && knockDir.lengthSq() > 1e-6) {
+              d.balance.incoming.copy(knockDir).normalize().multiplyScalar(-0.88);
+              d.balance.counter.copy(d.balance.incoming);
+              d.balance.brace = d.balance.counter.length();
+              d.balance.guardAge = 0.2;
+              d.balance.sinceImpact = -0.35;
+              d.balance.phase = 'hold';
+            } else {
+              d.balance.phase = 'stand';
+            }
+          }
         }
       } else if (d.state === 'dead') {
         d.deadTimer -= clampedDt;
@@ -1979,12 +2365,24 @@ export function initRagdoll(world, steel) {
         if (!hb.flash) continue;
         const lv = getDummyArmorLevel(hb.spec.id, d);
         hb.flash *= Math.exp(-18 * clampedDt);
+        const armorMat = hb.armorEntry?.mat;
         if (hb.flash < 0.003) {
           hb.flash = 0;
-          applyPartArmorColor(hb.material, hb.baseColor, lv);
+          hb.material.emissive.setHex(0x000000);
+          hb.material.emissiveIntensity = 0;
+          if (lv > 0 && armorMat) {
+            const spec = DUMMY_ARMOR_TABLE[lv];
+            armorMat.emissive.setHex(spec.emissive);
+            armorMat.emissiveIntensity = 1.0;
+          }
+        } else if (lv > 0 && armorMat) {
+          hb.material.emissive.setHex(0x000000);
+          hb.material.emissiveIntensity = 0;
+          armorMat.emissive.setHex(0x4fd1ff);
+          armorMat.emissiveIntensity = 0.3 + hb.flash * 0.85;
         } else {
-          hb.material.emissive.setHex(lv > 0 ? 0x4fd1ff : 0xff4a22);
-          hb.material.emissiveIntensity = (lv > 0 ? 0.3 : 0) + hb.flash * 0.85;
+          hb.material.emissive.setHex(0xff4a22);
+          hb.material.emissiveIntensity = hb.flash * 0.85;
         }
       }
 

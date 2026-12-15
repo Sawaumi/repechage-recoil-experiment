@@ -471,7 +471,10 @@ const DEFAULT_CONFIG = {
     dummyBodyTransfer: 1,
     dummyArmTransfer: 0.4,
     dummyLegTransfer: 0.5,
+    dummyArmTransferCap: 25, // 单侧上肢核心传导上限 (HP)
+    dummyLegTransferCap: 40, // 单侧下肢核心传导上限 (HP)
     dummyBleedDps: 3,
+    dummyNeckBleedDps: 65, // 颈部破坏致命流血速率 (HP/s)
     dummyEqualPenChance: 0.2, // 满耐久同级击穿率
     dummyMaxStamina: 150, // 假人最大体力值（面板当前配置）
     dummyBaseDamage: 36, // 假人基础生命伤害
@@ -524,12 +527,19 @@ const DEFAULT_CONFIG = {
     dummyPoolThreshold: 0.2, // 连击迈步阈值 (m/s)
     dummyPoolDrainMs: 370, // 停击后冲量池排空时间 (ms)
     dummyKnockdownSpeed: 2.35, // 强辅助击倒速度阈值 (m/s)
+    dummyKdHead: 1.35, // 头部冲量击倒倍率
+    dummyKdNeck: 1.35, // 颈部冲量击倒倍率
+    dummyKdUpperBody: 1, // 胸部冲量击倒倍率
+    dummyKdLowerBody: 1.35, // 腹部冲量击倒倍率
+    dummyKdUpperLimb: 0.45, // 上肢冲量击倒倍率
+    dummyKdLowerLimb: 1.75, // 下肢冲量击倒倍率
     dummyRiseMs: 800, // 倒地后起身时长 (ms)
     dummyPredictTime: 0.47, // 重心预测时间 (s)
     dummyStepMargin: 0.12, // 迈步触发余量 (m)
-    dummyStepLimit: 6, // 单次失衡步数上限
+    dummyStepLimit: 2, // 单次失衡步数上限
     dummyStableSpeed: 0.09, // 站稳速度阈值 (m/s)
     dummyLiftLimit: 0.8, // 骨盆辅助力上限（体重比例）
+    dummyBraceUpperStamRed: 0.75, // 抗冲击姿势下上半身受击体力减伤比例 (0-0.95)
     dummyBalanceDebug: true, // 显示主动平衡
     dummyPelvisSpring: 310, // 骨盆归位弹簧刚度
     dummyPelvisDamp: 61, // 骨盆归位阻尼
@@ -567,6 +577,8 @@ const DEFAULT_CONFIG = {
     dummyBraceStrength: 1, // 膝髋及腰部绷紧强度
     dummyBraceMs: 1270, // 绷紧时长，含末段放松
     dummyBraceSpeed: 0, // 倾倒起始速度 (m/s)
+    dummyJointDamping: 1, // 关节内部旋转阻尼倍率 (0.2-2.5)
+    dummyRagdollMaxSpin: 9, // 布娃娃最大角速度上限 (rad/s)
     dummyStunBaseMs: 1800, // 首次击晕基础时长 (ms)
     dummyStunMinMs: 450, // 连续击晕最短时长 (ms)
     dummyStunChainDecay: 0.35, // 连续击晕指数衰减系数
