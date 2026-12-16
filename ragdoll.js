@@ -1,3 +1,4 @@
+import { splitArmor } from './armorFragments.js';
 import { incidenceMultiplier, incidencePen, incidenceArmorDamage, rulesFromConfig, traceArmor } from './armorDamage.js';
 import { armorNames, drawArmor, equipArmor, syncPlates, refreshPlates, resolvePlates, flashPlates, updatePlateFlash } from './rangeArmor.js';
 import * as THREE from 'three';
@@ -11,15 +12,6 @@ import { clearDummyPool, setDummyStance, captureRiseStance, updateRiseSupports, 
 
 export function initRagdoll(world, steel) {
   /* ---------------- 布娃娃假人靶子 (Active Ragdoll Dummies) ---------------- */
-  const DUMMY_ARMOR_TABLE = [
-    { color: 0x000000, emissive: 0x000000, trim: 0x000000 }, // 0: 无甲
-    { color: 0x6d8eb5, emissive: 0x0c1826, trim: 0x9fc2ea }, // 1: 浅灰蓝轻甲
-    { color: 0x3b6856, emissive: 0x091c15, trim: 0x68ad91 }, // 2: 战术深青/橄榄中甲
-    { color: 0x20242c, emissive: 0x1a1305, trim: 0xe5a93b },
-    { color: 0x596042, emissive: 0x131606, trim: 0xa8b973 },
-    { color: 0x283336, emissive: 0x091212, trim: 0x819497 }
-  ];
-
   const cannonWorld = new CANNON.World({
     gravity: new CANNON.Vec3(0, -9.82, 0)
   });
@@ -277,40 +269,17 @@ export function initRagdoll(world, steel) {
   }
   const splitGlbMat = new THREE.MeshStandardMaterial({ color: 0xec958c, roughness: 0.65 });
 
-  // 独立材质保留破甲前的颜色，避免碎片随假人表面一起退回无甲色。
-  const armorShardMaterials = DUMMY_ARMOR_TABLE.map(({ color, trim, emissive }) =>
-    [color, trim].map(tint => new THREE.MeshStandardMaterial({
-      color: tint, emissive, metalness: 0.55, roughness: 0.32, flatShading: true
-    }))
-  );
-  const armorBreakTrimMat = new THREE.MeshStandardMaterial({
-    color: 0x25272a, roughness: 0.78, metalness: 0.15, vertexColors: true, side: THREE.DoubleSide
-  });
-  const armorBreakMaterials = DUMMY_ARMOR_TABLE.map(({ color, trim, emissive }) => [
-    new THREE.MeshStandardMaterial({
-      color, emissive, metalness: 0.25, roughness: 0.56, vertexColors: true, side: THREE.DoubleSide
-    }),
-    new THREE.MeshStandardMaterial({
-      color: trim, emissive, metalness: 0.45, roughness: 0.4, vertexColors: true, side: THREE.DoubleSide
-    }),
-    armorBreakTrimMat
-  ]);
-  const plateShardGeometry = new THREE.IcosahedronGeometry(1);
-
-  function scatterDummyShell(d, id, count, radius, origin = null, armorLv = 0) {
+  function scatterDummyShell(d, id, count, radius, origin = null) {
     const hb = d.hitboxes.find(h => h.spec.id === id);
     const scale = hb.part.group.scale.x;
     const source = hb.part.body;
     const shell = CONFIG.dummy.dummyUseGlbModel && d.xbotRoot ? splitGlbMat : hb.material;
     const center = origin ?? (id === 'neck' && hb.mesh.geometry === hb.surface
       ? hb.surface.boundingSphere.center.clone().applyMatrix4(hb.mesh.matrixWorld) : hb.mesh.position);
-    const outward = new THREE.Vector3().subVectors(center, hb.mesh.position).normalize();
-    const thickness = armorLv ? 0.18 : 0.52;
+    const thickness = 0.52;
     for (let i = 0; i < count; i++) {
       const dir = new THREE.Vector3().randomDirection();
-      if (armorLv) dir.addScaledVector(outward, 0.85).normalize();
-      const material = armorLv ? armorShardMaterials[armorLv][i % 2] : (i % 3 ? shell : dummyJointDarkMat);
-      const mesh = new THREE.Mesh(armorLv ? plateShardGeometry : shardGeometry, material);
+      const mesh = new THREE.Mesh(shardGeometry, i % 3 ? shell : dummyJointDarkMat);
       mesh.position.copy(center).addScaledVector(dir, radius * scale * 0.5);
       const size = radius * scale * (0.22 + Math.random() * 0.28);
       mesh.scale.set(size, size * thickness, size * 0.78);
@@ -356,12 +325,12 @@ export function initRagdoll(world, steel) {
       life:2.4, fadeTime:.35});
   }
 
-  function dropBlockArmor(d, id, dir, broken) {
+  function dropBlockArmor(d, id, dir) {
     if (!d.kit) return;
     const head = id === 'head';
     const batches = new Map();
     for (const {plate,group} of d.kit.nodes) {
-      if (plate?.id !== id || plate.fixed || (!plate.hp && !broken.has(plate))) continue;
+      if (plate?.id !== id || plate.fixed || !plate.hp) continue;
       const mask = plate.name === '贴脸面具';
       if (mask && !d.destroyed.has('head')) continue;
       const key = head && !mask ? 'helmet' : plate;
@@ -373,45 +342,39 @@ export function initRagdoll(world, steel) {
       if (plate.id !== id || plate.fixed) continue;
       if (head && plate.name === '贴脸面具' && !d.destroyed.has('head')) continue;
       plate.hp = 0;
-      broken.delete(plate);
     }
   }
 
-  function scatterArmorBreak(d, blockId, hitPoint, rayDir, armorLv) {
-    const hb = d.hitboxes.find(h => h.spec.id === blockId);
-    if (!hb) return;
-    const scale = hb.part.group.scale.x;
-    const source = hb.part.body;
-    const center = hitPoint ? hitPoint.clone() : (blockId === 'neck' && hb.mesh.geometry === hb.surface
-      ? hb.surface.boundingSphere.center.clone().applyMatrix4(hb.mesh.matrixWorld) : hb.mesh.position.clone());
-    const outward = new THREE.Vector3().subVectors(center, hb.mesh.position);
-    if (outward.lengthSq() < 1e-6) outward.set(0, 0.2, 1);
-    outward.normalize();
-    const mats = armorBreakMaterials[armorLv];
-    const count = 10 + armorLv * 2;
-    const radius = /torso|pelvis/.test(blockId) ? 0.11 : 0.072;
-
-    for (let i = 0; i < count; i++) {
-      const dir = new THREE.Vector3().randomDirection().addScaledVector(outward, 0.8).normalize();
-      const mat = mats[i % 3 === 0 ? 1 : 0];
-      const mesh = new THREE.Mesh(plateShardGeometry, mat);
-      mesh.position.copy(center).addScaledVector(dir, radius * scale * 0.45);
-      const size = radius * scale * (0.28 + Math.random() * 0.32);
-      mesh.scale.set(size, size * 0.22, size * 0.88);
-      mesh.rotation.set(Math.random() * 6, Math.random() * 6, i);
-      mesh.castShadow = true;
-      const velocity = dir.multiplyScalar(1.0 + Math.random() * 2.1).addScaledVector(source.velocity, 0.55);
-      if (rayDir) velocity.addScaledVector(rayDir, 0.8 + Math.random() * 0.7);
-      velocity.y += 0.75 + Math.random() * 0.6;
+  function scatterArmorBreak(d, plate, rayDir, hit) {
+    const body = d.parts[plate.id].body;
+    const incoming = rayDir ? new THREE.Vector3().copy(rayDir).normalize() : new THREE.Vector3(0, 0, -1);
+    const normal = incoming.clone().negate();
+    if (hit?.face) {
+      normal.copy(hit.face.normal).applyNormalMatrix(normalMatrix.getNormalMatrix(hit.object.matrixWorld));
+      if (normal.dot(incoming) > 0) normal.negate();
+    }
+    // 以反射方向为主，掠射时也保留离开甲面的分量。
+    const exit = incoming.reflect(normal).addScaledVector(normal, .3).normalize();
+    for (const {mesh, spread} of splitArmor(plate)) {
+      const velocity = new THREE.Vector3().copy(body.velocity).clampLength(0, 1).multiplyScalar(.35);
+      velocity.addScaledVector(exit, 2.1 + Math.random() * .5);
+      velocity.addScaledVector(spread.projectOnPlane(normal), .85);
+      velocity.y += .55 + Math.random() * .3;
+      const outwardSpeed = velocity.dot(normal);
+      if (outwardSpeed < .75) velocity.addScaledVector(normal, .75 - outwardSpeed);
       world.scene.add(mesh);
       d.fragments.push({
-        mesh,
-        velocity,
-        size,
-        thickness: 0.22,
-        life: 1.05 + Math.random() * 0.55
+        mesh, velocity, isChunk: true, ownsGeometry: true, baseScale: 1,
+        angVel: new THREE.Vector3().randomDirection().multiplyScalar(4 + Math.random() * 5),
+        groundRadius: mesh.geometry.boundingBox.getSize(new THREE.Vector3()).length() * .22,
+        life: 2.4, fadeTime: .35
       });
     }
+  }
+
+  function removeFragment(f) {
+    f.mesh.removeFromParent();
+    if (f.ownsGeometry) f.mesh.geometry.dispose();
   }
 
   function updateDummyBreaks(d, dt) {
@@ -419,7 +382,7 @@ export function initRagdoll(world, steel) {
       const f = d.fragments[i];
       f.life -= dt;
       if (f.life <= 0) {
-        f.mesh.removeFromParent();
+        removeFragment(f);
         d.fragments.splice(i, 1);
         continue;
       }
@@ -503,7 +466,7 @@ export function initRagdoll(world, steel) {
   }
 
   function clearDummyBreaks(d) {
-    for (const f of d.fragments || []) f.mesh.removeFromParent();
+    for (const f of d.fragments || []) removeFragment(f);
     for (const cut of d.splits || []) {
       cannonWorld.removeConstraint(cut.constraint);
       cannonWorld.removeBody(cut.body);
@@ -1594,9 +1557,9 @@ export function initRagdoll(world, steel) {
       ? 1 - braceFactor * THREE.MathUtils.clamp(dCfg.dummyBraceUpperStamRed ?? 0.75, 0, 0.95)
       : 1;
 
-    const brokenPlates = new Map();
+    const brokenPlates = new Set();
     const { hp: effHpMult, stamina: effStamMult, broken: isArmorBreak, label, hitPlates, state: hitState, armorDmg, lastPlate } = resolvePlates(
-      dummyEntry, path, pen, baseArmorDmg, dCfg, rules, armorStaminaMult, (p, point) => brokenPlates.set(p, point)
+      dummyEntry, path, pen, baseArmorDmg, dCfg, rules, armorStaminaMult, p => brokenPlates.add(p)
     );
     const finalHpDmg = Math.max(0, baseHpDmg * damageScale * effHpMult);
     const staminaScale = angleMult * (!path.body ? dCfg.dummyPlateOnlyStamina : 1);
@@ -1628,10 +1591,13 @@ export function initRagdoll(world, steel) {
     const loss = headKill || dummyEntry.destroyed.has(blockId);
     if (loss) {
       for (let id=blockId; id; id=dummyBlockRules[id].next) {
-        dropBlockArmor(dummyEntry,id,rayDir,brokenPlates);
+        dropBlockArmor(dummyEntry,id,rayDir);
       }
     }
-    for (const [p,point] of brokenPlates) scatterArmorBreak(dummyEntry,p.id,point,rayDir,p.grade);
+    for (const plate of brokenPlates) {
+      const hit = intersections.find(h => h.object.userData.armorPlate === plate);
+      scatterArmorBreak(dummyEntry, plate, rayDir, hit);
+    }
     if (loss || (armorLv && durEnabled)) {
       refreshPlates(dummyEntry);
       refreshDummyArmorDots(dummyEntry);

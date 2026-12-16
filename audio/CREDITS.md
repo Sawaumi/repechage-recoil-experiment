@@ -5,7 +5,7 @@
   - **Source:** https://sonniss.com/gameaudiogdc (Internet Archive mirror: `sonniss-gdc-2016-game-audio-bundle-normalized`)
   - **License:** Sonniss GDC Royalty-Free License (free for commercial and non-commercial projects, no attribution required; AI/ML training prohibited).
 
-- **`m4_556_dry.wav`** (44.1 kHz, 16-bit stereo PCM, 190ms, isolated dry shot trimmed with a 60ms cosine-squared fade) & **`m4_556_tail.wav`** (44.1 kHz, 16-bit stereo PCM, 1.91s, natural reverb tail separated via `reverb - isolated`)
+- **`m4_556_dry.wav`** (44.1 kHz, 16-bit stereo PCM, 1.00s, byte-identical original 5.56mm rifle isolated dry shot) & **`m4_556_tail.wav`** (44.1 kHz, 16-bit stereo PCM, 1.91s, natural reverb tail separated via `reverb - isolated`)
   - **Pack:** *Snake's Authentic Gun Sounds And More*
   - **Author:** SnakeF8 (F8 Studios)
   - **Source:** https://f8studios.itch.io/snakes-authentic-gun-sounds (verified byte-identical mirror: https://github.com/ipsamurai/fragline)

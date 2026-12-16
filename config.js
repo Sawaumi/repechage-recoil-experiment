@@ -245,7 +245,7 @@ const DEFAULT_CONFIG = {
     boltFoleyDelayMs: 14, // 枪机 Foley 延迟 (ms)
     hitEnabled: false, // 普通命中音开关
     hitVolume: 0.45, // 普通命中音音量倍率 0-1.5
-    headshotEnabled: true, // 爆头音开关
+    headshotEnabled: false, // 爆头音开关
     headshotVolume: 1, // 爆头音音量倍率 0-1.5
     surfaceImpactEnabled: true, // 表面材质弹着音开关
     surfaceImpactVolume: 1, // 材质弹着总音量倍率 0-2
@@ -263,7 +263,7 @@ const DEFAULT_CONFIG = {
     ricochetVolume: 0.5, // 大角度跳弹音效音量 0-2
     impactDistanceDelay: true, // 弹着声速延迟开关
     hitComboPitch: true, // 连中音高递增开关
-    killConfirmEnabled: false, // 击杀确认音开关
+    killConfirmEnabled: true, // 击杀确认音开关
     killConfirmVolume: 0.9, // 击杀确认音量 0-1.5
     stunSoundEnabled: true, // 假人击晕音开关
     stunSoundVolume: 0.85, // 假人击晕音量 0-1.5
@@ -805,6 +805,7 @@ function buildFactoryPresets() {
           "boltFoleyDelayMs": 24,
           "hitEnabled": true,
           "hitVolume": 1,
+          "headshotEnabled": true,
           "surfaceImpactVolume": 0.85,
           "impactMetalVolume": 1,
           "impactMetalRing": 0.65,
@@ -812,7 +813,8 @@ function buildFactoryPresets() {
           "impactConcreteVol1": 1,
           "impactConcreteVol2": 1,
           "impactConcreteVol3": 1,
-          "ricochetVolume": 1
+          "ricochetVolume": 1,
+          "killConfirmEnabled": false
         },
         "impact": {
           "particleScale": 1,
@@ -1224,6 +1226,7 @@ function buildFactoryPresets() {
           "boltFoleyDelayMs": 24,
           "hitEnabled": true,
           "hitVolume": 1,
+          "headshotEnabled": true,
           "surfaceImpactVolume": 0.85,
           "impactMetalVolume": 1,
           "impactMetalRing": 0.65,
@@ -1231,7 +1234,8 @@ function buildFactoryPresets() {
           "impactConcreteVol1": 1,
           "impactConcreteVol2": 1,
           "impactConcreteVol3": 1,
-          "ricochetVolume": 1
+          "ricochetVolume": 1,
+          "killConfirmEnabled": false
         },
         "impact": {
           "particleScale": 1,
@@ -1638,6 +1642,7 @@ function buildFactoryPresets() {
           "boltFoleyDelayMs": 24,
           "hitEnabled": true,
           "hitVolume": 1,
+          "headshotEnabled": true,
           "surfaceImpactVolume": 0.85,
           "impactMetalVolume": 1,
           "impactMetalRing": 0.65,
@@ -1645,7 +1650,8 @@ function buildFactoryPresets() {
           "impactConcreteVol1": 1,
           "impactConcreteVol2": 1,
           "impactConcreteVol3": 1,
-          "ricochetVolume": 1
+          "ricochetVolume": 1,
+          "killConfirmEnabled": false
         },
         "impact": {
           "particleScale": 1,
@@ -2022,6 +2028,7 @@ function buildFactoryPresets() {
           "boltFoleyDelayMs": 24,
           "hitEnabled": true,
           "hitVolume": 1,
+          "headshotEnabled": true,
           "surfaceImpactVolume": 0.85,
           "impactMetalVolume": 1,
           "impactMetalRing": 0.65,
@@ -2029,7 +2036,8 @@ function buildFactoryPresets() {
           "impactConcreteVol1": 1,
           "impactConcreteVol2": 1,
           "impactConcreteVol3": 1,
-          "ricochetVolume": 1
+          "ricochetVolume": 1,
+          "killConfirmEnabled": false
         },
         "impact": {
           "particleScale": 1,
@@ -2436,6 +2444,7 @@ function buildFactoryPresets() {
           "boltFoleyDelayMs": 24,
           "hitEnabled": true,
           "hitVolume": 1,
+          "headshotEnabled": true,
           "surfaceImpactVolume": 0.85,
           "impactMetalVolume": 1,
           "impactMetalRing": 0.65,
@@ -2443,7 +2452,8 @@ function buildFactoryPresets() {
           "impactConcreteVol1": 1,
           "impactConcreteVol2": 1,
           "impactConcreteVol3": 1,
-          "ricochetVolume": 1
+          "ricochetVolume": 1,
+          "killConfirmEnabled": false
         },
         "impact": {
           "particleScale": 1,
