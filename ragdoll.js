@@ -1,6 +1,8 @@
+import { incidenceMultiplier, incidencePen, incidenceArmorDamage, rulesFromConfig, traceArmor } from './armorDamage.js';
+import { armorNames, drawArmor, equipArmor, syncPlates, refreshPlates, resolvePlates, flashPlates, updatePlateFlash } from './rangeArmor.js';
 import * as THREE from 'three';
 import * as CANNON from 'cannon-es';
-import { buildDummyPartVisuals, createDummyShadows, getHelmetBreakGeometries } from './dummyModel.js';
+import { buildDummyPartVisuals, createDummyShadows } from './dummyModel.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { CONFIG, DEFAULT_CONFIG } from './config.js';
 import { clearDummyPool, setDummyStance, captureRiseStance, updateRiseSupports, recordImpact,
@@ -9,18 +11,13 @@ import { clearDummyPool, setDummyStance, captureRiseStance, updateRiseSupports, 
 
 export function initRagdoll(world, steel) {
   /* ---------------- 布娃娃假人靶子 (Active Ragdoll Dummies) ---------------- */
-  const DUMMY_ZONE_MULT = {
-    head:      { hp: 1.5,  stamina: 1.5 },
-    body:      { hp: 1.0,  stamina: 0.65 },
-    upperLimb: { hp: 0.65, stamina: 0.85 },
-    lowerLimb: { hp: 0.85, stamina: 1.8 }
-  };
-
   const DUMMY_ARMOR_TABLE = [
-    { hpRed: 0.0,  stamRed: 0.0,  color: 0x000000, emissive: 0x000000, trim: 0x000000 }, // 0: 无甲
-    { hpRed: 0.20, stamRed: 0.05, color: 0x6d8eb5, emissive: 0x0c1826, trim: 0x9fc2ea }, // 1: 浅灰蓝轻甲
-    { hpRed: 0.35, stamRed: 0.15, color: 0x3b6856, emissive: 0x091c15, trim: 0x68ad91 }, // 2: 战术深青/橄榄中甲
-    { hpRed: 0.65, stamRed: 0.35, color: 0x20242c, emissive: 0x1a1305, trim: 0xe5a93b }  // 3: 深炭黑重甲 + 金色饰边
+    { color: 0x000000, emissive: 0x000000, trim: 0x000000 }, // 0: 无甲
+    { color: 0x6d8eb5, emissive: 0x0c1826, trim: 0x9fc2ea }, // 1: 浅灰蓝轻甲
+    { color: 0x3b6856, emissive: 0x091c15, trim: 0x68ad91 }, // 2: 战术深青/橄榄中甲
+    { color: 0x20242c, emissive: 0x1a1305, trim: 0xe5a93b },
+    { color: 0x596042, emissive: 0x131606, trim: 0xa8b973 },
+    { color: 0x283336, emissive: 0x091212, trim: 0x819497 }
   ];
 
   const cannonWorld = new CANNON.World({
@@ -59,15 +56,15 @@ export function initRagdoll(world, steel) {
     depthWrite: false
   });
 
-  function getDummyZoneMult(hitZone) {
+  function getDummyZoneStamMult(hitZone) {
     const d = CONFIG.dummy || DEFAULT_CONFIG.dummy;
-    if (hitZone === 'head') return { hp: d.dummyMultHeadHp ?? 1.5, stamina: d.dummyMultHeadStam ?? 1.5 };
-    if (hitZone === 'neck') return { hp: d.dummyMultNeckHp ?? 1.25, stamina: d.dummyMultNeckStam ?? 1.35 };
-    if (hitZone === 'upperBody') return { hp: d.dummyMultUpperBodyHp ?? 1.0, stamina: d.dummyMultUpperBodyStam ?? 0.65 };
-    if (hitZone === 'lowerBody') return { hp: d.dummyMultLowerBodyHp ?? 0.9, stamina: d.dummyMultLowerBodyStam ?? 0.85 };
-    if (hitZone === 'upperLimb') return { hp: d.dummyMultUpperLimbHp ?? 0.65, stamina: d.dummyMultUpperLimbStam ?? 0.85 };
-    if (hitZone === 'lowerLimb') return { hp: d.dummyMultLowerLimbHp ?? 0.85, stamina: d.dummyMultLowerLimbStam ?? 1.8 };
-    return { hp: d.dummyMultUpperBodyHp ?? 1.0, stamina: d.dummyMultUpperBodyStam ?? 0.65 };
+    if (hitZone === 'head') return d.dummyMultHeadStam ?? 1.5;
+    if (hitZone === 'neck') return d.dummyMultNeckStam ?? 1.35;
+    if (hitZone === 'upperBody') return d.dummyMultUpperBodyStam ?? 0.65;
+    if (hitZone === 'lowerBody') return d.dummyMultLowerBodyStam ?? 0.85;
+    if (hitZone === 'upperLimb') return d.dummyMultUpperLimbStam ?? 0.85;
+    if (hitZone === 'lowerLimb') return d.dummyMultLowerLimbStam ?? 1.8;
+    return d.dummyMultUpperBodyStam ?? 0.65;
   }
 
   function getDummyImpulseMult(hitZone) {
@@ -92,44 +89,11 @@ export function initRagdoll(world, steel) {
     return 1.0;
   }
 
-  const DUMMY_ZONE_ARMOR_DUR_MULT = {
-    head: 0.40,
-    neck: 0.40,
-    upperBody: 1.00,
-    lowerBody: 0.85,
-    upperLimb: 0.70,
-    lowerLimb: 0.70
-  };
-
-  function getDummyArmorReduction(armorLv, weaponPen) {
-    const d = CONFIG.dummy || DEFAULT_CONFIG.dummy;
-    if (armorLv <= 0) return { hpRed: 0, stamRed: 0, durMult: 1 };
-
-    let baseHpRed = 0;
-    let baseStamRed = 0;
-    if (armorLv === 1) {
-      baseHpRed = THREE.MathUtils.clamp(d.dummyArmor1HpRed ?? 0.55, 0, 0.95);
-      baseStamRed = THREE.MathUtils.clamp(d.dummyArmor1StamRed ?? 0.10, 0, 0.95);
-    } else if (armorLv === 2) {
-      baseHpRed = THREE.MathUtils.clamp(d.dummyArmor2HpRed ?? 0.72, 0, 0.95);
-      baseStamRed = THREE.MathUtils.clamp(d.dummyArmor2StamRed ?? 0.15, 0, 0.95);
-    } else if (armorLv === 3) {
-      baseHpRed = THREE.MathUtils.clamp(d.dummyArmor3HpRed ?? 0.85, 0, 0.95);
-      baseStamRed = THREE.MathUtils.clamp(d.dummyArmor3StamRed ?? 0.25, 0, 0.95);
-    }
-
-
-    if (weaponPen >= armorLv) {
-      const over = weaponPen - armorLv;
-      const hpRed = THREE.MathUtils.clamp(baseHpRed * THREE.MathUtils.clamp(1 - over * 0.35, 0.25, 1.0), 0, 0.95);
-      const stamRed = THREE.MathUtils.clamp(baseStamRed * THREE.MathUtils.clamp(1 - over * 0.25, 0.35, 1.0), 0, 0.95);
-      const durMult = THREE.MathUtils.clamp(1 + over * 0.25, 1.0, 1.6);
-      return { hpRed, stamRed, durMult };
-    }
-
-    const under = armorLv - weaponPen;
-    const durMult = THREE.MathUtils.clamp(1 - under * 0.25, 0.35, 1.0);
-    return { hpRed: baseHpRed, stamRed: baseStamRed, durMult };
+  function armorStaminaMult(level, pen) {
+    if (!level) return 1;
+    const grade = THREE.MathUtils.clamp(Math.round(level), 1, 5);
+    const red = CONFIG.dummy['dummyArmor'+grade+'StamRed'] ?? [0,.10,.15,.25,.25,.25][grade];
+    return 1 - THREE.MathUtils.clamp(red,0,1)*THREE.MathUtils.clamp(1-(pen-level)*.25,.35,1);
   }
 
   // 分区与 Xbot 骨骼胶囊。程序化模型直接取各分区的闭合网格。
@@ -157,77 +121,21 @@ export function initRagdoll(world, steel) {
     roughness: 0.38,
     metalness: 0.55
   });
-  const DUMMY_CUSTOM_LIVE_KEY = '面板当前配置';
 
-  function getDummyLoadoutOptions() {
+  function getDummyMaxStats() {
     const d = CONFIG.dummy || DEFAULT_CONFIG.dummy;
-    const keys = Object.keys((d && d.dummyLoadouts) || {});
-    return [DUMMY_CUSTOM_LIVE_KEY, ...keys];
-  }
-
-  function getDummyPresetName(dummyEntry) {
-    const d = CONFIG.dummy || DEFAULT_CONFIG.dummy;
-    if (!dummyEntry || dummyEntry.index == null) return DUMMY_CUSTOM_LIVE_KEY;
-    if (dummyEntry.runtimePreset) return dummyEntry.runtimePreset;
-    const key = `dummy${dummyEntry.index + 1}Preset`;
-    return d[key] || DUMMY_CUSTOM_LIVE_KEY;
-  }
-
-  function getDummyLoadout(dummyEntry) {
-    const d = CONFIG.dummy || DEFAULT_CONFIG.dummy;
-    const pname = getDummyPresetName(dummyEntry);
-    if (!pname || pname === DUMMY_CUSTOM_LIVE_KEY) return null;
-    return (d.dummyLoadouts && d.dummyLoadouts[pname]) || null;
-  }
-
-  function pickRandomDummyPresetName(dummyEntry) {
-    const d = CONFIG.dummy || DEFAULT_CONFIG.dummy;
-    const slotKey = dummyEntry && dummyEntry.index != null ? `dummy${dummyEntry.index + 1}Preset` : null;
-    const cfgPreset = slotKey ? d[slotKey] : null;
-    if (cfgPreset === DUMMY_CUSTOM_LIVE_KEY) return DUMMY_CUSTOM_LIVE_KEY;
-    const keys = Object.keys((d && d.dummyLoadouts) || {});
-    if (!keys.length) return DUMMY_CUSTOM_LIVE_KEY;
-    return keys[Math.floor(Math.random() * keys.length)];
-  }
-
-  function getDummyMaxStats(dummyEntry) {
-    const d = CONFIG.dummy || DEFAULT_CONFIG.dummy;
-    const lo = getDummyLoadout(dummyEntry);
     return {
-      maxHp: Math.max(10, (lo && Number.isFinite(lo.maxHp)) ? lo.maxHp : (d.dummyMaxHp ?? 100)),
-      maxStamina: Math.max(10, (lo && Number.isFinite(lo.maxStamina)) ? lo.maxStamina : (d.dummyMaxStamina ?? 100))
+      maxHp: Math.max(10, d.dummyMaxHp ?? 100),
+      maxStamina: Math.max(10, d.dummyMaxStamina ?? 100)
     };
   }
 
-  function getDummyBaseArmorLevel(hitZone, dummyEntry) {
-    const d = CONFIG.dummy || DEFAULT_CONFIG.dummy;
-    const lo = getDummyLoadout(dummyEntry);
-    if (lo) {
-      if (hitZone === 'head') return THREE.MathUtils.clamp(Math.round(lo.armorHead ?? 0), 0, 3);
-      if (hitZone === 'neck') return THREE.MathUtils.clamp(Math.round(lo.armorNeck ?? 0), 0, 3);
-      if (hitZone === 'upperBody') return THREE.MathUtils.clamp(Math.round(lo.armorUpperBody ?? 0), 0, 3);
-      if (hitZone === 'lowerBody') return THREE.MathUtils.clamp(Math.round(lo.armorLowerBody ?? 0), 0, 3);
-      if (hitZone === 'upperLimb') return THREE.MathUtils.clamp(Math.round(lo.armorUpperLimb ?? 0), 0, 3);
-      if (hitZone === 'lowerLimb') return THREE.MathUtils.clamp(Math.round(lo.armorLowerLimb ?? 0), 0, 3);
-      return 0;
-    }
-    if (hitZone === 'head') return THREE.MathUtils.clamp(Math.round(d.dummyArmorHead ?? 0), 0, 3);
-    if (hitZone === 'neck') return THREE.MathUtils.clamp(Math.round(d.dummyArmorNeck ?? 0), 0, 3);
-    if (hitZone === 'upperBody') return THREE.MathUtils.clamp(Math.round(d.dummyArmorUpperBody ?? 1), 0, 3);
-    if (hitZone === 'lowerBody') return THREE.MathUtils.clamp(Math.round(d.dummyArmorLowerBody ?? 0), 0, 3);
-    if (hitZone === 'upperLimb') return THREE.MathUtils.clamp(Math.round(d.dummyArmorUpperLimb ?? 0), 0, 3);
-    if (hitZone === 'lowerLimb') return THREE.MathUtils.clamp(Math.round(d.dummyArmorLowerLimb ?? 0), 0, 3);
-    return 0;
-  }
-
-  function getDummyZoneMaxArmorDurability(hitZone, armorLv) {
+  function getDummyZoneMaxArmorDurability(slot, armorLv) {
     if (armorLv <= 0) return 0;
     const d = CONFIG.dummy || DEFAULT_CONFIG.dummy;
-    const baseDur = armorLv === 1
-      ? Math.max(10, d.dummyArmor1Durability ?? 75)
-      : (armorLv === 2 ? Math.max(10, d.dummyArmor2Durability ?? 125) : Math.max(10, d.dummyArmor3Durability ?? 260));
-    const zoneMult = DUMMY_ZONE_ARMOR_DUR_MULT[hitZone] ?? 1.0;
-    return baseDur * zoneMult;
+    const lvKey = 'lv' + THREE.MathUtils.clamp(Math.round(armorLv), 1, 5);
+    const table = d.dummyArmorDurability?.[lvKey] || DEFAULT_CONFIG.dummy.dummyArmorDurability[lvKey];
+    return Math.max(1, table?.[slot] ?? table?.upperBody ?? 100);
   }
 
   // ==== SECTION: 假人分块护甲、肢体与核心生命 ====
@@ -254,16 +162,8 @@ export function initRagdoll(world, steel) {
     }
   }
 
-  function initDummyArmorDurability(d) {
-    for (const { id, zone } of DUMMY_HITBOX_SPECS) {
-      const max = getDummyZoneMaxArmorDurability(zone, getDummyBaseArmorLevel(zone, d));
-      d.armorMaxDurability[id] = d.armorDurability[id] = max;
-    }
-  }
-
   function getDummyArmorLevel(id, d) {
-    if (d.destroyed.has(id) || (CONFIG.dummy.dummyArmorDurabilityEnabled && d.armorDurability[id] <= 0)) return 0;
-    return getDummyBaseArmorLevel(dummyBlocks[id].zone, d);
+    return d.kit && !d.destroyed.has(id) ? d.kit.levels[id] : 0;
   }
 
   function resetDummyBlocks(d) {
@@ -303,7 +203,11 @@ export function initRagdoll(world, steel) {
     for (const [id, rule] of Object.entries(dummyBlockRules)) {
       if (rule.hp) d.blockHp[id] = CONFIG.dummy[rule.hp];
     }
-    if (d.barEl) d.barEl.detail.textContent = '';
+    d.hitUiTime = 0;
+    if (d.barEl) {
+      d.barEl.hitCard.classList.remove('show');
+      d.barEl.legacyDetail.textContent = '';
+    }
     for (const hb of d.hitboxes) {
       hb.flash = 0;
       hb.mesh.layers.enable(0);
@@ -419,54 +323,58 @@ export function initRagdoll(world, steel) {
     }
   }
 
-  function spawnHelmetBreak(d, hitPoint, rayDir, armorLv) {
-    const head = d.parts.head;
-    const scale = head.group.scale.x;
-    const pieceCount = Math.random() < 0.5 ? 1 : (Math.random() < 0.5 ? 2 : 3);
-    const chunks = getHelmetBreakGeometries(pieceCount);
-    const mats = armorBreakMaterials[armorLv];
-    const baseDir = new THREE.Vector3();
-    if (rayDir) baseDir.copy(rayDir).normalize();
-    else baseDir.set(0, 0.2, -1);
-    const headVel = head.body.velocity;
-    const life = pieceCount === 1 ? 1.85 : 1.55;
-
-    for (const chunk of chunks) {
-      const mesh = new THREE.Mesh(chunk.geometry, mats);
-      mesh.position.copy(head.group.position);
-      mesh.quaternion.copy(head.group.quaternion);
-      mesh.scale.setScalar(scale);
-      mesh.castShadow = true;
-
-      const spread = new THREE.Vector3(Math.sin(chunk.angle), 0.35 + Math.random() * 0.4, Math.cos(chunk.angle))
-        .applyQuaternion(head.group.quaternion);
-      const speed = pieceCount === 1 ? (3.6 + Math.random() * 1.4) : (2.6 + Math.random() * 1.6);
-      const velocity = baseDir.clone().multiplyScalar(speed);
-      if (pieceCount > 1) velocity.addScaledVector(spread, 1.4 + Math.random() * 1.1);
-      else velocity.addScaledVector(spread, 0.45);
-      velocity.y += (pieceCount === 1 ? 2.1 : 1.6) + Math.random() * 0.9;
-      velocity.x += headVel.x * 0.6 + (Math.random() - 0.5) * 0.6;
-      velocity.y += headVel.y * 0.6;
-      velocity.z += headVel.z * 0.6 + (Math.random() - 0.5) * 0.6;
-
-      const angVel = new THREE.Vector3(
-        (Math.random() - 0.5) * 14,
-        (Math.random() - 0.5) * 12,
-        (Math.random() - 0.5) * 14
-      );
-      world.scene.add(mesh);
-      d.fragments.push({
-        isChunk: true,
-        mesh,
-        velocity,
-        angVel,
-        baseScale: scale,
-        groundRadius: (pieceCount === 1 ? 0.085 : 0.055) * scale,
-        life,
-        fadeTime: 0.35
-      });
+  // ==== SECTION: 脱落装备，使用命中时的世界变换，复用碎块的重力与回收 ====
+  function dropEquipment(d, id, sources, dir, helmet) {
+    const mesh = new THREE.Group();
+    mesh.name = helmet ? '脱落头盔' : '脱落甲片';
+    const bounds = new THREE.Box3();
+    for (const source of sources) {
+      // 只复制外观，不复制射线标记、调试线框或弹孔池对象。
+      const item = new THREE.Mesh(source.geometry, source.userData.origMaterial || source.material);
+      source.matrixWorld.decompose(item.position, item.quaternion, item.scale);
+      mesh.add(item);
+      bounds.expandByObject(item);
     }
-    scatterDummyShell(d, 'head', 6, 0.065, hitPoint, armorLv);
+    if (bounds.isEmpty()) return;
+    bounds.getCenter(mesh.position);
+    for (const item of mesh.children) item.position.sub(mesh.position);
+    const part = d.parts[id];
+    const velocity = new THREE.Vector3().copy(part.body.velocity).multiplyScalar(.5);
+    if (helmet) {
+      if (dir) velocity.addScaledVector(dir,3.6);
+      velocity.y = Math.max(1.8, velocity.y+2.6);
+    } else {
+      const outward = mesh.position.clone().sub(part.group.position);
+      outward.y = 0;
+      velocity.addScaledVector(outward.normalize(),.6+Math.random());
+      velocity.y += .5;
+    }
+    world.scene.add(mesh);
+    d.fragments.push({mesh, isChunk:true, velocity, baseScale:1,
+      angVel:new THREE.Vector3().randomDirection().multiplyScalar(4+Math.random()*5),
+      groundRadius:bounds.getSize(new THREE.Vector3()).length()*.22,
+      life:2.4, fadeTime:.35});
+  }
+
+  function dropBlockArmor(d, id, dir, broken) {
+    if (!d.kit) return;
+    const head = id === 'head';
+    const batches = new Map();
+    for (const {plate,group} of d.kit.nodes) {
+      if (plate?.id !== id || plate.fixed || (!plate.hp && !broken.has(plate))) continue;
+      const mask = plate.name === '贴脸面具';
+      if (mask && !d.destroyed.has('head')) continue;
+      const key = head && !mask ? 'helmet' : plate;
+      if (!batches.has(key)) batches.set(key,[]);
+      batches.get(key).push(...group.children);
+    }
+    for (const [key,sources] of batches) dropEquipment(d,id,sources,dir,key==='helmet');
+    for (const plate of d.kit.plates) {
+      if (plate.id !== id || plate.fixed) continue;
+      if (head && plate.name === '贴脸面具' && !d.destroyed.has('head')) continue;
+      plate.hp = 0;
+      broken.delete(plate);
+    }
   }
 
   function scatterArmorBreak(d, blockId, hitPoint, rayDir, armorLv) {
@@ -614,7 +522,6 @@ export function initRagdoll(world, steel) {
         p.shattered = false;
       }
       for (const m of p.hitMeshes) m.userData.removed = false;
-      for (const am of p.armorMeshes || []) am.mesh.userData.removed = false;
     }
     d.fragments = [];
     d.splits = [];
@@ -628,9 +535,6 @@ export function initRagdoll(world, steel) {
     if (id === 'neck') {
       for (const mesh of d.parts.torso.hitMeshes) {
         if (mesh.name === 'neck') mesh.userData.removed = true;
-      }
-      for (const am of d.parts.torso.armorMeshes || []) {
-        if (am.id === 'neck') am.mesh.userData.removed = true;
       }
     } else {
       hb.part.shattered = true;
@@ -994,19 +898,11 @@ export function initRagdoll(world, steel) {
       destroyDummyChain(d, id);
     }
     if (d.blockHp[id] === 0) {
-      const label = id === 'head' && !d.removed.has(id) ? '致死'
+      return id === 'head' && !d.removed.has(id) ? '致死'
         : rule.neckFatal ? '致命流血'
         : rule.trunk ? '破坏' : rule.next ? '断肢' : '碎裂';
-      result = result ? result + ' · ' + label : label;
     }
-    if (d.barEl) {
-      d.barEl.detail.textContent = [
-        rule.label, result,
-        d.neckFatal ? '颈部大出血' : '',
-        d.bleeds ? '流血×' + d.bleeds : ''
-      ].filter(Boolean).join(' · ');
-      d.barEl.local.style.width = (100 * d.blockHp[id] / cfg[rule.hp]) + '%';
-    }
+    return '';
   }
 
   function createDummyPart(dummyEntry, spec) {
@@ -1039,16 +935,8 @@ export function initRagdoll(world, steel) {
     const neckMat = name === 'torso'
       ? new THREE.MeshStandardMaterial({ color: 0x3b3d3a, roughness: 0.83, metalness: 0.02 })
       : null;
-    const armorMat = new THREE.MeshStandardMaterial({ color: 0x6d8eb5, roughness: 0.56, metalness: 0.2 });
-    const armorTrimMat = new THREE.MeshStandardMaterial({ color: 0x9fc2ea, roughness: 0.44, metalness: 0.35 });
-    const neckArmorMat = name === 'torso'
-      ? new THREE.MeshStandardMaterial({ color: 0x6d8eb5, roughness: 0.56, metalness: 0.2 })
-      : null;
-    const neckArmorTrimMat = name === 'torso'
-      ? new THREE.MeshStandardMaterial({ color: 0x9fc2ea, roughness: 0.44, metalness: 0.35 })
-      : null;
 
-    const vis = buildDummyPartVisuals(name, shellMat, neckMat, armorMat, armorTrimMat, neckArmorMat, neckArmorTrimMat);
+    const vis = buildDummyPartVisuals(name, shellMat, neckMat);
     vis.group.position.set(pos[0], pos[1], pos[2]);
     vis.group.quaternion.copy(q0);
     world.scene.add(vis.group);
@@ -1064,12 +952,7 @@ export function initRagdoll(world, steel) {
       group: vis.group,
       shellMat,
       neckMat,
-      armorMat,
-      armorTrimMat,
-      neckArmorMat,
-      neckArmorTrimMat,
       hitMeshes: vis.hitMeshes,
-      armorMeshes: vis.armorMeshes,
       baseHomeOffset: new THREE.Vector3(pos[0] - dummyEntry.homeX, pos[1], pos[2] - dummyEntry.homeZ),
       homeOffset: new THREE.Vector3(pos[0] - dummyEntry.homeX, pos[1], pos[2] - dummyEntry.homeZ),
       targetQuat: q0,
@@ -1146,12 +1029,12 @@ export function initRagdoll(world, steel) {
       barEl: null
     };
 
-    entry.runtimePreset = dCfg[`dummy${entry.index + 1}Preset`] || DUMMY_CUSTOM_LIVE_KEY;
-    const initStats = getDummyMaxStats(entry);
+    entry.armorChoice = 'random';
+    entry.runtimePreset = drawArmor(dummies, entry);
+    const initStats = getDummyMaxStats();
     entry.hp = initStats.maxHp;
     entry.stamina = initStats.maxStamina;
     resetDummyBlocks(entry);
-    initDummyArmorDurability(entry);
 
     // 双手一前一后稍稍分开的拳击防守站姿（左前手稍前探、右后手护下巴，左右自然错开不挤在一起）
     const qUpL = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.85, 0.08, 0.10, 'XYZ'));
@@ -1210,12 +1093,11 @@ export function initRagdoll(world, steel) {
       const mesh = new THREE.Mesh(geo, showHb ? dummyHitboxDebugMat : dummyInvisibleHitMat);
       mesh.castShadow = false;
       mesh.receiveShadow = false;
-      const lv = getDummyArmorLevel(hs.id, entry);
       mesh.userData = {
         isTarget: true,
         isDummy: true,
         isHead: hs.zone === 'head',
-        surface: lv > 0 ? (hs.zone === 'head' ? 'targetHead' : 'target') : 'flesh',
+        surface: 'flesh',
         dummyEntry: entry,
         hitZone: hs.zone,
         blockId: hs.id,
@@ -1229,7 +1111,6 @@ export function initRagdoll(world, steel) {
         spec: hs,
         capsule: geo,
         surface: part.hitMeshes.find(m => m.name === hs.id).geometry,
-        armorEntry: (part.armorMeshes || []).find(a => a.id === hs.id) || null,
         flash: 0,
         material: hs.id === 'neck' ? part.neckMat : part.shellMat,
         baseColor: hs.id === 'neck' ? 0x3b3d3a : part.baseColor,
@@ -1259,33 +1140,57 @@ export function initRagdoll(world, steel) {
     connectDummyJoint(entry, P.pelvis.body,    P.upperLegR.body, [0.10, -0.07, 0],   [0, 0.21, 0],   { minX: -1.62, maxX: 0.38, minY: -0.30, maxY: 0.30, minZ: -0.08, maxZ: 0.55 });
     connectDummyJoint(entry, P.upperLegR.body, P.lowerLegR.body, [0, -0.21, 0],      [0, 0.182, 0],  { minX: 0.0,   maxX: 1.95, minY: -0.07, maxY: 0.07, minZ: -0.06, maxZ: 0.06 });
 
-    // 核心、体力、分块护甲及最近命中块生命
+    // 假人头顶 UI（支持 minimal / card / legacy 三种风格切换）
     if (dummyBarsLayer) {
       const wrap = document.createElement('div');
       wrap.className = 'dummy-bar-wrap';
       wrap.innerHTML = `
-        <div class="dummy-stun-badge">STUNNED</div>
-        <div class="dummy-stun-bar"><div class="dummy-stun-fill"></div></div>
-        <div class="dummy-track"><div class="dummy-trail hp"></div><div class="dummy-fill-hp"></div></div>
-        <div class="dummy-track stamina"><div class="dummy-trail stam"></div><div class="dummy-fill-stam"></div></div>
+        <button type="button" class="dummy-head" title="点击切换该靶位配装">
+          <span class="dummy-pip"></span>
+          <span class="dummy-slot">0${entry.index + 1}</span>
+          <span class="dummy-name"></span>
+        </button>
+        <span class="dummy-status"></span>
+        <div class="dummy-bars">
+          <div class="dummy-track hp"><div class="dummy-trail hp"></div><div class="dummy-fill-hp"></div></div>
+          <div class="dummy-track stamina"><div class="dummy-trail stam"></div><div class="dummy-fill-stam"></div><div class="dummy-stun-fill"></div></div>
+        </div>
+        <div class="dummy-hit-card">
+          <div class="dhc-row">
+            <span class="dummy-hit-tag"></span>
+            <span class="dhc-part"></span>
+            <span class="dhc-dmg"></span>
+          </div>
+          <div class="dummy-sub-track armor"><div class="dummy-sub-fill"></div></div>
+          <div class="dummy-sub-track local"><div class="dummy-sub-fill"></div></div>
+        </div>
         <div class="dummy-armor-dots">
           ${DUMMY_HITBOX_SPECS.map(({ id }) => `<span class="dummy-armor-dot" data-z="${id}"></span>`).join('')}
         </div>
-        <div class="dummy-detail"></div>
-        <div class="dummy-local"><div></div></div>`;
+        <div class="dummy-legacy-detail"></div>
+        <div class="dummy-legacy-local"><div></div></div>`;
       dummyBarsLayer.appendChild(wrap);
       entry.barEl = {
         wrap,
-        stunBadge: wrap.querySelector('.dummy-stun-badge'),
-        stunBar: wrap.querySelector('.dummy-stun-bar'),
+        head: wrap.querySelector('.dummy-head'),
+        name: wrap.querySelector('.dummy-name'),
+        status: wrap.querySelector('.dummy-status'),
         stunFill: wrap.querySelector('.dummy-stun-fill'),
         hpTrail: wrap.querySelector('.dummy-trail.hp'),
         hpFill: wrap.querySelector('.dummy-fill-hp'),
         stamTrail: wrap.querySelector('.dummy-trail.stam'),
         stamFill: wrap.querySelector('.dummy-fill-stam'),
-        detail: wrap.querySelector('.dummy-detail'),
-        local: wrap.querySelector('.dummy-local div'),
-        dots: Array.from(wrap.querySelectorAll('.dummy-armor-dot'))
+        hitCard: wrap.querySelector('.dummy-hit-card'),
+        hcTag: wrap.querySelector('.dummy-hit-card .dummy-hit-tag'),
+        hcPart: wrap.querySelector('.dhc-part'),
+        hcDmg: wrap.querySelector('.dhc-dmg'),
+        hcArmorTrack: wrap.querySelector('.dummy-hit-card .dummy-sub-track.armor'),
+        hcArmorFill: wrap.querySelector('.dummy-hit-card .dummy-sub-track.armor .dummy-sub-fill'),
+        hcLocalTrack: wrap.querySelector('.dummy-hit-card .dummy-sub-track.local'),
+        hcLocalFill: wrap.querySelector('.dummy-hit-card .dummy-sub-track.local .dummy-sub-fill'),
+        dots: Array.from(wrap.querySelectorAll('.dummy-armor-dot')),
+        legacyDetail: wrap.querySelector('.dummy-legacy-detail'),
+        legacyLocal: wrap.querySelector('.dummy-legacy-local div')
       };
     }
 
@@ -1297,9 +1202,6 @@ export function initRagdoll(world, steel) {
   function setDummyPartVisible(p, visible, glbMode = false) {
     p.group.visible = visible && !p.shattered;
     for (const m of p.hitMeshes) m.visible = visible && !glbMode && !p.split && !m.userData.removed;
-    for (const am of p.armorMeshes || []) {
-      am.mesh.visible = visible && !glbMode && !p.split && !am.mesh.userData.removed && am.active;
-    }
     if (p.split) {
       p.split.near.visible = visible;
       p.split.near.material = p.split.far.material = glbMode ? splitGlbMat : p.shellMat;
@@ -1313,6 +1215,7 @@ export function initRagdoll(world, steel) {
   const _hbQ = new THREE.Quaternion();
 
   function syncDummyHitboxes(d, useGlb) {
+    if (d.kit) syncPlates(d, !!CONFIG.dummy.dummyShowHitboxes);
     const s = THREE.MathUtils.clamp((CONFIG.dummy && CONFIG.dummy.dummyScale) ?? 1.0, 0.5, 2.0);
     if (useGlb && d.xbotBoneOrder) {
       for (const item of d.xbotBoneOrder) {
@@ -1546,67 +1449,28 @@ export function initRagdoll(world, steel) {
     }
   }
 
-  function applyArmorVisualStyle(mat, trimMat, armorLv) {
-    if (!mat || armorLv <= 0) return;
-    const spec = DUMMY_ARMOR_TABLE[armorLv];
-    mat.color.setHex(spec.color);
-    mat.emissive.setHex(spec.emissive);
-    mat.emissiveIntensity = 1.0;
-    mat.metalness = armorLv * 0.08 + 0.12;
-    mat.roughness = 0.56;
-    if (trimMat) {
-      trimMat.color.setHex(spec.trim);
-      trimMat.emissive.setHex(spec.emissive);
-      trimMat.emissiveIntensity = 0.8;
-      trimMat.metalness = 0.35;
-      trimMat.roughness = 0.44;
-    }
-  }
-
-  function refreshDummyArmorVisualsForEntry(d) {
-    if (!d) return;
-    const dCfg = CONFIG.dummy || DEFAULT_CONFIG.dummy;
-    const durEnabled = dCfg.dummyArmorDurabilityEnabled !== false;
-    const useGlb = !!(dCfg.dummyUseGlbModel && d.xbotRoot);
-    for (const hb of d.hitboxes) {
-      const lv = getDummyArmorLevel(hb.spec.id, d);
-      if (hb.armorEntry) {
-        hb.armorEntry.active = lv > 0;
-        if (lv > 0) applyArmorVisualStyle(hb.armorEntry.mat, hb.armorEntry.trimMat, lv);
-        hb.armorEntry.mesh.visible = hb.part.group.visible && !useGlb && !hb.part.split && !d.removed.has(hb.spec.id) && lv > 0;
-      }
-      hb.mesh.userData.surface = lv > 0 ? (hb.spec.zone === 'head' ? 'targetHead' : 'target') : 'flesh';
-    }
-    if (d.barEl) {
-      for (const dot of d.barEl.dots) {
-        const z = dot.dataset.z;
-        const lv = getDummyArmorLevel(z, d);
-        dot.className = 'dummy-armor-dot' + (lv > 0 ? ` lv${lv}` : '');
-        if (lv > 0 && durEnabled && d.armorMaxDurability && d.armorMaxDurability[z] > 0) {
-          const ratio = THREE.MathUtils.clamp((d.armorDurability[z] ?? 0) / d.armorMaxDurability[z], 0, 1);
-          dot.style.opacity = (0.35 + 0.65 * ratio).toFixed(2);
-        } else {
-          dot.style.opacity = '';
-        }
+  function refreshDummyArmorDots(d) {
+    if (!d?.barEl?.dots) return;
+    const durEnabled = (CONFIG.dummy || DEFAULT_CONFIG.dummy).dummyArmorDurabilityEnabled !== false;
+    for (const dot of d.barEl.dots) {
+      const z = dot.dataset.z;
+      const lv = getDummyArmorLevel(z, d);
+      dot.className = 'dummy-armor-dot' + (lv > 0 ? ` lv${lv}` : '');
+      if (lv > 0 && durEnabled && d.armorMaxDurability && d.armorMaxDurability[z] > 0) {
+        const ratio = THREE.MathUtils.clamp((d.armorDurability[z] ?? 0) / d.armorMaxDurability[z], 0, 1);
+        dot.style.opacity = (0.35 + 0.65 * ratio).toFixed(2);
+      } else {
+        dot.style.opacity = '';
       }
     }
   }
 
-  function refreshDummyArmorVisuals() {
-    for (const d of dummies) {
-      if (getDummyPresetName(d) === DUMMY_CUSTOM_LIVE_KEY) {
-        initDummyArmorDurability(d);
-      }
-      refreshDummyArmorVisualsForEntry(d);
-    }
-  }
-
-  function applyDummyLoadouts() {
-    const dCfg = CONFIG.dummy || DEFAULT_CONFIG.dummy;
-    for (const d of dummies) {
-      d.runtimePreset = dCfg[`dummy${d.index + 1}Preset`] || DUMMY_CUSTOM_LIVE_KEY;
-      resetDummyPose(d);
-    }
+  function setArmorChoice(index, choice) {
+    const d = dummies[index];
+    if (!d || !['random', ...armorNames].includes(choice)) return;
+    d.armorChoice = choice;
+    d.runtimePreset = choice === 'random' ? drawArmor(dummies, d) : choice;
+    resetDummyPose(d);
   }
 
   let dummyHolesRef = null;
@@ -1638,9 +1502,10 @@ export function initRagdoll(world, steel) {
     const st = getDummyMaxStats(d);
     d.hp = st.maxHp;
     d.stamina = st.maxStamina;
+    clearDummyAttachedHoles(d);
     resetDummyBlocks(d);
-    initDummyArmorDurability(d);
-    refreshDummyArmorVisualsForEntry(d);
+    equipArmor(d, world.collidables, getDummyZoneMaxArmorDurability);
+    refreshDummyArmorDots(d);
     d.state = 'alive';
     d.pidGainScale = 1;
     d.recoverTimer = 0;
@@ -1651,7 +1516,6 @@ export function initRagdoll(world, steel) {
     d.deadTimer = 0;
     d.hitCount = 0;
     d.firstHitTime = 0;
-    clearDummyAttachedHoles(d);
     const useGlb = !!(dCfg.dummyUseGlbModel && d.xbotRoot);
     if (d.xbotRoot) d.xbotRoot.visible = useGlb;
     for (const p of d.partList) {
@@ -1680,15 +1544,18 @@ export function initRagdoll(world, steel) {
     for (const d of dummies) resetDummyPose(d);
   }
 
-  // 创建 3 个假人靶位（避开中央枪模展示台）
+  // 创建 5 个假人靶位（从左到右 01-05，前后排错开站位，避开中央枪模展示台）
+  createDummy(-8.6, -17);
   createDummy(-3.6, -11);
-  createDummy(3.6, -11);
   createDummy(0, -18);
+  createDummy(3.6, -11);
+  createDummy(8.6, -17);
   const updateDummyShadows = createDummyShadows(world.scene, dummies);
-  refreshDummyArmorVisuals();
+  resetAllDummies();
   if ((CONFIG.dummy && CONFIG.dummy.dummyScale) !== 1.0) applyDummyScale();
 
-  function applyDummyHit(dummyEntry, blockId, cannonBody, hitPoint, rayDir, partRef, ricochet = false) {
+  const normalMatrix = new THREE.Matrix3(), surfaceNormal = new THREE.Vector3();
+  function applyDummyHit(dummyEntry, blockId, cannonBody, hitPoint, rayDir, partRef, ricochet = false, intersections = []) {
     if (!dummyEntry || dummyEntry.destroyed.has(blockId)) {
       // 脱离后只响应自身的碰撞与冲量，不再触发本体反馈。
       if (dummyEntry && !dummyEntry.removed.has(blockId) && cannonBody && rayDir) {
@@ -1697,11 +1564,24 @@ export function initRagdoll(world, steel) {
       return { ignoreFeedback: true, isHead: false, isArmor: false, armorLevel: 0, isArmorBreak: false, isKill: false, ttkMs: 0, hits: 0, justStunned: false };
     }
     const dCfg = CONFIG.dummy || DEFAULT_CONFIG.dummy;
+    const path = traceArmor(dummyEntry, intersections);
+    // 甲片挂点保留冲量，局部生命按后方实际相交的素体计算。
+    if (path.body) blockId = path.body.blockId;
     const hitZone = dummyBlocks[blockId].zone;
-    const zoneMult = getDummyZoneMult(hitZone);
-    const armorLv = getDummyArmorLevel(blockId, dummyEntry);
-    const pen = THREE.MathUtils.clamp(dCfg.dummyWeaponPen - (ricochet ? 1 : 0), 0, 3.5);
-    const armorRed = getDummyArmorReduction(armorLv, pen);
+    const armorLv = intersections[0]?.object.userData.armorPlate?.grade || 0;
+    const firstHit = intersections[0];
+    let incidenceDeg = 0;
+    if (firstHit?.face && rayDir) {
+      normalMatrix.getNormalMatrix(firstHit.object.matrixWorld);
+      surfaceNormal.copy(firstHit.face.normal).applyNormalMatrix(normalMatrix);
+      const cosine = Math.min(1, Math.abs(surfaceNormal.dot(rayDir)) / (rayDir.length() || 1));
+      incidenceDeg = THREE.MathUtils.radToDeg(Math.acos(cosine));
+    }
+    const pen = Math.max(0, incidencePen(incidenceDeg, dCfg) - (ricochet ? 1 : 0));
+    const baseArmorDmg = incidenceArmorDamage(incidenceDeg, dCfg);
+    const angleMult = incidenceMultiplier(incidenceDeg, dCfg);
+    const rules = rulesFromConfig(dCfg);
+
     const damageScale = ricochet ? steel.ricochetDamageScale : 1;
     const durEnabled = dCfg.dummyArmorDurabilityEnabled !== false;
 
@@ -1714,35 +1594,23 @@ export function initRagdoll(world, steel) {
       ? 1 - braceFactor * THREE.MathUtils.clamp(dCfg.dummyBraceUpperStamRed ?? 0.75, 0, 0.95)
       : 1;
 
-    // 按本次命中前的耐久判定。挡下本发的护甲即使破碎也不会溢出生命伤害。
-    const curDur = dummyEntry.armorDurability[blockId];
-    const ratio = armorLv && durEnabled ? curDur / dummyEntry.armorMaxDurability[blockId] : 1;
-    const chance = 1 - (1 - dCfg.dummyEqualPenChance) * ratio;
-    const penetrated = !armorLv || pen > armorLv ||
-      (pen === armorLv && Math.random() < chance);
-    let isArmorBreak = false;
-    if (armorLv && durEnabled && dummyEntry.state !== 'dead') {
-      const remaining = Math.max(0, curDur - dCfg.dummyArmorDamage * armorRed.durMult);
-      dummyEntry.armorDurability[blockId] = remaining;
-      isArmorBreak = remaining === 0;
-      if (isArmorBreak) {
-        if (blockId === 'head') spawnHelmetBreak(dummyEntry, hitPoint, rayDir, armorLv);
-        else scatterArmorBreak(dummyEntry, blockId, hitPoint, rayDir, armorLv);
-      }
-    }
-    const effHpMult = penetrated ? 1 - armorRed.hpRed : 0;
-    const effStamMult = 1 - armorRed.stamRed;
-    const finalHpDmg = baseHpDmg * damageScale * zoneMult.hp * effHpMult;
-    const finalStamDmg = baseStamDmg * damageScale * zoneMult.stamina * effStamMult * upperBraceStamMult;
+    const brokenPlates = new Map();
+    const { hp: effHpMult, stamina: effStamMult, broken: isArmorBreak, label, hitPlates, state: hitState, armorDmg, lastPlate } = resolvePlates(
+      dummyEntry, path, pen, baseArmorDmg, dCfg, rules, armorStaminaMult, (p, point) => brokenPlates.set(p, point)
+    );
+    const finalHpDmg = Math.max(0, baseHpDmg * damageScale * effHpMult);
+    const staminaScale = angleMult * (!path.body ? dCfg.dummyPlateOnlyStamina : 1);
+    const finalStamDmg = baseStamDmg * damageScale * getDummyZoneStamMult(hitZone) * effStamMult * upperBraceStamMult * staminaScale;
 
     if (cannonBody && rayDir) {
       const baseImpulse = Math.min(32, baseHpDmg * effStamMult * 0.65);
       const strength = Math.min(32, baseImpulse * getDummyImpulseMult(hitZone)) * dCfg.dummyImpulseScale;
       const kdStrength = baseImpulse * getDummyKnockdownMult(hitZone) * dCfg.dummyImpulseScale;
-      applyDummyImpact(dummyEntry, cannonBody, hitPoint, rayDir, strength, blockId, kdStrength);
+      applyDummyImpact(dummyEntry, cannonBody, hitPoint, rayDir, strength * angleMult, blockId, kdStrength * angleMult);
     }
 
-    dummyEntry.hitboxes.find(h => h.spec.id === blockId).flash = 1;
+    flashPlates(hitPlates);
+    if (path.body && effHpMult > 0) dummyEntry.hitboxes.find(h => h.spec.id === blockId).flash = 1;
     if (partRef && dCfg.dummyImpulseScale > 0) partRef.flinchTimer = 0.14;
 
     if (dummyEntry.state === 'dead') {
@@ -1755,12 +1623,81 @@ export function initRagdoll(world, steel) {
     dummyEntry.lastDamageTime = now;
 
     const wasNeckFatal = dummyEntry.neckFatal;
-    damageDummyBlock(dummyEntry, blockId, finalHpDmg, !armorLv ? '' : penetrated ? '击穿' : '未击穿');
-    if ((armorLv && durEnabled) || dummyEntry.destroyed.has(blockId)) refreshDummyArmorVisualsForEntry(dummyEntry);
+    const breakTag = damageDummyBlock(dummyEntry, blockId, finalHpDmg, '');
+    const headKill = blockId === 'head' && dummyEntry.hp <= 0;
+    const loss = headKill || dummyEntry.destroyed.has(blockId);
+    if (loss) {
+      for (let id=blockId; id; id=dummyBlockRules[id].next) {
+        dropBlockArmor(dummyEntry,id,rayDir,brokenPlates);
+      }
+    }
+    for (const [p,point] of brokenPlates) scatterArmorBreak(dummyEntry,p.id,point,rayDir,p.grade);
+    if (loss || (armorLv && durEnabled)) {
+      refreshPlates(dummyEntry);
+      refreshDummyArmorDots(dummyEntry);
+    }
+    dummyEntry.hitUiTime = now;
+    const rule = dummyBlockRules[blockId];
+    const tagInfo = isArmorBreak ? ['破甲', 'is-break']
+      : !path.body ? ['擦甲', 'is-graze']
+      : hitState === 'BLOCKED' ? ['未击穿', 'is-block']
+      : hitState === 'PARTIAL' ? ['部分击穿', 'is-partial']
+      : hitState === 'PENETRATE' ? ['击穿', 'is-pen']
+      : ['直击', 'is-flesh'];
+    const bannerParts = [];
+    if (lastPlate) bannerParts.push(`${lastPlate.grade}级${lastPlate.name}`);
+    bannerParts.push(`入射-${Math.round(incidenceDeg)}°`);
+    if (breakTag) bannerParts.push(breakTag);
+    const { maxHp } = getDummyMaxStats();
+    const bars = [];
+    if (lastPlate && armorDmg > 0) {
+      bars.push({ cls: `lv${lastPlate.grade}`, pct: THREE.MathUtils.clamp((lastPlate.hp / Math.max(1, lastPlate.max)) * 100, 0, 100) });
+    }
+    if (finalHpDmg > 0) {
+      bars.push({ cls: 'hp', pct: THREE.MathUtils.clamp((dummyEntry.hp / maxHp) * 100, 0, 100) });
+    }
+    const ricPrefix = ricochet ? `<span class="hd-ricochet">跳弹</span> · ` : '';
+    const hitBanner = {
+      html: `${ricPrefix}<span class="hd-state ${tagInfo[1]}">${tagInfo[0]}</span>${bannerParts.length ? ' · ' + bannerParts.join(' · ') : ''}`,
+      bars
+    };
+    if (dummyEntry.barEl) {
+      const el = dummyEntry.barEl;
+      el.hcTag.textContent = tagInfo[0];
+      el.hcTag.className = 'dummy-hit-tag ' + tagInfo[1];
+      const partText = lastPlate
+        ? (path.body && effHpMult > 0 ? `${lastPlate.name}→${rule.label}` : lastPlate.name)
+        : rule.label;
+      el.hcPart.textContent = breakTag ? `${partText}·${breakTag}` : partText;
+      const dmgParts = [];
+      if (finalHpDmg >= 0.5) dmgParts.push(`-${Math.round(finalHpDmg)}`);
+      if (armorDmg >= 0.5) dmgParts.push(`甲-${Math.round(armorDmg)}`);
+      el.hcDmg.textContent = dmgParts.join(' ');
+      if (lastPlate) {
+        el.hcArmorTrack.style.display = 'block';
+        el.hcArmorFill.className = `dummy-sub-fill lv${lastPlate.grade}`;
+        el.hcArmorFill.style.width = (100 * THREE.MathUtils.clamp(lastPlate.hp / Math.max(1, lastPlate.max), 0, 1)) + '%';
+      } else {
+        el.hcArmorTrack.style.display = 'none';
+      }
+      if (path.body && finalHpDmg > 0) {
+        el.hcLocalTrack.style.display = 'block';
+        el.hcLocalFill.style.width = (100 * THREE.MathUtils.clamp(dummyEntry.blockHp[blockId] / Math.max(1, dCfg[rule.hp]), 0, 1)) + '%';
+      } else {
+        el.hcLocalTrack.style.display = 'none';
+      }
+      el.hitCard.classList.add('show');
+      el.legacyDetail.textContent = [
+        rule.label, label, breakTag,
+        dummyEntry.neckFatal ? '颈部大出血' : '',
+        dummyEntry.bleeds ? '流血×' + dummyEntry.bleeds : ''
+      ].filter(Boolean).join(' · ');
+      el.legacyLocal.style.width = (100 * THREE.MathUtils.clamp(dummyEntry.blockHp[blockId] / Math.max(1, dCfg[rule.hp]), 0, 1)) + '%';
+    }
     dummyEntry.stamina = Math.max(0, dummyEntry.stamina - finalStamDmg);
     const justNeckFatal = !wasNeckFatal && dummyEntry.neckFatal;
 
-    const isHead = hitZone === 'head';
+    const isHead = hitZone === 'head' && !!path.body;
     const isArmor = armorLv > 0;
     let isKill = false;
     let justStunned = false;
@@ -1810,7 +1747,7 @@ export function initRagdoll(world, steel) {
       knockDownDummy(dummyEntry, rayDir);
     }
 
-    return { ignoreFeedback: false, isHead, isArmor, armorLevel: armorLv, isArmorBreak, isKill, ttkMs, hits: dummyEntry.hitCount, justStunned };
+    return { ignoreFeedback: false, isHead, isFleshHead: isHead && !firstHit?.object.userData.armorPlate && finalHpDmg > 0, isArmor, armorLevel: armorLv, isArmorBreak, isKill, ttkMs, hits: dummyEntry.hitCount, justStunned, hitBanner };
   }
 
   const _tmpV3 = new THREE.Vector3();
@@ -2336,7 +2273,7 @@ export function initRagdoll(world, steel) {
           }
         }
         if (d.deadTimer <= 0) {
-          d.runtimePreset = pickRandomDummyPresetName(d);
+          if (d.armorChoice === 'random') d.runtimePreset = drawArmor(dummies, d);
           resetDummyPose(d);
         }
       }
@@ -2363,28 +2300,17 @@ export function initRagdoll(world, steel) {
       }
       for (const hb of d.hitboxes) {
         if (!hb.flash) continue;
-        const lv = getDummyArmorLevel(hb.spec.id, d);
         hb.flash *= Math.exp(-18 * clampedDt);
-        const armorMat = hb.armorEntry?.mat;
         if (hb.flash < 0.003) {
           hb.flash = 0;
           hb.material.emissive.setHex(0x000000);
           hb.material.emissiveIntensity = 0;
-          if (lv > 0 && armorMat) {
-            const spec = DUMMY_ARMOR_TABLE[lv];
-            armorMat.emissive.setHex(spec.emissive);
-            armorMat.emissiveIntensity = 1.0;
-          }
-        } else if (lv > 0 && armorMat) {
-          hb.material.emissive.setHex(0x000000);
-          hb.material.emissiveIntensity = 0;
-          armorMat.emissive.setHex(0x4fd1ff);
-          armorMat.emissiveIntensity = 0.3 + hb.flash * 0.85;
         } else {
           hb.material.emissive.setHex(0xff4a22);
           hb.material.emissiveIntensity = hb.flash * 0.85;
         }
       }
+      updatePlateFlash(d, clampedDt);
 
       // 全 15 骨骼实时物理驱动 Xbot.glb（仅在开启 GLB 开关且模型已加载时执行）
       const useGlb = !!(dCfg.dummyUseGlbModel && d.xbotRoot);
@@ -2397,8 +2323,7 @@ export function initRagdoll(world, steel) {
   return {
     dummyBarsLayer, dummies, getDummyMaxStats, bindDummyHoles, setXbotModel,
     getDummyArmorLevel, applyDummyVisualMode, applyDummyHitboxVisuals, applyDummyScale,
-    getDummyLoadoutOptions, applyDummyLoadouts, DUMMY_CUSTOM_LIVE_KEY,
-    refreshDummyArmorVisuals, resetAllDummies, dummyFallProfiles, releaseChannels,
+    setArmorChoice, resetAllDummies, dummyFallProfiles, releaseChannels,
     applyDummyHit, updateDummies
   };
 }

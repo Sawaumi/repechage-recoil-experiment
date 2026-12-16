@@ -42,16 +42,12 @@ export function initAudio(world, ragdoll) {
     'audio/hit_body_01.wav',
     'audio/hit_body_02.wav'
   ];
-  const HIT_HEAD_URLS = [
-    'audio/hit_head_01.wav',
-    'audio/hit_head_02.wav'
-  ];
   const HIT_ARMOR_URLS = [
     'audio/hit_armor_01.wav',
     'audio/hit_armor_02.wav'
   ];
   const HIT_ARMOR_BREAK_URL = 'audio/hit_armor_break.wav';
-  const HIT_KILL_URL = 'audio/hit_kill.wav';
+  const HIT_KILL_URL = 'audio/kill_kick.wav';
   // 跳过各采样的前置静音段，保留约 2-4ms 自然起振
   const IMPACT_START_OFFSETS = {
     'audio/impact_metal_01.wav': 0.0,
@@ -72,7 +68,6 @@ export function initAudio(world, ragdoll) {
     ...IMPACT_METAL_URLS,
     ...IMPACT_CONCRETE_URLS,
     ...HIT_BODY_URLS,
-    ...HIT_HEAD_URLS,
     ...HIT_ARMOR_URLS,
     HIT_ARMOR_BREAK_URL,
     HIT_KILL_URL
@@ -98,7 +93,6 @@ export function initAudio(world, ragdoll) {
   let metalImpactVariantCursor = 0;
   let concreteImpactVariantCursor = 0;
   let hitBodyCursor = 0;
-  let hitHeadCursor = 0;
   let hitArmorCursor = 0;
 
   const _shellCamPos = new THREE.Vector3();
@@ -141,7 +135,7 @@ export function initAudio(world, ragdoll) {
   }
 
   // 创建锚定在 3D 命中点的空间音频节点（HRTF + 距离衰减 + 空气高频吸收）
-  function createWorldPanner(worldPos, distance, startAt) {
+  function createWorldPanner(worldPos, distance, startAt, refDistance = 3.5) {
     const input = audioCtx.createGain();
     input.gain.value = 1;
 
@@ -154,7 +148,7 @@ export function initAudio(world, ragdoll) {
     const panner = audioCtx.createPanner();
     panner.panningModel = 'HRTF';
     panner.distanceModel = 'inverse';
-    panner.refDistance = 3.5;
+    panner.refDistance = refDistance;
     panner.maxDistance = 120;
     panner.rolloffFactor = 1.1;
     panner.channelCount = 1;
@@ -683,9 +677,6 @@ export function initAudio(world, ragdoll) {
     if (cursorKey === 'body') {
       idx = hitBodyCursor % ready.length;
       hitBodyCursor = (hitBodyCursor + 1) % ready.length;
-    } else if (cursorKey === 'head') {
-      idx = hitHeadCursor % ready.length;
-      hitHeadCursor = (hitHeadCursor + 1) % ready.length;
     } else if (cursorKey === 'armor') {
       idx = hitArmorCursor % ready.length;
       hitArmorCursor = (hitArmorCursor + 1) % ready.length;
@@ -775,13 +766,13 @@ export function initAudio(world, ragdoll) {
     osc.stop(startAt + dur + 0.008);
   }
 
-  function playHitSound(opts) {
+  function playHitSound(opts, point, distance) {
     if (!audioCtx || !masterGain) return;
     const o = typeof opts === 'boolean' ? { isHead: opts } : (opts || {});
     const isHead = !!o.isHead;
-    const isArmor = !!o.isArmor;
-    const armorLv = THREE.MathUtils.clamp(o.armorLevel ?? o.armorLv ?? (isArmor ? 2 : 0), 0, 3);
-    const isArmorBreak = !!o.isArmorBreak;
+    const armorLv = THREE.MathUtils.clamp(o.armorLevel ?? o.armorLv ?? (o.isArmor ? 2 : 0), 0, 3);
+    const isArmor = !!o.isArmor && armorLv > 1;
+    const isArmorBreak = !!o.isArmorBreak && armorLv !== 1;
     const isKill = !!o.isKill;
     const justStunned = !!o.justStunned && !isKill;
 
@@ -796,7 +787,6 @@ export function initAudio(world, ragdoll) {
     lastTargetHitTime = t;
 
     const comboMult = a.hitComboPitch ? (1 + hitComboCount * 0.025) : 1;
-    const upperComboRate = 1 + (comboMult - 1) * 0.65;
     const jitter = 1 + (Math.random() * 2 - 1) * 0.025;
 
     duckShotBus();
@@ -811,77 +801,8 @@ export function initAudio(world, ragdoll) {
       return bus;
     };
 
-    if (isHead) {
-      if (a.headshotEnabled) {
-        const vol = Math.max(0, Math.min(1.5, a.headshotVolume ?? 1));
-        if (vol > 0) {
-          const bus = createMainBus();
-          const headBuf = pickDecodedHitBuffer(HIT_HEAD_URLS, 'head');
-          if (headBuf) {
-            playHitBufferLayer(headBuf, t, {
-              rate: jitter * upperComboRate,
-              gain: 0.72 * vol,
-              hpfFreq: 260,
-              saturate: true,
-              dest: bus
-            });
-          }
-          // 脆裂瞬态 + 阻尼高频点状共鸣（随连中升调，低频肉感底托保持原音高）
-          playHitNoiseBurst(t, {
-            freq: 3450 * comboMult * jitter,
-            q: 1.65,
-            gain: (headBuf ? 0.22 : 0.36) * vol,
-            dur: 0.022,
-            saturate: true,
-            dest: bus
-          });
-          playHitSweepTone(t, {
-            type: 'sine',
-            fStart: 2150 * comboMult * jitter,
-            fEnd: 1620 * comboMult,
-            sweepDur: 0.045,
-            gain: (headBuf ? 0.15 : 0.24) * vol,
-            dur: 0.055,
-            dest: bus
-          });
-          playHitSweepTone(t, {
-            type: 'triangle',
-            fStart: 460 * jitter,
-            fEnd: 155,
-            sweepDur: 0.024,
-            gain: 0.22 * vol,
-            dur: 0.028,
-            dest: bus
-          });
-
-          // 有甲爆头：叠加紧致头盔/护甲脆击瞬态（保留护甲信息）
-          if (isArmor && a.armorSoundEnabled) {
-            const avol = Math.max(0, Math.min(1.5, a.armorSoundVolume ?? 0.9));
-            if (avol > 0) {
-              const prof = ARMOR_GRADE_PROFILES[armorLv || 2];
-              const armorBuf = pickDecodedHitBuffer(HIT_ARMOR_URLS, 'armor');
-              if (armorBuf) {
-                playHitBufferLayer(armorBuf, t, {
-                  rate: prof.rate * jitter * upperComboRate,
-                  gain: 0.44 * avol,
-                  hpfFreq: 900,
-                  lpfFreq: prof.lpf,
-                  dest: bus
-                });
-              } else {
-                playHitNoiseBurst(t, {
-                  freq: prof.bpf * jitter,
-                  q: 2.3,
-                  gain: 0.20 * avol,
-                  dur: 0.018,
-                  dest: bus
-                });
-              }
-            }
-          }
-        }
-      }
-    } else if (isArmor) {
+    const fleshHead = isHead && o.isFleshHead;
+    if (isArmor) {
       if (a.armorSoundEnabled) {
         const vol = Math.max(0, Math.min(1.5, a.armorSoundVolume ?? 0.9));
         if (vol > 0) {
@@ -928,10 +849,14 @@ export function initAudio(world, ragdoll) {
           });
         }
       }
-    } else if (a.hitEnabled) {
-      const vol = Math.max(0, Math.min(1.5, a.hitVolume ?? 0.85));
+    } else if (fleshHead ? a.headshotEnabled : a.hitEnabled) {
+      // 裸头复用打肉声，仅保留独立开关、音量与命中点定位。
+      const volume = fleshHead ? (a.headshotVolume ?? 1) : (a.hitVolume ?? 0.85);
+      const vol = Math.max(0, Math.min(1.5, volume));
       if (vol > 0) {
-        const bus = createMainBus();
+        const spatial = fleshHead && point ? createWorldPanner(point, distance, t, 12) : null;
+        const bus = spatial?.input ?? createMainBus();
+        if (spatial) setTimeout(() => spatial.dispose(), 300);
         const bodyBuf = pickDecodedHitBuffer(HIT_BODY_URLS, 'body');
         if (bodyBuf) {
           playHitBufferLayer(bodyBuf, t, {
@@ -974,8 +899,8 @@ export function initAudio(world, ragdoll) {
     }
 
     // 2. 破甲独立碎裂音（错峰 15ms，不被连发截断）
-    if (isArmorBreak && a.armorSoundEnabled) {
-      const avol = Math.max(0, Math.min(1.5, a.armorSoundVolume ?? 0.9));
+    if (isArmorBreak && a.armorBreakSoundEnabled) {
+      const avol = Math.max(0, Math.min(1.5, a.armorBreakSoundVolume ?? 0.85));
       if (avol > 0) {
         const bt = t + 0.015;
         const breakBuf = decodedAudioCache.get(HIT_ARMOR_BREAK_URL);
@@ -1013,48 +938,21 @@ export function initAudio(world, ragdoll) {
       }
     }
 
-    // 3. 击杀确认句号音（错峰 16ms，紧凑低频落槌 + 干脆质感收尾，不被连发截断）
+    // 3. 击杀确认句号音（错峰 14ms，单次低沉底鼓，爆头仅提高确认层音量）
     if (isKill && a.killConfirmEnabled) {
       const kvol = Math.max(0, Math.min(1.5, a.killConfirmVolume ?? 0.95));
       if (kvol > 0) {
-        const kt = t + 0.016;
+        const kt = t + 0.014;
         const killBuf = decodedAudioCache.get(HIT_KILL_URL);
+        const gain = (isHead ? 0.68 : 0.58) * kvol;
         if (killBuf) {
-          playHitBufferLayer(killBuf, kt, {
-            rate: 1.04 * jitter,
-            gain: 0.56 * kvol,
-            hpfFreq: 180,
-            saturate: true,
-            dest: masterGain
-          });
+          playHitBufferLayer(killBuf, kt, { gain, hpfFreq: 25 });
         } else {
-          playHitNoiseBurst(kt, {
-            freq: 2900 * jitter,
-            q: 1.8,
-            gain: 0.22 * kvol,
-            dur: 0.024,
-            saturate: true,
-            dest: masterGain
+          playHitSweepTone(kt, {
+            type: 'sine', fStart: 180, fEnd: 52,
+            sweepDur: 0.046, gain, dur: 0.24
           });
         }
-        playHitSweepTone(kt, {
-          type: 'sine',
-          fStart: 95,
-          fEnd: 38,
-          sweepDur: 0.082,
-          gain: 0.34 * kvol,
-          dur: 0.090,
-          dest: masterGain
-        });
-        playHitSweepTone(kt, {
-          type: 'sine',
-          fStart: 2550 * jitter,
-          fEnd: 1580,
-          sweepDur: 0.016,
-          gain: 0.14 * kvol,
-          dur: 0.020,
-          dest: masterGain
-        });
       }
     }
 
@@ -1103,9 +1001,9 @@ export function initAudio(world, ragdoll) {
 
   function resolveImpactAudioKind(ud, surface) {
     if (ud && ud.isDummy) {
-      const lv = ragdoll.getDummyArmorLevel(ud.blockId, ud.dummyEntry);
+      const lv = ud.dummyEntry.kit ? (ud.armorPlate?.grade || 0) : ragdoll.getDummyArmorLevel(ud.blockId, ud.dummyEntry);
       if (lv >= 3 && ud.hitZone === 'head') return 'armorHelmet';
-      if (lv > 0) return 'armorPlate';
+      if (lv > 1) return 'armorPlate';
       return 'flesh';
     }
     if (surface === 'target' || surface === 'targetHead') return 'steel';

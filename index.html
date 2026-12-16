@@ -56,12 +56,20 @@
   <div id="debug-approach"></div>
 </div>
 
+<button id="armor-open">B　靶位配装</button>
+<button id="delivery-exit" type="button" title="退出交付模式，恢复调参面板">退出交付</button>
+<dialog id="armor-panel" aria-labelledby="armor-title">
+  <header><strong id="armor-title">靶位配装</strong><button>关闭　×</button></header>
+  <nav></nav>
+  <p>选择下方配置立即重置当前靶位。随机模式每次重生重抽，指定配置保留至刷新。</p>
+  <div class="armor-list"></div>
+</dialog>
 <div id="hint">
   <div class="kicker">WEBGL FPS · FEEL PROTOTYPE</div>
   <div class="title">点击画面锁定鼠标</div>
   <div class="rule"></div>
   <div class="sub">左键 开火 · 右键 开镜 · WASD 移动 · CTRL / C 下蹲</div>
-  <div class="dim">ESC 解锁鼠标后可拖拽右上角滑块实时调参</div>
+  <div class="dim">B 配装 · ESC 解锁鼠标后可点击靶位标牌或调参</div>
 </div>
 
 <div id="import-modal" class="hidden">

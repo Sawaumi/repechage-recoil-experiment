@@ -28,6 +28,26 @@ export function initUi({
       gui.domElement.addEventListener(ev, (e) => e.stopPropagation(), { passive: true });
     });
 
+  function applyDeliveryMode() {
+    document.body.classList.toggle('delivery-mode', !!CONFIG.ui?.deliveryMode);
+    document.body.dataset.dummyHud = CONFIG.ui?.dummyHudStyle || 'minimal';
+  }
+
+  const deliveryCtrl = gui.add(CONFIG.ui, 'deliveryMode')
+    .name('交付模式 (Delivery)')
+    .onChange(applyDeliveryMode);
+  const deliveryExitBtn = document.getElementById('delivery-exit');
+  if (deliveryExitBtn) {
+    deliveryExitBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      CONFIG.ui.deliveryMode = false;
+      deliveryCtrl.updateDisplay();
+      applyDeliveryMode();
+      saveConfig();
+    });
+  }
+  applyDeliveryMode();
+
   const presetState = { preset: activePreset };
   gui.add(presetState, 'preset', PRESET_LABELS)
     .name('手感预设 (Preset)')
@@ -67,6 +87,8 @@ export function initUi({
   }
 
   const fUi = gui.addFolder('UI (界面与调试)');
+  fUi.add(CONFIG.ui, 'dummyHudStyle', { '极简地面+居中 (minimal)': 'minimal', '头顶卡片 (card)': 'card', '旧版16格 (legacy)': 'legacy' })
+    .name('假人 UI 风格').onChange(applyDeliveryMode);
   fUi.add(CONFIG.ui, 'panelSide', ['right', 'left']).name('面板位置 (Panel Side)').onChange(applyPanelSide);
   fUi.add(CONFIG.ui, 'debugCorner', ['bottom-left', 'bottom-right', 'top-left', 'top-right']).name('Debug 位置 (Debug Corner)').onChange(applyDebugCorner);
   applyPanelSide();
@@ -343,8 +365,10 @@ export function initUi({
   fAudio.add(CONFIG.audio, 'hitVolume', 0, 1.5, 0.05).name('命中音量');
   fAudio.add(CONFIG.audio, 'headshotEnabled').name('爆头音开关');
   fAudio.add(CONFIG.audio, 'headshotVolume', 0, 1.5, 0.05).name('爆头音量');
-  fAudio.add(CONFIG.audio, 'armorSoundEnabled').name('护甲/破甲音开关');
-  fAudio.add(CONFIG.audio, 'armorSoundVolume', 0, 1.5, 0.05).name('护甲/破甲音量');
+  fAudio.add(CONFIG.audio, 'armorSoundEnabled').name('护甲命中音开关');
+  fAudio.add(CONFIG.audio, 'armorSoundVolume', 0, 1.5, 0.05).name('护甲命中音量');
+  fAudio.add(CONFIG.audio, 'armorBreakSoundEnabled').name('破甲音开关');
+  fAudio.add(CONFIG.audio, 'armorBreakSoundVolume', 0, 1.5, 0.05).name('破甲音量');
   fAudio.add(CONFIG.audio, 'killConfirmEnabled').name('击杀确认音开关');
   fAudio.add(CONFIG.audio, 'killConfirmVolume', 0, 1.5, 0.05).name('击杀确认音量');
   fAudio.add(CONFIG.audio, 'stunSoundEnabled').name('假人击晕音开关');
@@ -443,80 +467,61 @@ export function initUi({
   fDummy.add(CONFIG.dummy, 'dummyUseGlbModel').name('使用 Xbot GLB 模型').onChange(ragdoll.applyDummyVisualMode);
   fDummy.add(CONFIG.dummy, 'dummyShowHitboxes').name('显示分区碰撞箱').onChange(ragdoll.applyDummyHitboxVisuals);
   fDummy.add(CONFIG.dummy, 'dummyScale', 0.5, 2.0, 0.05).name('假人尺寸倍率').onChange(ragdoll.applyDummyScale);
-  const fDummyLoadouts = fDummy.addFolder('假人装备预设 (Loadouts)');
-  const dummyLoadoutOpts = ragdoll.getDummyLoadoutOptions();
-  const dummyPresetCtrls = [
-    fDummyLoadouts.add(CONFIG.dummy, 'dummy1Preset', dummyLoadoutOpts).name('假人1 (左近) 预设').onChange(ragdoll.applyDummyLoadouts),
-    fDummyLoadouts.add(CONFIG.dummy, 'dummy2Preset', dummyLoadoutOpts).name('假人2 (右近) 预设').onChange(ragdoll.applyDummyLoadouts),
-    fDummyLoadouts.add(CONFIG.dummy, 'dummy3Preset', dummyLoadoutOpts).name('假人3 (中远) 预设').onChange(ragdoll.applyDummyLoadouts)
-  ];
-  const dummyLoadoutSaveState = {
-    name: '自定义预设1',
-    saveCurrent: () => {
-      const nm = String(dummyLoadoutSaveState.name || '').trim();
-      if (!nm || nm === ragdoll.DUMMY_CUSTOM_LIVE_KEY) {
-        feedback.showToast('请输入有效的预设名称');
-        return;
-      }
-      if (!CONFIG.dummy.dummyLoadouts) CONFIG.dummy.dummyLoadouts = {};
-      CONFIG.dummy.dummyLoadouts[nm] = {
-        maxHp: CONFIG.dummy.dummyMaxHp ?? 100,
-        maxStamina: CONFIG.dummy.dummyMaxStamina ?? 100,
-        armorHead: CONFIG.dummy.dummyArmorHead ?? 0,
-        armorNeck: CONFIG.dummy.dummyArmorNeck ?? 0,
-        armorUpperBody: CONFIG.dummy.dummyArmorUpperBody ?? 0,
-        armorLowerBody: CONFIG.dummy.dummyArmorLowerBody ?? 0,
-        armorUpperLimb: CONFIG.dummy.dummyArmorUpperLimb ?? 0,
-        armorLowerLimb: CONFIG.dummy.dummyArmorLowerLimb ?? 0
-      };
-      const nextOpts = ragdoll.getDummyLoadoutOptions();
-      for (const c of dummyPresetCtrls) {
-        c.options(nextOpts);
-        c.updateDisplay();
-      }
-      saveConfig();
-      feedback.showToast(`已保存假人装备预设：${nm}`);
-    }
-  };
-  fDummyLoadouts.add(dummyLoadoutSaveState, 'name').name('新预设名称');
-  fDummyLoadouts.add(dummyLoadoutSaveState, 'saveCurrent').name('保存当前调参为预设');
-  fDummyLoadouts.close();
-  fDummy.add(CONFIG.dummy, 'dummyArmorHead', 0, 3, 1).name('头部护甲等级 (0-3)').onChange(ragdoll.refreshDummyArmorVisuals);
-  fDummy.add(CONFIG.dummy, 'dummyArmorNeck', 0, 3, 1).name('脖子护甲等级 (0-3)').onChange(ragdoll.refreshDummyArmorVisuals);
-  fDummy.add(CONFIG.dummy, 'dummyArmorUpperBody', 0, 3, 1).name('上半身护甲等级 (0-3)').onChange(ragdoll.refreshDummyArmorVisuals);
-  fDummy.add(CONFIG.dummy, 'dummyArmorLowerBody', 0, 3, 1).name('下半身护甲等级 (0-3)').onChange(ragdoll.refreshDummyArmorVisuals);
-  fDummy.add(CONFIG.dummy, 'dummyArmorUpperLimb', 0, 3, 1).name('上肢护甲等级 (0-3)').onChange(ragdoll.refreshDummyArmorVisuals);
-  fDummy.add(CONFIG.dummy, 'dummyArmorLowerLimb', 0, 3, 1).name('下肢护甲等级 (0-3)').onChange(ragdoll.refreshDummyArmorVisuals);
-  const fDummyMult = fDummy.addFolder('部位伤害倍率 (Zone Mult)');
-  fDummyMult.add(CONFIG.dummy, 'dummyMultHeadHp', 0.2, 4.0, 0.05).name('头部生命倍率');
+  const fDummyMult = fDummy.addFolder('部位体力倍率 (Zone Stam Mult)');
   fDummyMult.add(CONFIG.dummy, 'dummyMultHeadStam', 0.2, 4.0, 0.05).name('头部体力倍率');
-  fDummyMult.add(CONFIG.dummy, 'dummyMultNeckHp', 0.2, 4.0, 0.05).name('脖子生命倍率');
   fDummyMult.add(CONFIG.dummy, 'dummyMultNeckStam', 0.2, 4.0, 0.05).name('脖子体力倍率');
-  fDummyMult.add(CONFIG.dummy, 'dummyMultUpperBodyHp', 0.2, 4.0, 0.05).name('上半身生命倍率');
   fDummyMult.add(CONFIG.dummy, 'dummyMultUpperBodyStam', 0.2, 4.0, 0.05).name('上半身体力倍率');
-  fDummyMult.add(CONFIG.dummy, 'dummyMultLowerBodyHp', 0.2, 4.0, 0.05).name('下半身生命倍率');
   fDummyMult.add(CONFIG.dummy, 'dummyMultLowerBodyStam', 0.2, 4.0, 0.05).name('下半身体力倍率');
-  fDummyMult.add(CONFIG.dummy, 'dummyMultUpperLimbHp', 0.2, 4.0, 0.05).name('上肢生命倍率');
   fDummyMult.add(CONFIG.dummy, 'dummyMultUpperLimbStam', 0.2, 4.0, 0.05).name('上肢体力倍率');
-  fDummyMult.add(CONFIG.dummy, 'dummyMultLowerLimbHp', 0.2, 4.0, 0.05).name('下肢生命倍率');
   fDummyMult.add(CONFIG.dummy, 'dummyMultLowerLimbStam', 0.2, 4.0, 0.05).name('下肢体力倍率');
   fDummyMult.close();
-  const fDummyArmorRed = fDummy.addFolder('护甲减伤与耐久 (Armor Red & Dur)');
-  fDummyArmorRed.add(CONFIG.dummy, 'dummyArmorDurabilityEnabled').name('启用护甲耐久与破甲').onChange(ragdoll.applyDummyLoadouts);
-  fDummyArmorRed.add(CONFIG.dummy, 'dummyArmor1Durability', 20, 400, 5).name('1级甲基准耐久').onChange(ragdoll.applyDummyLoadouts);
-  fDummyArmorRed.add(CONFIG.dummy, 'dummyArmor1HpRed', 0, 0.95, 0.05).name('1级甲生命减伤');
-  fDummyArmorRed.add(CONFIG.dummy, 'dummyArmor1StamRed', 0, 0.95, 0.05).name('1级甲体力减伤');
-  fDummyArmorRed.add(CONFIG.dummy, 'dummyArmor2Durability', 20, 400, 5).name('2级甲基准耐久').onChange(ragdoll.applyDummyLoadouts);
-  fDummyArmorRed.add(CONFIG.dummy, 'dummyArmor2HpRed', 0, 0.95, 0.05).name('2级甲生命减伤');
-  fDummyArmorRed.add(CONFIG.dummy, 'dummyArmor2StamRed', 0, 0.95, 0.05).name('2级甲体力减伤');
-  fDummyArmorRed.add(CONFIG.dummy, 'dummyArmor3Durability', 20, 400, 5).name('3级甲基准耐久').onChange(ragdoll.applyDummyLoadouts);
-  fDummyArmorRed.add(CONFIG.dummy, 'dummyArmor3HpRed', 0, 0.95, 0.05).name('3级甲生命减伤');
-  fDummyArmorRed.add(CONFIG.dummy, 'dummyArmor3StamRed', 0, 0.95, 0.05).name('3级甲体力减伤');
+  const fDummyArmorRed = fDummy.addFolder('护甲耐久与穿甲结算 (Armor & Pen)');
+  fDummyArmorRed.add(CONFIG.dummy, 'dummyArmorDurabilityEnabled').name('启用护甲耐久与破甲').onChange(ragdoll.resetAllDummies);
+  const armorSlotLabels = {
+    helmet: '头盔', visor: '面罩', mask: '面具', neck: '护颈',
+    upperBody: '上躯干', lowerBody: '下躯干',
+    upperArm: '上臂', elbow: '护肘', lowerArm: '小臂', glove: '手套',
+    upperLeg: '大腿', knee: '护膝', lowerLeg: '小腿', boot: '鞋甲'
+  };
+  for (let lv = 1; lv <= 5; lv++) {
+    const fLv = fDummyArmorRed.addFolder(`${lv}级护甲 (Lv${lv})`);
+    fLv.add(CONFIG.dummy, `dummyArmor${lv}StamRed`, 0, 1, 0.01).name('体力减伤');
+    const durMap = CONFIG.dummy.dummyArmorDurability['lv' + lv];
+    for (const [slot, label] of Object.entries(armorSlotLabels)) {
+      fLv.add(durMap, slot, 5, 800, 5).name(label + '耐久').onChange(ragdoll.resetAllDummies);
+    }
+    fLv.close();
+  }
+  const penBaseCtrl = fDummyArmorRed.add(CONFIG.dummy, 'dummyPenBaseMult', 0, 5, 0.05).name('击穿基础甲伤倍率 (差1)');
+  const penMaxCtrl = fDummyArmorRed.add(CONFIG.dummy, 'dummyPenMaxMult', 0, 5, 0.05).name('击穿最大甲伤倍率上限');
+  penBaseCtrl.onChange(v => { if (CONFIG.dummy.dummyPenMaxMult < v) { CONFIG.dummy.dummyPenMaxMult = v; penMaxCtrl.updateDisplay(); } });
+  penMaxCtrl.onChange(v => { if (CONFIG.dummy.dummyPenBaseMult > v) { CONFIG.dummy.dummyPenBaseMult = v; penBaseCtrl.updateDisplay(); } });
+  fDummyArmorRed.add(CONFIG.dummy, 'dummyPenMaxDiff', 1, 8, 1).name('击穿最大有效等级差');
+  fDummyArmorRed.add(CONFIG.dummy, 'dummyPartialRange', 0, 4, 0.1).name('部分击穿范围');
+  fDummyArmorRed.add(CONFIG.dummy, 'dummyPartialBaseFleshRatio', 0, 1, 0.05).name('同级满耐久肉伤比例');
+  fDummyArmorRed.add(CONFIG.dummy, 'dummyPartialArmorMult', 0, 2, 0.05).name('同级甲伤倍率');
+  fDummyArmorRed.add(CONFIG.dummy, 'dummyBlockFullRange', 0, 5, 0.1).name('有效未击穿等级范围');
+  fDummyArmorRed.add(CONFIG.dummy, 'dummyBlockFalloffRange', 0, 5, 0.1).name('有效未击穿衰减范围');
   fDummyArmorRed.close();
   const fDummyImp = fDummy.addFolder('冲量与击退 (Impulse & KB)');
   fDummyImp.add(CONFIG.dummy, 'dummyHitSpeed', 0.25, 3, 0.05).name('受击初速度倍率');
   fDummyImp.add(CONFIG.dummy, 'dummyHitTravel', 0, 0.6, 0.01).name('受击位移幅度 (m)');
   fDummyImp.add(CONFIG.dummy, 'dummyHitRecoveryMs', 100, 3000, 25).name('受击回正时间 (ms)');
+  const incidence = fDummy.addFolder('入射角与擦甲 (体力 / 冲量 / 穿甲)');
+  incidence.add(CONFIG.dummy, 'dummyPlateOnlyStamina', 0, 1, .01).name('仅中甲片体力倍率');
+  incidence.add(CONFIG.dummy, 'dummyAngleFull', 0, 90, 1).name('体力/冲量最大角度 (°)');
+  incidence.add(CONFIG.dummy, 'dummyAngleGrazing', 0, 90, 1).name('体力/冲量最小角度 (°)');
+  incidence.add(CONFIG.dummy, 'dummyAngleMax', 0, 2, .01).name('体力/冲量最大倍率');
+  incidence.add(CONFIG.dummy, 'dummyAngleMin', 0, 2, .01).name('体力/冲量最小倍率');
+  incidence.add(CONFIG.dummy, 'dummyPenAngleFull', 0, 90, 1).name('穿甲最大角度 (°)');
+  incidence.add(CONFIG.dummy, 'dummyPenAngleGrazing', 0, 90, 1).name('穿甲最小角度 (°)');
+  incidence.add(CONFIG.dummy, 'dummyPenMax', 0, 8, 0.1).name('穿甲最大等级 (垂直)');
+  incidence.add(CONFIG.dummy, 'dummyPenMin', 0, 8, 0.1).name('穿甲最小等级 (掠射)');
+  incidence.add(CONFIG.dummy, 'dummyArmorDmgAngleFull', 0, 90, 1).name('甲伤最大角度 (°)');
+  incidence.add(CONFIG.dummy, 'dummyArmorDmgAngleGrazing', 0, 90, 1).name('甲伤最小角度 (°)');
+  incidence.add(CONFIG.dummy, 'dummyArmorDmgMax', 0, 100, 1).name('穿甲伤害最大 (垂直)');
+  incidence.add(CONFIG.dummy, 'dummyArmorDmgMin', 0, 100, 1).name('穿甲伤害最小 (掠射)');
+  incidence.close();
   fDummyImp.add(CONFIG.dummy, 'dummyImpulseScale', 0, 3.0, 0.05).name('全局冲量基准倍率');
   fDummyImp.add(CONFIG.dummy, 'dummyWholeBodyKnockbackMult', 0, 2.0, 0.05).name('全身附加冲量倍率');
   fDummyImp.add(CONFIG.dummy, 'dummyImpHead', 0, 3.0, 0.05).name('头部冲量接收倍率');
@@ -544,11 +549,8 @@ export function initUi({
   fBlocks.add(CONFIG.dummy, 'dummyBleedDps', 0, 20, 0.5).name('每处流血 HP/s');
   fBlocks.add(CONFIG.dummy, 'dummyNeckBleedDps', 10, 200, 5).name('颈部致死流血 HP/s');
   fBlocks.close();
-  fDummyArmorRed.add(CONFIG.dummy, 'dummyEqualPenChance', 0, 1, 0.05).name('同级满耐久击穿率');
   fDummy.add(CONFIG.dummy, 'dummyBaseDamage', 5, 100, 1).name('基础生命伤害');
   fDummy.add(CONFIG.dummy, 'dummyBaseStaminaDamage', 5, 100, 1).name('基础体力伤害');
-  fDummy.add(CONFIG.dummy, 'dummyWeaponPen', 0, 3.5, 0.1).name('武器穿甲等级');
-  fDummy.add(CONFIG.dummy, 'dummyArmorDamage', 5, 100, 1).name('武器破甲耐久伤害');
   fDummy.add(CONFIG.dummy, 'dummyPidKp', 20, 400, 5).name('PID 刚度 Kp');
   fDummy.add(CONFIG.dummy, 'dummyPidKi', 0, 50, 1).name('PID 积分 Ki');
   fDummy.add(CONFIG.dummy, 'dummyPidKd', 2, 80, 1).name('PID 阻尼 Kd');
@@ -658,11 +660,11 @@ export function initUi({
     viewModel.applyReticleMode();
     viewModel.applyPivotIndicator();
     steel.setSteelTargetsVisible(CONFIG.dummy ? CONFIG.dummy.showSteelTargets : true);
-    ragdoll.refreshDummyArmorVisuals();
+    applyDeliveryMode();
     ragdoll.applyDummyVisualMode();
     ragdoll.applyDummyHitboxVisuals();
     ragdoll.applyDummyScale();
-    ragdoll.applyDummyLoadouts();
+    ragdoll.resetAllDummies();
     redrawCurves();
     saveConfig();
     feedback.showToast(`已切换预设：${label}`);
@@ -756,11 +758,11 @@ export function initUi({
     viewModel.applyReticleMode();
     viewModel.applyPivotIndicator();
     steel.setSteelTargetsVisible(CONFIG.dummy ? CONFIG.dummy.showSteelTargets : true);
-    ragdoll.refreshDummyArmorVisuals();
+    applyDeliveryMode();
     ragdoll.applyDummyVisualMode();
     ragdoll.applyDummyHitboxVisuals();
     ragdoll.applyDummyScale();
-    ragdoll.applyDummyLoadouts();
+    ragdoll.resetAllDummies();
     redrawCurves();
     saveConfig();
     feedback.showToast(`已导入全部预设（当前：${activePreset}）`);
@@ -781,10 +783,11 @@ export function initUi({
       viewModel.applyHoloStyle();
       viewModel.applyReticleMode();
       viewModel.applyPivotIndicator();
+      applyDeliveryMode();
       ragdoll.applyDummyVisualMode();
       ragdoll.applyDummyHitboxVisuals();
       ragdoll.applyDummyScale();
-      ragdoll.applyDummyLoadouts();
+      ragdoll.resetAllDummies();
       redrawCurves();
       saveConfig();
       feedback.showToast(`已重置预设：${activePreset}`);

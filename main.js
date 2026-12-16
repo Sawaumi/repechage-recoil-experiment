@@ -8,6 +8,7 @@ import { currentApproachFunc, getApproachParams, envelopeApproachY, sampleRecoil
 import { StackedTimedSpring, TimedSpring } from './springs.js';
 import { initScene } from './scene.js';
 import { initTargets } from './targets.js';
+import { initArmorPanel } from './armorPanel.js';
 import { initRagdoll } from './ragdoll.js';
 import { initDummyHud } from './dummyHud.js';
 import { initDecals } from './decals.js';
@@ -24,6 +25,7 @@ import { initAim } from './aim.js';
 const world = initScene();
 const steel = initTargets(world);
 const ragdoll = initRagdoll(world, steel);
+const updateSigns = initArmorPanel(world, ragdoll);
 const dummyHud = initDummyHud(ragdoll, world);
 const decals = initDecals(ragdoll, world);
 const viewModel = initViewmodel(world, ragdoll);
@@ -1019,6 +1021,7 @@ function update(dt) {
   /* ---- 12.15 实际预测命中点 ---- */
   aimSystem.updateImpactMarker();
   dummyHud.updateDummyBars();
+  updateSigns();
 }
 
 const bloomRT = new THREE.WebGLRenderTarget(

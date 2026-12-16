@@ -169,11 +169,16 @@ export function initFeedback() {
     }
   }
 
-  function showKillBanner(html, isArmorBreak, isStunned = false) {
+  function showKillBanner(html, isArmorBreak, isStunned = false, hitBars = null) {
     if (!CONFIG.impact.showKillFeed || !killBannerEl) return;
-    killBannerEl.innerHTML = html;
+    const isHit = Array.isArray(hitBars);
+    const barsHtml = isHit ? hitBars.map(b =>
+      `<div class="hd-hp-track"><div class="hd-hp-fill ${b.cls}" style="width:${b.pct.toFixed(1)}%"></div></div>`
+    ).join('') : '';
+    killBannerEl.innerHTML = isHit ? `<div>${html}</div>${barsHtml}` : html;
     killBannerEl.classList.toggle('armor-break', !!isArmorBreak);
     killBannerEl.classList.toggle('stunned', !!isStunned);
+    killBannerEl.classList.toggle('hit-mode', isHit);
     killBannerEl.style.transition = 'none';
     killBannerEl.style.opacity = '1';
     killBannerEl.style.transform = 'translate(-50%, 6px)';
@@ -183,7 +188,7 @@ export function initFeedback() {
     clearTimeout(killBannerTimer);
     killBannerTimer = setTimeout(() => {
       killBannerEl.style.opacity = '0';
-    }, 900);
+    }, isHit ? 1600 : 900);
   }
 
   function triggerKillPulse(punchFov) {

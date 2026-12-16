@@ -264,23 +264,6 @@ function mergePreset(target, source) {
     const cur = target[key];
     const saved = source ? source[key] : undefined;
     if (saved === undefined) continue;
-    if (key === 'dummyLoadouts' && isPlainObject(saved)) {
-      for (const [lname, lval] of Object.entries(saved)) {
-        if (isPlainObject(lval)) {
-          cur[lname] = {
-            maxHp: Number.isFinite(lval.maxHp) ? lval.maxHp : 100,
-            maxStamina: Number.isFinite(lval.maxStamina) ? lval.maxStamina : 100,
-            armorHead: Number.isFinite(lval.armorHead) ? lval.armorHead : 0,
-            armorNeck: Number.isFinite(lval.armorNeck) ? lval.armorNeck : 0,
-            armorUpperBody: Number.isFinite(lval.armorUpperBody) ? lval.armorUpperBody : 0,
-            armorLowerBody: Number.isFinite(lval.armorLowerBody) ? lval.armorLowerBody : 0,
-            armorUpperLimb: Number.isFinite(lval.armorUpperLimb) ? lval.armorUpperLimb : 0,
-            armorLowerLimb: Number.isFinite(lval.armorLowerLimb) ? lval.armorLowerLimb : 0
-          };
-        }
-      }
-      continue;
-    }
     if (isPlainObject(cur)) {
       if (isPlainObject(saved)) mergePreset(cur, saved);
       continue;

@@ -250,23 +250,24 @@ export function initAim({
       const isHead = !!ud.isHead;
       let hitRes;
       if (ud.isDummy) {
-        hitRes = ragdoll.applyDummyHit(ud.dummyEntry, ud.blockId, ud.cannonBody, hit.point, raycaster.ray.direction, ud.partRef);
-        if (hitRes.justStunned) {
-          feedback.showKillBanner(`<span class="kb-tag">STUNNED</span>`, false, true);
-        }
+        hitRes = ragdoll.applyDummyHit(ud.dummyEntry, ud.blockId, ud.cannonBody, hit.point, raycaster.ray.direction, ud.partRef, false, hits);
       } else {
         if (ud.movingTarget) steel.triggerMovingTargetSlow(ud.movingTarget);
         hitRes = steel.onTargetHit(ud.targetEntry, isHead, hit.point, raycaster.ray.direction);
       }
       if (!hitRes.ignoreFeedback) {
         feedback.showHitmarker(hitRes);
-        if (ud.isDummy) audio.playHitSound(hitRes);
+        if (ud.isDummy) audio.playHitSound(hitRes, hit.point, hit.distance);
         if (hitRes.isKill) {
           feedback.triggerKillPulse(punchFov);
           const tag = isHead ? 'HEADSHOT KILL' : 'ELIMINATED';
           feedback.showKillBanner(`<span class="kb-tag">${tag}</span> · ${hitRes.ttkMs}ms · ${hitRes.hits} HITS`, false);
         } else if (hitRes.isArmorBreak) {
           feedback.showKillBanner(`<span class="kb-tag">ARMOR BREAK</span>`, true);
+        } else if (hitRes.justStunned) {
+          feedback.showKillBanner(`<span class="kb-tag">STUNNED</span>`, false, true);
+        } else if (hitRes.hitBanner && (CONFIG.ui?.dummyHudStyle || 'minimal') === 'minimal') {
+          feedback.showKillBanner(hitRes.hitBanner.html, false, false, hitRes.hitBanner.bars);
         }
       }
     }
@@ -305,27 +306,33 @@ export function initAim({
           const isHead = !!ricUd.isHead;
           let ricRes;
           if (ricUd.isDummy) {
-            ricRes = ragdoll.applyDummyHit(ricUd.dummyEntry, ricUd.blockId, ricUd.cannonBody, ricHit.point, _ricDir, ricUd.partRef, true);
-            if (ricRes.justStunned) {
-              feedback.showKillBanner(`<span class="kb-tag">STUNNED</span>`, false, true);
-            }
+            ricRes = ragdoll.applyDummyHit(ricUd.dummyEntry, ricUd.blockId, ricUd.cannonBody, ricHit.point, _ricDir, ricUd.partRef, true, ricHits);
           } else {
             if (ricUd.movingTarget) steel.triggerMovingTargetSlow(ricUd.movingTarget);
             ricRes = steel.onTargetHit(ricUd.targetEntry, isHead, ricHit.point, _ricDir, steel.ricochetDamageScale);
           }
           if (!ricRes.ignoreFeedback) {
             feedback.showHitmarker(ricRes);
-            if (ricUd.isDummy) audio.playHitSound(ricRes);
+            if (ricUd.isDummy) audio.playHitSound(ricRes, ricHit.point, ricHit.point.distanceTo(raycaster.ray.origin));
             if (ricRes.isKill) {
               feedback.triggerKillPulse(punchFov);
               const tag = isHead ? 'RICOCHET HEADSHOT' : 'RICOCHET KILL';
               feedback.showKillBanner(`<span class="kb-tag">${tag}</span> · ${ricRes.ttkMs}ms · ${ricRes.hits} HITS`, false);
             } else if (ricRes.isArmorBreak) {
               feedback.showKillBanner(`<span class="kb-tag">ARMOR BREAK</span>`, true);
+            } else if (ricRes.justStunned) {
+              feedback.showKillBanner(`<span class="kb-tag">STUNNED</span>`, false, true);
+            } else if (ricRes.hitBanner && (CONFIG.ui?.dummyHudStyle || 'minimal') === 'minimal') {
+              feedback.showKillBanner(ricRes.hitBanner.html, false, false, ricRes.hitBanner.bars);
             }
           }
+        } else if (!ud?.isTarget && (CONFIG.ui?.dummyHudStyle || 'minimal') === 'minimal') {
+          feedback.showKillBanner(`<span class="hd-ricochet">跳弹</span>`, false, false, []);
         }
       } else {
+        if (!ud?.isTarget && (CONFIG.ui?.dummyHudStyle || 'minimal') === 'minimal') {
+          feedback.showKillBanner(`<span class="hd-ricochet">跳弹</span>`, false, false, []);
+        }
         _ricEnd.copy(_ricOrigin).addScaledVector(_ricDir, 90);
         trails.spawnBulletTrailSegment(hit.point, _ricEnd, trailInfo ? trailInfo.arrivalSec : 0);
         if (tracerInfo) {

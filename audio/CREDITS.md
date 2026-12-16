@@ -5,7 +5,7 @@
   - **Source:** https://sonniss.com/gameaudiogdc (Internet Archive mirror: `sonniss-gdc-2016-game-audio-bundle-normalized`)
   - **License:** Sonniss GDC Royalty-Free License (free for commercial and non-commercial projects, no attribution required; AI/ML training prohibited).
 
-- **`m4_556_dry.wav`** (44.1 kHz, 16-bit stereo PCM, 1.00s, byte-identical original 5.56mm rifle isolated dry shot) & **`m4_556_tail.wav`** (44.1 kHz, 16-bit stereo PCM, 1.91s, natural reverb tail separated via `reverb - isolated`)
+- **`m4_556_dry.wav`** (44.1 kHz, 16-bit stereo PCM, 190ms, isolated dry shot trimmed with a 60ms cosine-squared fade) & **`m4_556_tail.wav`** (44.1 kHz, 16-bit stereo PCM, 1.91s, natural reverb tail separated via `reverb - isolated`)
   - **Pack:** *Snake's Authentic Gun Sounds And More*
   - **Author:** SnakeF8 (F8 Studios)
   - **Source:** https://f8studios.itch.io/snakes-authentic-gun-sounds (verified byte-identical mirror: https://github.com/ipsamurai/fragline)
@@ -62,7 +62,24 @@
   - **Source:** https://sonniss.com/gameaudiogdc (Internet Archive mirror: `sonniss-gdc-2020-game-audio-bundle-normalized`)
   - **License:** Sonniss GDC Royalty-Free License (free for commercial and non-commercial projects, no attribution required; AI/ML training prohibited).
 
-- **`hit_kill.wav`** (44.1 kHz, 16-bit mono PCM, 155ms, trimmed & normalized to -1.5 dBFS from `IMPACT_LOW_THUD_10.wav`)
-  - **Pack:** *Sonniss GDC 2020* (*Shapeforms - Hit & Punch*)
+- **`hit_kill.wav`** (44.1 kHz, 16-bit mono PCM, 320ms, trimmed with exponential tail fade & normalized to -1.5 dBFS from `Ping 010.wav`)
+  - **Pack:** *Sonniss GDC 2020* (*Federico Soler Fernandez - Effective Trailer Pings*)
   - **Source:** https://sonniss.com/gameaudiogdc (Internet Archive mirror: `sonniss-gdc-2020-game-audio-bundle-normalized`)
   - **License:** Sonniss GDC Royalty-Free License (free for commercial and non-commercial projects, no attribution required; AI/ML training prohibited).
+
+
+- **`kill_chime.wav`** (44.1 kHz, 16-bit mono PCM, 200 ms) — Original synthesis for this project. Two rising strikes with inharmonic partials and short noise attacks. No external samples.
+
+- **`kill_clink.wav`** (44.1 kHz, 16-bit mono PCM, 200 ms). Trimmed, layered, softened and faded from two CC0 sources:
+  - BMacZero, [Metal Impact Sounds](https://opengameart.org/content/metal-impact-sounds), `clink2.wav`.
+  - Kenney, [Interface Sounds](https://opengameart.org/content/interface-sounds), `maximize_009.ogg`.
+
+- **`kill_radio.wav`** (44.1 kHz, 16-bit mono PCM, 200 ms). Original synthesized radio acknowledgement with two tones, filtered noise and switch clicks. No external samples.
+
+- **`kill_radio_tri.wav`** (44.1 kHz, 16-bit mono PCM, 240 ms). Three-tone variation of the original `kill_radio.wav`, with a synthesized 1200 Hz middle tone.
+
+- **`kill_shatter.wav`** (44.1 kHz, 16-bit mono PCM, 240 ms). Filtered, retimed slices of `hit_armor_break.wav` layered with original synthesized resonances. Same PMSFX / Sonniss source and license as `hit_armor_break.wav` above.
+
+- **`kill_shatter_radio.wav`** (44.1 kHz, 16-bit mono PCM, 240 ms). Pitch-lowered `kill_shatter.wav` with synthesized radio squelch, clicks and a 790 Hz tone. Same PMSFX / Sonniss license as above.
+
+- **`kill_kick.wav`** (44.1 kHz, 16-bit mono PCM, 240 ms). Original synthesized bass drum with a pitched membrane decay and a filtered noise attack. No external samples.

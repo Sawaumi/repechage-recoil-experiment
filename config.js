@@ -119,7 +119,7 @@ const DEFAULT_CONFIG = {
     showHands: true, // 显示第一人称双手（左手握垂直握把，右手握扳机握把）
     handScale: 1.35, // 手掌与手指缩放倍率
     armScale: 1.25, // 手臂粗细缩放倍率
-    leftArmOriginX: -0.32, // 左臂起始点 X (m)
+    leftArmOriginX: -0.55, // 左臂起始点 X (m)
     leftArmOriginY: -0.1, // 左臂起始点 Y (m)
     leftArmOriginZ: 0.58, // 左臂起始点 Z (m)
     leftHandOffsetX: -0.004, // 左手位置偏移 X (m)
@@ -249,26 +249,28 @@ const DEFAULT_CONFIG = {
     headshotVolume: 1, // 爆头音音量倍率 0-1.5
     surfaceImpactEnabled: true, // 表面材质弹着音开关
     surfaceImpactVolume: 1, // 材质弹着总音量倍率 0-2
-    impactMetalVolume: 0.95, // 钢靶金属弹着总音量 0-2
+    impactMetalVolume: 0.8, // 钢靶金属弹着总音量 0-2
     impactMetalVol1: 1, // 钢靶音效 #1 音量 0-2
     impactMetalVol2: 1, // 钢靶音效 #2 音量 0-2
     impactMetalVol3: 1, // 钢靶音效 #3 音量 0-2
     impactMetalVol4: 1, // 钢靶音效 #4 音量 0-2
     impactMetalRing: 0.75, // 钢板共鸣/程序化混合强度 0-2
-    impactArmorPlateVolume: 2, // 假人护甲插板/头甲表面音量 0-2
+    impactArmorPlateVolume: 1, // 假人护甲插板/头甲表面音量 0-2
     impactConcreteVolume: 0.45, // 墙面/地面混凝土弹着总音量 0-2
     impactConcreteVol1: 0.95, // 混凝土音效 #1 音量 0-2
     impactConcreteVol2: 0.8, // 混凝土音效 #2 音量 0-2
     impactConcreteVol3: 0, // 混凝土音效 #3 音量 0-2
-    ricochetVolume: 0.5, // 大角度跳弹音效音量 0-2
+    ricochetVolume: 0.55, // 大角度跳弹音效音量 0-2
     impactDistanceDelay: true, // 弹着声速延迟开关
     hitComboPitch: true, // 连中音高递增开关
     killConfirmEnabled: true, // 击杀确认音开关
     killConfirmVolume: 0.9, // 击杀确认音量 0-1.5
     stunSoundEnabled: true, // 假人击晕音开关
     stunSoundVolume: 0.85, // 假人击晕音量 0-1.5
-    armorSoundEnabled: true, // 护甲/破甲音开关
-    armorSoundVolume: 0.85, // 护甲/破甲音量 0-1.5
+    armorSoundEnabled: true, // 护甲命中音开关
+    armorSoundVolume: 0.85, // 护甲命中音量 0-1.5
+    armorBreakSoundEnabled: true, // 破甲音开关
+    armorBreakSoundVolume: 0.85, // 破甲音量 0-1.5
     hitDuckingEnabled: true, // 命中时枪声微避让开关
     hitDuckingAmount: 0.26 // 命中枪声微避让深度 0-0.6
   },
@@ -361,133 +363,135 @@ const DEFAULT_CONFIG = {
     dummyUseGlbModel: false, // 使用外部 Xbot.glb 全骨骼驱动模型（关闭时使用自建程序化战术假人）
     dummyShowHitboxes: false, // 显示略大于肢体的胶囊碰撞箱线框（调试用）
     dummyScale: 1.2, // 假人整体尺寸倍率 (0.5-2.0)
-    dummy1Preset: "light", // 假人1 (左近) 装备预设
-    dummy2Preset: "无甲靶", // 假人2 (右近) 装备预设
-    dummy3Preset: "heavy", // 假人3 (中远) 装备预设
-    dummyLoadouts: {
-      "无甲靶": {
-        "maxHp": 100,
-        "maxStamina": 100,
-        "armorHead": 0,
-        "armorNeck": 0,
-        "armorUpperBody": 0,
-        "armorLowerBody": 0,
-        "armorUpperLimb": 0,
-        "armorLowerLimb": 0
-      },
-      "半甲靶": {
-        "maxHp": 100,
-        "maxStamina": 100,
-        "armorHead": 0,
-        "armorNeck": 0,
-        "armorUpperBody": 1,
-        "armorLowerBody": 0,
-        "armorUpperLimb": 0,
-        "armorLowerLimb": 0
-      },
-      "轻甲靶": {
-        "maxHp": 100,
-        "maxStamina": 100,
-        "armorHead": 1,
-        "armorNeck": 0,
-        "armorUpperBody": 1,
-        "armorLowerBody": 1,
-        "armorUpperLimb": 0,
-        "armorLowerLimb": 0
-      },
-      "中甲靶": {
-        "maxHp": 100,
-        "maxStamina": 100,
-        "armorHead": 2,
-        "armorNeck": 1,
-        "armorUpperBody": 2,
-        "armorLowerBody": 2,
-        "armorUpperLimb": 1,
-        "armorLowerLimb": 1
-      },
-      "重甲靶": {
-        "maxHp": 120,
-        "maxStamina": 120,
-        "armorHead": 3,
-        "armorNeck": 2,
-        "armorUpperBody": 3,
-        "armorLowerBody": 3,
-        "armorUpperLimb": 2,
-        "armorLowerLimb": 2
-      },
-      "超重甲靶": {
-        "maxHp": 140,
-        "maxStamina": 140,
-        "armorHead": 3,
-        "armorNeck": 3,
-        "armorUpperBody": 3,
-        "armorLowerBody": 3,
-        "armorUpperLimb": 3,
-        "armorLowerLimb": 2
-      },
-      "半甲靶 (头2/胸3)": {
-        "maxHp": 100,
-        "maxStamina": 100,
-        "armorHead": 2,
-        "armorNeck": 0,
-        "armorUpperBody": 3,
-        "armorLowerBody": 1,
-        "armorUpperLimb": 0,
-        "armorLowerLimb": 0
-      },
-      "heavy": {
-        "maxHp": 300,
-        "maxStamina": 150,
-        "armorHead": 2,
-        "armorNeck": 2,
-        "armorUpperBody": 3,
-        "armorLowerBody": 3,
-        "armorUpperLimb": 3,
-        "armorLowerLimb": 2
-      },
-      "light": {
-        "maxHp": 300,
-        "maxStamina": 150,
-        "armorHead": 0,
-        "armorNeck": 0,
-        "armorUpperBody": 1,
-        "armorLowerBody": 0,
-        "armorUpperLimb": 0,
-        "armorLowerLimb": 0
-      }
-    },
-    dummyMaxHp: 300, // 核心生命（面板当前配置）
+    dummyMaxHp: 240, // 核心生命
     dummyHeadHp: 50,
-    dummyHeadOverkillThreshold: 10, // 头部碎裂起始过量伤害 (HP)
-    dummyHeadOverkillRange: 75, // 碎裂概率从 0 到 100% 所需的额外伤害 (HP)
-    dummyNeckHp: 40,
-    dummyTorsoHp: 45, // 上躯干破坏阈值
-    dummyPelvisHp: 35, // 下躯干破坏阈值
-    dummyArmHp: 45,
-    dummyHandHp: 25,
-    dummyLegHp: 60,
-    dummyFootHp: 30,
+    dummyHeadOverkillThreshold: 0, // 头部碎裂起始过量伤害 (HP)
+    dummyHeadOverkillRange: 15, // 碎裂概率从 0 到 100% 所需的额外伤害 (HP)
+    dummyNeckHp: 35,
+    dummyTorsoHp: 180, // 上躯干破坏阈值
+    dummyPelvisHp: 160, // 下躯干破坏阈值
+    dummyArmHp: 110,
+    dummyHandHp: 50,
+    dummyLegHp: 140,
+    dummyFootHp: 70,
     dummyVitalTransfer: 1,
     dummyBodyTransfer: 1,
-    dummyArmTransfer: 0.4,
-    dummyLegTransfer: 0.5,
-    dummyArmTransferCap: 25, // 单侧上肢核心传导上限 (HP)
-    dummyLegTransferCap: 40, // 单侧下肢核心传导上限 (HP)
-    dummyBleedDps: 3,
-    dummyNeckBleedDps: 65, // 颈部破坏致命流血速率 (HP/s)
-    dummyEqualPenChance: 0.2, // 满耐久同级击穿率
-    dummyMaxStamina: 150, // 假人最大体力值（面板当前配置）
-    dummyBaseDamage: 36, // 假人基础生命伤害
-    dummyBaseStaminaDamage: 25, // 假人基础体力伤害
-    dummyWeaponPen: 1, // 武器穿甲等级 (0-3.5)
-    dummyArmorDamage: 20, // 武器基础破甲耐久伤害
+    dummyArmTransfer: 0.3,
+    dummyLegTransfer: 0.4,
+    dummyArmTransferCap: 40, // 单侧上肢核心传导上限 (HP)
+    dummyLegTransferCap: 60, // 单侧下肢核心传导上限 (HP)
+    dummyBleedDps: 3.5,
+    dummyNeckBleedDps: 95, // 颈部破坏致命流血速率 (HP/s)
+    dummyPenBaseMult: 1, // 击穿基础甲伤倍率（等级差 1）
+    dummyPenMaxMult: 2, // 击穿最大甲伤倍率上限
+    dummyPenMaxDiff: 3, // 击穿最大有效等级差
+    dummyPartialRange: 1.5, // 部分击穿范围（从 pen 向下延伸的等效甲级跨度）
+    dummyPartialBaseFleshRatio: 0.2, // 部分击穿满耐久透传肉伤比例
+    dummyPartialArmorMult: 1, // 部分击穿护甲伤害倍率 (0-2)
+    dummyBlockFullRange: 1, // 有效未击穿等级范围（范围内全额护甲伤害，可浮点）
+    dummyBlockFalloffRange: 2, // 有效未击穿衰减范围（超出有效范围后线性衰减至 0，可浮点）
+    dummyMaxStamina: 100, // 假人最大体力值
+    dummyBaseDamage: 60, // 假人基础生命伤害
+    dummyBaseStaminaDamage: 20, // 假人基础体力伤害
     dummyArmorDurabilityEnabled: true, // 启用部位护甲耐久与破甲
-    dummyArmor1Durability: 75, // 1级护甲基准耐久
-    dummyArmor2Durability: 125, // 2级护甲基准耐久
-    dummyArmor3Durability: 400, // 3级护甲基准耐久
+    dummyArmorDurability: {
+      "lv1": {
+        "helmet": 35,
+        "visor": 30,
+        "mask": 30,
+        "neck": 30,
+        "upperBody": 45,
+        "lowerBody": 45,
+        "upperArm": 35,
+        "elbow": 25,
+        "lowerArm": 30,
+        "glove": 55,
+        "upperLeg": 35,
+        "knee": 20,
+        "lowerLeg": 45,
+        "boot": 35
+      },
+      "lv2": {
+        "helmet": 65,
+        "visor": 85,
+        "mask": 50,
+        "neck": 50,
+        "upperBody": 100,
+        "lowerBody": 95,
+        "upperArm": 65,
+        "elbow": 60,
+        "lowerArm": 60,
+        "glove": 80,
+        "upperLeg": 75,
+        "knee": 60,
+        "lowerLeg": 70,
+        "boot": 60
+      },
+      "lv3": {
+        "helmet": 100,
+        "visor": 100,
+        "mask": 95,
+        "neck": 100,
+        "upperBody": 145,
+        "lowerBody": 145,
+        "upperArm": 85,
+        "elbow": 50,
+        "lowerArm": 65,
+        "glove": 80,
+        "upperLeg": 70,
+        "knee": 50,
+        "lowerLeg": 70,
+        "boot": 65
+      },
+      "lv4": {
+        "helmet": 105,
+        "visor": 100,
+        "mask": 70,
+        "neck": 80,
+        "upperBody": 145,
+        "lowerBody": 140,
+        "upperArm": 70,
+        "elbow": 50,
+        "lowerArm": 75,
+        "glove": 85,
+        "upperLeg": 70,
+        "knee": 70,
+        "lowerLeg": 65,
+        "boot": 50
+      },
+      "lv5": {
+        "helmet": 160,
+        "visor": 160,
+        "mask": 160,
+        "neck": 160,
+        "upperBody": 400,
+        "lowerBody": 340,
+        "upperArm": 280,
+        "elbow": 280,
+        "lowerArm": 280,
+        "glove": 280,
+        "upperLeg": 280,
+        "knee": 280,
+        "lowerLeg": 280,
+        "boot": 280
+      }
+    },
     dummyHitSpeed: 1.6, // 受击初速度倍率
     dummyHitTravel: 0.22, // 单位速度对应的姿态位移 (m)
     dummyHitRecoveryMs: 850, // 受击位移回正时间 (ms)
+    dummyPlateOnlyStamina: 0.25, // 仅中甲片的体力伤害倍率
+    dummyAngleFull: 20, // 最大倍率对应入射角（度）
+    dummyAngleGrazing: 80, // 最小倍率对应入射角（度）
+    dummyAngleMax: 1.15, // 垂直入射体力和冲量倍率
+    dummyAngleMin: 0.35, // 掠射体力和冲量倍率
+    dummyPenAngleFull: 5, // 最大穿甲对应入射角（度）
+    dummyPenAngleGrazing: 60, // 最小穿甲对应入射角（度）
+    dummyPenMax: 1.8, // 垂直入射穿甲等级 (0-8)
+    dummyPenMin: 0, // 掠射穿甲等级 (0-8)
+    dummyArmorDmgAngleFull: 0, // 最大穿甲伤害对应入射角（度）
+    dummyArmorDmgAngleGrazing: 70, // 最小穿甲伤害对应入射角（度）
+    dummyArmorDmgMax: 25, // 垂直入射穿甲伤害
+    dummyArmorDmgMin: 5, // 掠射穿甲伤害
     dummyImpulseScale: 0.9, // 全局受击冲量基准倍率
     dummyWholeBodyKnockbackMult: 0.95, // 整体冲量转化倍率（已接收冲量转化为全身位置击退）
     dummyImpHead: 1, // 头部冲量接收倍率
@@ -496,35 +500,22 @@ const DEFAULT_CONFIG = {
     dummyImpLowerBody: 2.3, // 下半身冲量接收倍率
     dummyImpUpperLimb: 0.8, // 上肢冲量接收倍率
     dummyImpLowerLimb: 1.6, // 下肢冲量接收倍率
-    dummyArmorHead: 0, // 头部护甲等级 0-3
-    dummyArmorNeck: 0, // 脖子护甲等级 0-3
-    dummyArmorUpperBody: 1, // 上半身护甲等级 0-3
-    dummyArmorLowerBody: 0, // 下半身护甲等级 0-3
-    dummyArmorUpperLimb: 0, // 上肢护甲等级 0-3
-    dummyArmorLowerLimb: 0, // 下肢护甲等级 0-3
-    dummyMultHeadHp: 2.75, // 头部生命伤害倍率
     dummyMultHeadStam: 1.2, // 头部体力伤害倍率
-    dummyMultNeckHp: 4, // 脖子生命伤害倍率
     dummyMultNeckStam: 1.2, // 脖子体力伤害倍率
-    dummyMultUpperBodyHp: 0.95, // 上半身生命伤害倍率
-    dummyMultUpperBodyStam: 1.2, // 上半身体力伤害倍率
-    dummyMultLowerBodyHp: 1.5, // 下半身生命伤害倍率
-    dummyMultLowerBodyStam: 0.75, // 下半身体力伤害倍率
-    dummyMultUpperLimbHp: 0.5, // 上肢生命伤害倍率
+    dummyMultUpperBodyStam: 0.8, // 上半身体力伤害倍率
+    dummyMultLowerBodyStam: 1.2, // 下半身体力伤害倍率
     dummyMultUpperLimbStam: 0.45, // 上肢体力伤害倍率
-    dummyMultLowerLimbHp: 0.55, // 下肢生命伤害倍率
     dummyMultLowerLimbStam: 1.6, // 下肢体力伤害倍率
-    dummyArmor1HpRed: 0.35, // 1级甲生命减伤比例 (0-0.95)
-    dummyArmor1StamRed: 0.25, // 1级甲体力减伤比例 (0-0.95)
-    dummyArmor2HpRed: 0.65, // 2级甲生命减伤比例 (0-0.95)
-    dummyArmor2StamRed: 0.35, // 2级甲体力减伤比例 (0-0.95)
-    dummyArmor3HpRed: 0.75, // 3级甲生命减伤比例 (0-0.95)
-    dummyArmor3StamRed: 0.85, // 3级甲体力减伤比例 (0-0.95)
+    dummyArmor1StamRed: 0.4, // 1级甲体力减伤比例 (0-1)
+    dummyArmor2StamRed: 0.65, // 2级甲体力减伤比例 (0-1)
+    dummyArmor3StamRed: 0.85, // 3级甲体力减伤比例 (0-1)
+    dummyArmor4StamRed: 0.92, // 4级甲体力减伤比例 (0-1)
+    dummyArmor5StamRed: 0.99, // 5级甲体力减伤比例 (0-1)
     dummyPidKp: 180, // Active Ragdoll PID 刚度 Kp
     dummyPidKi: 10, // Active Ragdoll PID 积分 Ki
     dummyPidKd: 21, // Active Ragdoll PID 阻尼 Kd
     dummyStrongAssist: true, // 多方向修正与撑停
-    dummyPoolThreshold: 0.2, // 连击迈步阈值 (m/s)
+    dummyPoolThreshold: 0.7, // 连击迈步阈值 (m/s)
     dummyPoolDrainMs: 370, // 停击后冲量池排空时间 (ms)
     dummyKnockdownSpeed: 2.35, // 强辅助击倒速度阈值 (m/s)
     dummyKdHead: 1.35, // 头部冲量击倒倍率
@@ -537,10 +528,10 @@ const DEFAULT_CONFIG = {
     dummyPredictTime: 0.47, // 重心预测时间 (s)
     dummyStepMargin: 0.12, // 迈步触发余量 (m)
     dummyStepLimit: 2, // 单次失衡步数上限
-    dummyStableSpeed: 0.09, // 站稳速度阈值 (m/s)
-    dummyLiftLimit: 0.8, // 骨盆辅助力上限（体重比例）
+    dummyStableSpeed: 0.28, // 站稳速度阈值 (m/s)
+    dummyLiftLimit: 0.95, // 骨盆辅助力上限（体重比例）
     dummyBraceUpperStamRed: 0.75, // 抗冲击姿势下上半身受击体力减伤比例 (0-0.95)
-    dummyBalanceDebug: true, // 显示主动平衡
+    dummyBalanceDebug: false, // 显示主动平衡
     dummyPelvisSpring: 310, // 骨盆归位弹簧刚度
     dummyPelvisDamp: 61, // 骨盆归位阻尼
     dummyStunBoost: 0.4, // 击晕附加速度 (m/s)
@@ -567,16 +558,16 @@ const DEFAULT_CONFIG = {
     dummyBleedDampingMs: 2983,
     dummyBleedGravityMs: 2117,
     dummyBleedUprightMs: 2549,
-    dummyBraceOnStun: true,
+    dummyBraceOnStun: false,
     dummyBraceOnDeath: true,
-    dummyHeadBraceChance: 0.25,
+    dummyHeadBraceChance: 1,
     dummyBleedBraceChance: 0,
     dummyDeathBraceChance: 0.05,
     dummyStunBraceChance: 0.05,
     dummyBraceDirection: "auto", // auto / forward / backward / random
-    dummyBraceStrength: 1, // 膝髋及腰部绷紧强度
-    dummyBraceMs: 1270, // 绷紧时长，含末段放松
-    dummyBraceSpeed: 0, // 倾倒起始速度 (m/s)
+    dummyBraceStrength: 0.15, // 膝髋及腰部绷紧强度
+    dummyBraceMs: 950, // 绷紧时长，含末段放松
+    dummyBraceSpeed: 0.4, // 倾倒起始速度 (m/s)
     dummyJointDamping: 1, // 关节内部旋转阻尼倍率 (0.2-2.5)
     dummyRagdollMaxSpin: 9, // 布娃娃最大角速度上限 (rad/s)
     dummyStunBaseMs: 1800, // 首次击晕基础时长 (ms)
@@ -588,6 +579,8 @@ const DEFAULT_CONFIG = {
     dummyStaminaRegenRate: 125 // 体力恢复速率 (/s)
   },
   ui: {
+    deliveryMode: true, // 交付模式：隐藏调试 UI 与调参面板（仅保留本开关）
+    dummyHudStyle: "minimal", // 假人 UI 风格: 'minimal' | 'card' | 'legacy'
     panelSide: "left", // 调参面板位置: 'right' | 'left'
     debugCorner: "bottom-left" // Debug 信息位置: 'bottom-left' | 'bottom-right' | 'top-left' | 'top-right'
   }
@@ -816,12 +809,10 @@ function buildFactoryPresets() {
           "surfaceImpactVolume": 0.85,
           "impactMetalVolume": 1,
           "impactMetalRing": 0.65,
-          "impactArmorPlateVolume": 1,
           "impactConcreteVolume": 1,
           "impactConcreteVol1": 1,
           "impactConcreteVol2": 1,
-          "impactConcreteVol3": 1,
-          "ricochetVolume": 1
+          "impactConcreteVol3": 1
         },
         "impact": {
           "particleScale": 1,
@@ -870,15 +861,92 @@ function buildFactoryPresets() {
         },
         "dummy": {
           "dummyScale": 1,
-          "dummy1Preset": "无甲靶",
-          "dummy2Preset": "中甲靶",
-          "dummy3Preset": "重甲靶",
           "dummyMaxHp": 100,
-          "dummyMaxStamina": 100,
+          "dummyHeadOverkillThreshold": 10,
+          "dummyHeadOverkillRange": 75,
+          "dummyNeckHp": 40,
+          "dummyTorsoHp": 45,
+          "dummyPelvisHp": 35,
+          "dummyArmHp": 45,
+          "dummyHandHp": 25,
+          "dummyLegHp": 60,
+          "dummyFootHp": 30,
+          "dummyArmTransfer": 0.4,
+          "dummyLegTransfer": 0.5,
+          "dummyArmTransferCap": 25,
+          "dummyLegTransferCap": 40,
+          "dummyBleedDps": 3,
+          "dummyNeckBleedDps": 65,
+          "dummyPartialRange": 1,
           "dummyBaseDamage": 30,
           "dummyBaseStaminaDamage": 28,
-          "dummyArmorDamage": 25,
-          "dummyArmor3Durability": 260,
+          "dummyArmorDurability": {
+            "lv1": {
+              "helmet": 30,
+              "upperBody": 75,
+              "lowerBody": 65,
+              "upperArm": 55,
+              "elbow": 55,
+              "lowerArm": 55,
+              "upperLeg": 55,
+              "knee": 55,
+              "lowerLeg": 55,
+              "boot": 55
+            },
+            "lv2": {
+              "helmet": 50,
+              "visor": 50,
+              "upperBody": 125,
+              "lowerBody": 105,
+              "upperArm": 90,
+              "elbow": 90,
+              "lowerArm": 90,
+              "glove": 90,
+              "upperLeg": 90,
+              "knee": 90,
+              "lowerLeg": 90,
+              "boot": 90
+            },
+            "lv3": {
+              "helmet": 160,
+              "visor": 160,
+              "mask": 160,
+              "neck": 160,
+              "upperBody": 400,
+              "lowerBody": 340,
+              "upperArm": 280,
+              "elbow": 280,
+              "lowerArm": 280,
+              "glove": 280,
+              "upperLeg": 280,
+              "knee": 280,
+              "lowerLeg": 280,
+              "boot": 280
+            },
+            "lv4": {
+              "helmet": 160,
+              "visor": 160,
+              "mask": 160,
+              "neck": 160,
+              "upperBody": 400,
+              "lowerBody": 340,
+              "upperArm": 280,
+              "elbow": 280,
+              "lowerArm": 280,
+              "glove": 280,
+              "upperLeg": 280,
+              "knee": 280,
+              "lowerLeg": 280,
+              "boot": 280
+            }
+          },
+          "dummyAngleFull": 0,
+          "dummyAngleMax": 1,
+          "dummyAngleMin": 0.25,
+          "dummyPenAngleFull": 0,
+          "dummyPenAngleGrazing": 80,
+          "dummyPenMax": 1,
+          "dummyArmorDmgAngleGrazing": 80,
           "dummyImpulseScale": 1,
           "dummyWholeBodyKnockbackMult": 0.35,
           "dummyImpHead": 1.35,
@@ -886,24 +954,17 @@ function buildFactoryPresets() {
           "dummyImpLowerBody": 0.9,
           "dummyImpUpperLimb": 0.75,
           "dummyImpLowerLimb": 1.15,
-          "dummyMultHeadHp": 1.5,
           "dummyMultHeadStam": 1.5,
-          "dummyMultNeckHp": 1.25,
           "dummyMultNeckStam": 1.35,
-          "dummyMultUpperBodyHp": 1,
           "dummyMultUpperBodyStam": 0.65,
-          "dummyMultLowerBodyHp": 0.9,
           "dummyMultLowerBodyStam": 0.85,
-          "dummyMultUpperLimbHp": 0.65,
           "dummyMultUpperLimbStam": 0.85,
-          "dummyMultLowerLimbHp": 0.85,
           "dummyMultLowerLimbStam": 1.8,
-          "dummyArmor1HpRed": 0.2,
           "dummyArmor1StamRed": 0.05,
-          "dummyArmor2HpRed": 0.35,
           "dummyArmor2StamRed": 0.15,
-          "dummyArmor3HpRed": 0.65,
           "dummyArmor3StamRed": 0.35,
+          "dummyArmor4StamRed": 0.85,
+          "dummyArmor5StamRed": 0.85,
           "dummyPidKi": 12,
           "dummyPidKd": 24,
           "dummyPoolThreshold": 1.45,
@@ -912,9 +973,9 @@ function buildFactoryPresets() {
           "dummyRiseMs": 1400,
           "dummyPredictTime": 0.32,
           "dummyStepMargin": 0.045,
+          "dummyStepLimit": 6,
           "dummyStableSpeed": 0.12,
           "dummyLiftLimit": 0.78,
-          "dummyBalanceDebug": false,
           "dummyPelvisSpring": 320,
           "dummyPelvisDamp": 36,
           "dummyStunReleaseMs": 420,
@@ -939,10 +1000,11 @@ function buildFactoryPresets() {
           "dummyBleedDampingMs": 0,
           "dummyBleedGravityMs": 0,
           "dummyBleedUprightMs": 0,
-          "dummyHeadBraceChance": 1,
+          "dummyBraceOnStun": true,
           "dummyBleedBraceChance": 1,
           "dummyDeathBraceChance": 1,
           "dummyStunBraceChance": 1,
+          "dummyBraceStrength": 1,
           "dummyBraceMs": 900,
           "dummyBraceSpeed": 1.1,
           "dummyStunExtMs": 600,
@@ -1166,12 +1228,10 @@ function buildFactoryPresets() {
           "surfaceImpactVolume": 0.85,
           "impactMetalVolume": 1,
           "impactMetalRing": 0.65,
-          "impactArmorPlateVolume": 1,
           "impactConcreteVolume": 1,
           "impactConcreteVol1": 1,
           "impactConcreteVol2": 1,
-          "impactConcreteVol3": 1,
-          "ricochetVolume": 1
+          "impactConcreteVol3": 1
         },
         "impact": {
           "particleScale": 1,
@@ -1220,15 +1280,92 @@ function buildFactoryPresets() {
         },
         "dummy": {
           "dummyScale": 1,
-          "dummy1Preset": "无甲靶",
-          "dummy2Preset": "中甲靶",
-          "dummy3Preset": "重甲靶",
           "dummyMaxHp": 100,
-          "dummyMaxStamina": 100,
+          "dummyHeadOverkillThreshold": 10,
+          "dummyHeadOverkillRange": 75,
+          "dummyNeckHp": 40,
+          "dummyTorsoHp": 45,
+          "dummyPelvisHp": 35,
+          "dummyArmHp": 45,
+          "dummyHandHp": 25,
+          "dummyLegHp": 60,
+          "dummyFootHp": 30,
+          "dummyArmTransfer": 0.4,
+          "dummyLegTransfer": 0.5,
+          "dummyArmTransferCap": 25,
+          "dummyLegTransferCap": 40,
+          "dummyBleedDps": 3,
+          "dummyNeckBleedDps": 65,
+          "dummyPartialRange": 1,
           "dummyBaseDamage": 30,
           "dummyBaseStaminaDamage": 28,
-          "dummyArmorDamage": 25,
-          "dummyArmor3Durability": 260,
+          "dummyArmorDurability": {
+            "lv1": {
+              "helmet": 30,
+              "upperBody": 75,
+              "lowerBody": 65,
+              "upperArm": 55,
+              "elbow": 55,
+              "lowerArm": 55,
+              "upperLeg": 55,
+              "knee": 55,
+              "lowerLeg": 55,
+              "boot": 55
+            },
+            "lv2": {
+              "helmet": 50,
+              "visor": 50,
+              "upperBody": 125,
+              "lowerBody": 105,
+              "upperArm": 90,
+              "elbow": 90,
+              "lowerArm": 90,
+              "glove": 90,
+              "upperLeg": 90,
+              "knee": 90,
+              "lowerLeg": 90,
+              "boot": 90
+            },
+            "lv3": {
+              "helmet": 160,
+              "visor": 160,
+              "mask": 160,
+              "neck": 160,
+              "upperBody": 400,
+              "lowerBody": 340,
+              "upperArm": 280,
+              "elbow": 280,
+              "lowerArm": 280,
+              "glove": 280,
+              "upperLeg": 280,
+              "knee": 280,
+              "lowerLeg": 280,
+              "boot": 280
+            },
+            "lv4": {
+              "helmet": 160,
+              "visor": 160,
+              "mask": 160,
+              "neck": 160,
+              "upperBody": 400,
+              "lowerBody": 340,
+              "upperArm": 280,
+              "elbow": 280,
+              "lowerArm": 280,
+              "glove": 280,
+              "upperLeg": 280,
+              "knee": 280,
+              "lowerLeg": 280,
+              "boot": 280
+            }
+          },
+          "dummyAngleFull": 0,
+          "dummyAngleMax": 1,
+          "dummyAngleMin": 0.25,
+          "dummyPenAngleFull": 0,
+          "dummyPenAngleGrazing": 80,
+          "dummyPenMax": 1,
+          "dummyArmorDmgAngleGrazing": 80,
           "dummyImpulseScale": 1,
           "dummyWholeBodyKnockbackMult": 0.35,
           "dummyImpHead": 1.35,
@@ -1236,24 +1373,17 @@ function buildFactoryPresets() {
           "dummyImpLowerBody": 0.9,
           "dummyImpUpperLimb": 0.75,
           "dummyImpLowerLimb": 1.15,
-          "dummyMultHeadHp": 1.5,
           "dummyMultHeadStam": 1.5,
-          "dummyMultNeckHp": 1.25,
           "dummyMultNeckStam": 1.35,
-          "dummyMultUpperBodyHp": 1,
           "dummyMultUpperBodyStam": 0.65,
-          "dummyMultLowerBodyHp": 0.9,
           "dummyMultLowerBodyStam": 0.85,
-          "dummyMultUpperLimbHp": 0.65,
           "dummyMultUpperLimbStam": 0.85,
-          "dummyMultLowerLimbHp": 0.85,
           "dummyMultLowerLimbStam": 1.8,
-          "dummyArmor1HpRed": 0.2,
           "dummyArmor1StamRed": 0.05,
-          "dummyArmor2HpRed": 0.35,
           "dummyArmor2StamRed": 0.15,
-          "dummyArmor3HpRed": 0.65,
           "dummyArmor3StamRed": 0.35,
+          "dummyArmor4StamRed": 0.85,
+          "dummyArmor5StamRed": 0.85,
           "dummyPidKi": 12,
           "dummyPidKd": 24,
           "dummyPoolThreshold": 1.45,
@@ -1262,9 +1392,9 @@ function buildFactoryPresets() {
           "dummyRiseMs": 1400,
           "dummyPredictTime": 0.32,
           "dummyStepMargin": 0.045,
+          "dummyStepLimit": 6,
           "dummyStableSpeed": 0.12,
           "dummyLiftLimit": 0.78,
-          "dummyBalanceDebug": false,
           "dummyPelvisSpring": 320,
           "dummyPelvisDamp": 36,
           "dummyStunReleaseMs": 420,
@@ -1289,10 +1419,11 @@ function buildFactoryPresets() {
           "dummyBleedDampingMs": 0,
           "dummyBleedGravityMs": 0,
           "dummyBleedUprightMs": 0,
-          "dummyHeadBraceChance": 1,
+          "dummyBraceOnStun": true,
           "dummyBleedBraceChance": 1,
           "dummyDeathBraceChance": 1,
           "dummyStunBraceChance": 1,
+          "dummyBraceStrength": 1,
           "dummyBraceMs": 900,
           "dummyBraceSpeed": 1.1,
           "dummyStunExtMs": 600,
@@ -1511,12 +1642,10 @@ function buildFactoryPresets() {
           "surfaceImpactVolume": 0.85,
           "impactMetalVolume": 1,
           "impactMetalRing": 0.65,
-          "impactArmorPlateVolume": 1,
           "impactConcreteVolume": 1,
           "impactConcreteVol1": 1,
           "impactConcreteVol2": 1,
-          "impactConcreteVol3": 1,
-          "ricochetVolume": 1
+          "impactConcreteVol3": 1
         },
         "impact": {
           "particleScale": 1,
@@ -1565,15 +1694,92 @@ function buildFactoryPresets() {
         },
         "dummy": {
           "dummyScale": 1,
-          "dummy1Preset": "无甲靶",
-          "dummy2Preset": "中甲靶",
-          "dummy3Preset": "重甲靶",
           "dummyMaxHp": 100,
-          "dummyMaxStamina": 100,
+          "dummyHeadOverkillThreshold": 10,
+          "dummyHeadOverkillRange": 75,
+          "dummyNeckHp": 40,
+          "dummyTorsoHp": 45,
+          "dummyPelvisHp": 35,
+          "dummyArmHp": 45,
+          "dummyHandHp": 25,
+          "dummyLegHp": 60,
+          "dummyFootHp": 30,
+          "dummyArmTransfer": 0.4,
+          "dummyLegTransfer": 0.5,
+          "dummyArmTransferCap": 25,
+          "dummyLegTransferCap": 40,
+          "dummyBleedDps": 3,
+          "dummyNeckBleedDps": 65,
+          "dummyPartialRange": 1,
           "dummyBaseDamage": 30,
           "dummyBaseStaminaDamage": 28,
-          "dummyArmorDamage": 25,
-          "dummyArmor3Durability": 260,
+          "dummyArmorDurability": {
+            "lv1": {
+              "helmet": 30,
+              "upperBody": 75,
+              "lowerBody": 65,
+              "upperArm": 55,
+              "elbow": 55,
+              "lowerArm": 55,
+              "upperLeg": 55,
+              "knee": 55,
+              "lowerLeg": 55,
+              "boot": 55
+            },
+            "lv2": {
+              "helmet": 50,
+              "visor": 50,
+              "upperBody": 125,
+              "lowerBody": 105,
+              "upperArm": 90,
+              "elbow": 90,
+              "lowerArm": 90,
+              "glove": 90,
+              "upperLeg": 90,
+              "knee": 90,
+              "lowerLeg": 90,
+              "boot": 90
+            },
+            "lv3": {
+              "helmet": 160,
+              "visor": 160,
+              "mask": 160,
+              "neck": 160,
+              "upperBody": 400,
+              "lowerBody": 340,
+              "upperArm": 280,
+              "elbow": 280,
+              "lowerArm": 280,
+              "glove": 280,
+              "upperLeg": 280,
+              "knee": 280,
+              "lowerLeg": 280,
+              "boot": 280
+            },
+            "lv4": {
+              "helmet": 160,
+              "visor": 160,
+              "mask": 160,
+              "neck": 160,
+              "upperBody": 400,
+              "lowerBody": 340,
+              "upperArm": 280,
+              "elbow": 280,
+              "lowerArm": 280,
+              "glove": 280,
+              "upperLeg": 280,
+              "knee": 280,
+              "lowerLeg": 280,
+              "boot": 280
+            }
+          },
+          "dummyAngleFull": 0,
+          "dummyAngleMax": 1,
+          "dummyAngleMin": 0.25,
+          "dummyPenAngleFull": 0,
+          "dummyPenAngleGrazing": 80,
+          "dummyPenMax": 1,
+          "dummyArmorDmgAngleGrazing": 80,
           "dummyImpulseScale": 1,
           "dummyWholeBodyKnockbackMult": 0.35,
           "dummyImpHead": 1.35,
@@ -1581,24 +1787,17 @@ function buildFactoryPresets() {
           "dummyImpLowerBody": 0.9,
           "dummyImpUpperLimb": 0.75,
           "dummyImpLowerLimb": 1.15,
-          "dummyMultHeadHp": 1.5,
           "dummyMultHeadStam": 1.5,
-          "dummyMultNeckHp": 1.25,
           "dummyMultNeckStam": 1.35,
-          "dummyMultUpperBodyHp": 1,
           "dummyMultUpperBodyStam": 0.65,
-          "dummyMultLowerBodyHp": 0.9,
           "dummyMultLowerBodyStam": 0.85,
-          "dummyMultUpperLimbHp": 0.65,
           "dummyMultUpperLimbStam": 0.85,
-          "dummyMultLowerLimbHp": 0.85,
           "dummyMultLowerLimbStam": 1.8,
-          "dummyArmor1HpRed": 0.2,
           "dummyArmor1StamRed": 0.05,
-          "dummyArmor2HpRed": 0.35,
           "dummyArmor2StamRed": 0.15,
-          "dummyArmor3HpRed": 0.65,
           "dummyArmor3StamRed": 0.35,
+          "dummyArmor4StamRed": 0.85,
+          "dummyArmor5StamRed": 0.85,
           "dummyPidKi": 12,
           "dummyPidKd": 24,
           "dummyPoolThreshold": 1.45,
@@ -1607,9 +1806,9 @@ function buildFactoryPresets() {
           "dummyRiseMs": 1400,
           "dummyPredictTime": 0.32,
           "dummyStepMargin": 0.045,
+          "dummyStepLimit": 6,
           "dummyStableSpeed": 0.12,
           "dummyLiftLimit": 0.78,
-          "dummyBalanceDebug": false,
           "dummyPelvisSpring": 320,
           "dummyPelvisDamp": 36,
           "dummyStunReleaseMs": 420,
@@ -1634,10 +1833,11 @@ function buildFactoryPresets() {
           "dummyBleedDampingMs": 0,
           "dummyBleedGravityMs": 0,
           "dummyBleedUprightMs": 0,
-          "dummyHeadBraceChance": 1,
+          "dummyBraceOnStun": true,
           "dummyBleedBraceChance": 1,
           "dummyDeathBraceChance": 1,
           "dummyStunBraceChance": 1,
+          "dummyBraceStrength": 1,
           "dummyBraceMs": 900,
           "dummyBraceSpeed": 1.1,
           "dummyStunExtMs": 600,
@@ -1826,12 +2026,10 @@ function buildFactoryPresets() {
           "surfaceImpactVolume": 0.85,
           "impactMetalVolume": 1,
           "impactMetalRing": 0.65,
-          "impactArmorPlateVolume": 1,
           "impactConcreteVolume": 1,
           "impactConcreteVol1": 1,
           "impactConcreteVol2": 1,
-          "impactConcreteVol3": 1,
-          "ricochetVolume": 1
+          "impactConcreteVol3": 1
         },
         "impact": {
           "particleScale": 1,
@@ -1880,15 +2078,92 @@ function buildFactoryPresets() {
         },
         "dummy": {
           "dummyScale": 1,
-          "dummy1Preset": "无甲靶",
-          "dummy2Preset": "中甲靶",
-          "dummy3Preset": "重甲靶",
           "dummyMaxHp": 100,
-          "dummyMaxStamina": 100,
+          "dummyHeadOverkillThreshold": 10,
+          "dummyHeadOverkillRange": 75,
+          "dummyNeckHp": 40,
+          "dummyTorsoHp": 45,
+          "dummyPelvisHp": 35,
+          "dummyArmHp": 45,
+          "dummyHandHp": 25,
+          "dummyLegHp": 60,
+          "dummyFootHp": 30,
+          "dummyArmTransfer": 0.4,
+          "dummyLegTransfer": 0.5,
+          "dummyArmTransferCap": 25,
+          "dummyLegTransferCap": 40,
+          "dummyBleedDps": 3,
+          "dummyNeckBleedDps": 65,
+          "dummyPartialRange": 1,
           "dummyBaseDamage": 30,
           "dummyBaseStaminaDamage": 28,
-          "dummyArmorDamage": 25,
-          "dummyArmor3Durability": 260,
+          "dummyArmorDurability": {
+            "lv1": {
+              "helmet": 30,
+              "upperBody": 75,
+              "lowerBody": 65,
+              "upperArm": 55,
+              "elbow": 55,
+              "lowerArm": 55,
+              "upperLeg": 55,
+              "knee": 55,
+              "lowerLeg": 55,
+              "boot": 55
+            },
+            "lv2": {
+              "helmet": 50,
+              "visor": 50,
+              "upperBody": 125,
+              "lowerBody": 105,
+              "upperArm": 90,
+              "elbow": 90,
+              "lowerArm": 90,
+              "glove": 90,
+              "upperLeg": 90,
+              "knee": 90,
+              "lowerLeg": 90,
+              "boot": 90
+            },
+            "lv3": {
+              "helmet": 160,
+              "visor": 160,
+              "mask": 160,
+              "neck": 160,
+              "upperBody": 400,
+              "lowerBody": 340,
+              "upperArm": 280,
+              "elbow": 280,
+              "lowerArm": 280,
+              "glove": 280,
+              "upperLeg": 280,
+              "knee": 280,
+              "lowerLeg": 280,
+              "boot": 280
+            },
+            "lv4": {
+              "helmet": 160,
+              "visor": 160,
+              "mask": 160,
+              "neck": 160,
+              "upperBody": 400,
+              "lowerBody": 340,
+              "upperArm": 280,
+              "elbow": 280,
+              "lowerArm": 280,
+              "glove": 280,
+              "upperLeg": 280,
+              "knee": 280,
+              "lowerLeg": 280,
+              "boot": 280
+            }
+          },
+          "dummyAngleFull": 0,
+          "dummyAngleMax": 1,
+          "dummyAngleMin": 0.25,
+          "dummyPenAngleFull": 0,
+          "dummyPenAngleGrazing": 80,
+          "dummyPenMax": 1,
+          "dummyArmorDmgAngleGrazing": 80,
           "dummyImpulseScale": 1,
           "dummyWholeBodyKnockbackMult": 0.35,
           "dummyImpHead": 1.35,
@@ -1896,24 +2171,17 @@ function buildFactoryPresets() {
           "dummyImpLowerBody": 0.9,
           "dummyImpUpperLimb": 0.75,
           "dummyImpLowerLimb": 1.15,
-          "dummyMultHeadHp": 1.5,
           "dummyMultHeadStam": 1.5,
-          "dummyMultNeckHp": 1.25,
           "dummyMultNeckStam": 1.35,
-          "dummyMultUpperBodyHp": 1,
           "dummyMultUpperBodyStam": 0.65,
-          "dummyMultLowerBodyHp": 0.9,
           "dummyMultLowerBodyStam": 0.85,
-          "dummyMultUpperLimbHp": 0.65,
           "dummyMultUpperLimbStam": 0.85,
-          "dummyMultLowerLimbHp": 0.85,
           "dummyMultLowerLimbStam": 1.8,
-          "dummyArmor1HpRed": 0.2,
           "dummyArmor1StamRed": 0.05,
-          "dummyArmor2HpRed": 0.35,
           "dummyArmor2StamRed": 0.15,
-          "dummyArmor3HpRed": 0.65,
           "dummyArmor3StamRed": 0.35,
+          "dummyArmor4StamRed": 0.85,
+          "dummyArmor5StamRed": 0.85,
           "dummyPidKi": 12,
           "dummyPidKd": 24,
           "dummyPoolThreshold": 1.45,
@@ -1922,9 +2190,9 @@ function buildFactoryPresets() {
           "dummyRiseMs": 1400,
           "dummyPredictTime": 0.32,
           "dummyStepMargin": 0.045,
+          "dummyStepLimit": 6,
           "dummyStableSpeed": 0.12,
           "dummyLiftLimit": 0.78,
-          "dummyBalanceDebug": false,
           "dummyPelvisSpring": 320,
           "dummyPelvisDamp": 36,
           "dummyStunReleaseMs": 420,
@@ -1949,10 +2217,11 @@ function buildFactoryPresets() {
           "dummyBleedDampingMs": 0,
           "dummyBleedGravityMs": 0,
           "dummyBleedUprightMs": 0,
-          "dummyHeadBraceChance": 1,
+          "dummyBraceOnStun": true,
           "dummyBleedBraceChance": 1,
           "dummyDeathBraceChance": 1,
           "dummyStunBraceChance": 1,
+          "dummyBraceStrength": 1,
           "dummyBraceMs": 900,
           "dummyBraceSpeed": 1.1,
           "dummyStunExtMs": 600,
@@ -2171,12 +2440,10 @@ function buildFactoryPresets() {
           "surfaceImpactVolume": 0.85,
           "impactMetalVolume": 1,
           "impactMetalRing": 0.65,
-          "impactArmorPlateVolume": 1,
           "impactConcreteVolume": 1,
           "impactConcreteVol1": 1,
           "impactConcreteVol2": 1,
-          "impactConcreteVol3": 1,
-          "ricochetVolume": 1
+          "impactConcreteVol3": 1
         },
         "impact": {
           "particleScale": 1,
@@ -2225,15 +2492,92 @@ function buildFactoryPresets() {
         },
         "dummy": {
           "dummyScale": 1,
-          "dummy1Preset": "无甲靶",
-          "dummy2Preset": "中甲靶",
-          "dummy3Preset": "重甲靶",
           "dummyMaxHp": 100,
-          "dummyMaxStamina": 100,
+          "dummyHeadOverkillThreshold": 10,
+          "dummyHeadOverkillRange": 75,
+          "dummyNeckHp": 40,
+          "dummyTorsoHp": 45,
+          "dummyPelvisHp": 35,
+          "dummyArmHp": 45,
+          "dummyHandHp": 25,
+          "dummyLegHp": 60,
+          "dummyFootHp": 30,
+          "dummyArmTransfer": 0.4,
+          "dummyLegTransfer": 0.5,
+          "dummyArmTransferCap": 25,
+          "dummyLegTransferCap": 40,
+          "dummyBleedDps": 3,
+          "dummyNeckBleedDps": 65,
+          "dummyPartialRange": 1,
           "dummyBaseDamage": 30,
           "dummyBaseStaminaDamage": 28,
-          "dummyArmorDamage": 25,
-          "dummyArmor3Durability": 260,
+          "dummyArmorDurability": {
+            "lv1": {
+              "helmet": 30,
+              "upperBody": 75,
+              "lowerBody": 65,
+              "upperArm": 55,
+              "elbow": 55,
+              "lowerArm": 55,
+              "upperLeg": 55,
+              "knee": 55,
+              "lowerLeg": 55,
+              "boot": 55
+            },
+            "lv2": {
+              "helmet": 50,
+              "visor": 50,
+              "upperBody": 125,
+              "lowerBody": 105,
+              "upperArm": 90,
+              "elbow": 90,
+              "lowerArm": 90,
+              "glove": 90,
+              "upperLeg": 90,
+              "knee": 90,
+              "lowerLeg": 90,
+              "boot": 90
+            },
+            "lv3": {
+              "helmet": 160,
+              "visor": 160,
+              "mask": 160,
+              "neck": 160,
+              "upperBody": 400,
+              "lowerBody": 340,
+              "upperArm": 280,
+              "elbow": 280,
+              "lowerArm": 280,
+              "glove": 280,
+              "upperLeg": 280,
+              "knee": 280,
+              "lowerLeg": 280,
+              "boot": 280
+            },
+            "lv4": {
+              "helmet": 160,
+              "visor": 160,
+              "mask": 160,
+              "neck": 160,
+              "upperBody": 400,
+              "lowerBody": 340,
+              "upperArm": 280,
+              "elbow": 280,
+              "lowerArm": 280,
+              "glove": 280,
+              "upperLeg": 280,
+              "knee": 280,
+              "lowerLeg": 280,
+              "boot": 280
+            }
+          },
+          "dummyAngleFull": 0,
+          "dummyAngleMax": 1,
+          "dummyAngleMin": 0.25,
+          "dummyPenAngleFull": 0,
+          "dummyPenAngleGrazing": 80,
+          "dummyPenMax": 1,
+          "dummyArmorDmgAngleGrazing": 80,
           "dummyImpulseScale": 1,
           "dummyWholeBodyKnockbackMult": 0.35,
           "dummyImpHead": 1.35,
@@ -2241,24 +2585,17 @@ function buildFactoryPresets() {
           "dummyImpLowerBody": 0.9,
           "dummyImpUpperLimb": 0.75,
           "dummyImpLowerLimb": 1.15,
-          "dummyMultHeadHp": 1.5,
           "dummyMultHeadStam": 1.5,
-          "dummyMultNeckHp": 1.25,
           "dummyMultNeckStam": 1.35,
-          "dummyMultUpperBodyHp": 1,
           "dummyMultUpperBodyStam": 0.65,
-          "dummyMultLowerBodyHp": 0.9,
           "dummyMultLowerBodyStam": 0.85,
-          "dummyMultUpperLimbHp": 0.65,
           "dummyMultUpperLimbStam": 0.85,
-          "dummyMultLowerLimbHp": 0.85,
           "dummyMultLowerLimbStam": 1.8,
-          "dummyArmor1HpRed": 0.2,
           "dummyArmor1StamRed": 0.05,
-          "dummyArmor2HpRed": 0.35,
           "dummyArmor2StamRed": 0.15,
-          "dummyArmor3HpRed": 0.65,
           "dummyArmor3StamRed": 0.35,
+          "dummyArmor4StamRed": 0.85,
+          "dummyArmor5StamRed": 0.85,
           "dummyPidKi": 12,
           "dummyPidKd": 24,
           "dummyPoolThreshold": 1.45,
@@ -2267,9 +2604,9 @@ function buildFactoryPresets() {
           "dummyRiseMs": 1400,
           "dummyPredictTime": 0.32,
           "dummyStepMargin": 0.045,
+          "dummyStepLimit": 6,
           "dummyStableSpeed": 0.12,
           "dummyLiftLimit": 0.78,
-          "dummyBalanceDebug": false,
           "dummyPelvisSpring": 320,
           "dummyPelvisDamp": 36,
           "dummyStunReleaseMs": 420,
@@ -2294,10 +2631,11 @@ function buildFactoryPresets() {
           "dummyBleedDampingMs": 0,
           "dummyBleedGravityMs": 0,
           "dummyBleedUprightMs": 0,
-          "dummyHeadBraceChance": 1,
+          "dummyBraceOnStun": true,
           "dummyBleedBraceChance": 1,
           "dummyDeathBraceChance": 1,
           "dummyStunBraceChance": 1,
+          "dummyBraceStrength": 1,
           "dummyBraceMs": 900,
           "dummyBraceSpeed": 1.1,
           "dummyStunExtMs": 600,
@@ -2330,6 +2668,14 @@ const STORAGE_KEY = 'repechage.config.v1';
 const PERSIST_CONFIG = ['localhost', '127.0.0.1', '::1'].includes(location.hostname);
 
 function mergeSavedConfig(target, source) {
+  // 旧预设的护甲开关和音量同时控制破甲，独立设置优先。
+  if ('armorBreakSoundEnabled' in target) {
+    source = {
+      armorBreakSoundEnabled: source.armorSoundEnabled,
+      armorBreakSoundVolume: source.armorSoundVolume,
+      ...source
+    };
+  }
   // 旧预设的共用概率只填补未单独设置的分组。
   if ('dummyStunBraceChance' in target && Number.isFinite(source.dummyBraceChance)) {
     const chance = THREE.MathUtils.clamp(source.dummyBraceChance, 0, 1);
@@ -2370,25 +2716,6 @@ function mergeSavedConfig(target, source) {
       }
       continue;
     }
-    if (key === 'dummyLoadouts') {
-      if (saved && typeof saved === 'object' && !Array.isArray(saved)) {
-        for (const [lname, lval] of Object.entries(saved)) {
-          if (lval && typeof lval === 'object' && !Array.isArray(lval)) {
-            target[key][lname] = {
-              maxHp: Number.isFinite(lval.maxHp) ? lval.maxHp : 100,
-              maxStamina: Number.isFinite(lval.maxStamina) ? lval.maxStamina : 100,
-              armorHead: Number.isFinite(lval.armorHead) ? lval.armorHead : 0,
-              armorNeck: Number.isFinite(lval.armorNeck) ? lval.armorNeck : 0,
-              armorUpperBody: Number.isFinite(lval.armorUpperBody) ? lval.armorUpperBody : 0,
-              armorLowerBody: Number.isFinite(lval.armorLowerBody) ? lval.armorLowerBody : 0,
-              armorUpperLimb: Number.isFinite(lval.armorUpperLimb) ? lval.armorUpperLimb : 0,
-              armorLowerLimb: Number.isFinite(lval.armorLowerLimb) ? lval.armorLowerLimb : 0
-            };
-          }
-        }
-      }
-      continue;
-    }
     if (cur && typeof cur === 'object' && !Array.isArray(cur)) {
       if (saved && typeof saved === 'object' && !Array.isArray(saved)) {
         mergeSavedConfig(cur, saved);
@@ -2412,6 +2739,12 @@ function mergeSavedConfig(target, source) {
   }
 }
 
+// 仅迁移旧本地快照的两个开关，保留音量与其他调参。
+function migrateHitAudio(audio) {
+  audio.headshotEnabled = DEFAULT_CONFIG.audio.headshotEnabled;
+  audio.killConfirmEnabled = DEFAULT_CONFIG.audio.killConfirmEnabled;
+}
+
 function loadSavedConfig(target) {
   if (!PERSIST_CONFIG) {
     try {
@@ -2431,7 +2764,10 @@ function loadSavedConfig(target) {
   if (!raw) return;
   try {
     const saved = JSON.parse(raw);
-    if (saved && typeof saved === 'object') mergeSavedConfig(target, saved);
+    if (saved && typeof saved === 'object') {
+      mergeSavedConfig(target, saved);
+      migrateHitAudio(target.audio);
+    }
   } catch (e) {
     /* 存储损坏时忽略，使用默认值 */
   }
@@ -2444,6 +2780,7 @@ function saveConfig() {
   try {
     localStorage.setItem(PRESET_STORAGE_KEY, JSON.stringify({
       version: 1,
+      spatialHeadshots: true,
       active: activePreset,
       presets: PRESETS
     }));
@@ -2477,6 +2814,7 @@ function initPresets() {
             const preset = saved.presets[label];
             if (preset && typeof preset === 'object' && !Array.isArray(preset)) {
               mergeSavedConfig(PRESETS[label], preset);
+              if (!saved.spatialHeadshots) migrateHitAudio(PRESETS[label].audio);
             }
           }
         }

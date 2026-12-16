@@ -9,12 +9,13 @@ export function initDummyHud(ragdoll, world) {
   const balanceLabels = { stand: '战斗站姿', step: '修正', plant: '跨步', hold: '撑停', settle: '收稳', fallen: '倒地', rise: '起身' };
   function drawDummyBalance(d, cfg) {
     const a = d.balance;
-    if (!cfg.dummyBalanceDebug || !a) {
+    if (!cfg.dummyBalanceDebug || !a || CONFIG.ui?.deliveryMode) {
       if (d.balanceHud) d.balanceHud.root.hidden = true;
       return;
     }
     if (!d.balanceHud) {
       const root = document.createElement('div');
+      root.className = 'balance-debug-root';
       const add = className => {
         const el = document.createElement('div');
         el.className = className;
@@ -57,24 +58,30 @@ export function initDummyHud(ragdoll, world) {
     world.camera.getWorldPosition(_dummyCamPos);
     const fovFactor = 1.09 / Math.max(0.25, Math.tan(THREE.MathUtils.degToRad(world.camera.fov * 0.5)));
 
+    const now = performance.now();
+    const hudStyle = CONFIG.ui?.dummyHudStyle || 'minimal';
     for (const d of ragdoll.dummies) {
       drawDummyBalance(d, dCfg);
       if (!d.barEl) continue;
       const { maxHp, maxStamina: maxStam } = ragdoll.getDummyMaxStats(d);
-      const showBars = (dCfg.dummyShowBars ?? true) && d.state !== 'dead';
+      const showAny = dCfg.dummyShowBars ?? true;
+      const recentlyHit = d.hitUiTime > 0 && (now - d.hitUiTime) <= 2400;
+      const showBars = showAny && d.state !== 'dead' && (hudStyle !== 'minimal' || recentlyHit);
       if (!showBars) {
         d.barEl.wrap.style.display = 'none';
         continue;
       }
       const hb = d.parts.head.body;
-      _barPos.set(hb.position.x, hb.position.y + 0.21 * curScale, hb.position.z);
+      _barPos.set(hb.position.x, hb.position.y + 0.22 * curScale, hb.position.z);
       const dist = _dummyCamPos.distanceTo(_barPos);
       _tmpProj.copy(_barPos).project(world.camera);
       if (_tmpProj.z > 1 || _tmpProj.z < -1) {
         d.barEl.wrap.style.display = 'none';
         continue;
       }
-      const barW = Math.round(THREE.MathUtils.clamp((680 / Math.max(dist, 2.5)) * fovFactor, 34, 78));
+      const [scaleNum, minW, maxW] = hudStyle === 'card' ? [980, 96, 148]
+        : hudStyle === 'legacy' ? [680, 54, 88] : [490, 48, 74];
+      const barW = Math.round(THREE.MathUtils.clamp((scaleNum / Math.max(dist, 2.5)) * fovFactor, minW, maxW));
       const sx = (_tmpProj.x * 0.5 + 0.5) * window.innerWidth;
       const sy = (-_tmpProj.y * 0.5 + 0.5) * window.innerHeight;
       d.barEl.wrap.style.display = 'flex';
@@ -91,14 +98,26 @@ export function initDummyHud(ragdoll, world) {
         const rising = d.state === 'recovering';
         const stunned = d.state === 'stunned';
         const bracing = d.state === 'knocked' && d.fall?.catching && d.fall.caught > 0;
-        d.barEl.stunBadge.textContent = rising ? 'RISING' : stunned ? (d.neckFatal ? 'BLEEDING' : 'STUNNED') : bracing ? 'BRACE' : 'DOWN';
-        d.barEl.stunBadge.style.display = 'block';
-        d.barEl.stunBar.style.display = stunned || rising ? 'block' : 'none';
-        const progress = rising ? d.recoverTimer / d.riseDuration : stunned ? d.stunTimer / d.stunDuration : 0;
-        d.barEl.stunFill.style.width = (100 * THREE.MathUtils.clamp(progress, 0, 1)) + '%';
+        d.barEl.status.textContent = rising ? 'RISE' : stunned ? (d.neckFatal ? 'BLEED' : 'STUN') : bracing ? 'BRACE' : 'DOWN';
+        d.barEl.status.className = 'dummy-status show ' + (d.neckFatal ? 'bleed' : stunned ? 'stun' : 'down');
+        if (stunned || rising) {
+          const progress = rising ? d.recoverTimer / d.riseDuration : d.stunTimer / d.stunDuration;
+          d.barEl.stunFill.style.display = 'block';
+          d.barEl.stunFill.style.width = (100 * THREE.MathUtils.clamp(progress, 0, 1)) + '%';
+        } else {
+          d.barEl.stunFill.style.display = 'none';
+        }
+      } else if (d.bleeds > 0) {
+        d.barEl.status.textContent = `流血×${d.bleeds}`;
+        d.barEl.status.className = 'dummy-status show bleed';
+        d.barEl.stunFill.style.display = 'none';
       } else {
-        d.barEl.stunBadge.style.display = 'none';
-        d.barEl.stunBar.style.display = 'none';
+        d.barEl.status.className = 'dummy-status';
+        d.barEl.stunFill.style.display = 'none';
+      }
+      if (hudStyle === 'card' && d.hitUiTime && !recentlyHit) {
+        d.hitUiTime = 0;
+        d.barEl.hitCard.classList.remove('show');
       }
     }
   }
