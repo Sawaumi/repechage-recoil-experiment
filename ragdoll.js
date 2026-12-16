@@ -1,3 +1,4 @@
+import { brokenVisor, markVisor, isVisorLens } from './visorDamage.js';
 import { splitArmor } from './armorFragments.js';
 import { incidenceMultiplier, incidencePen, incidenceArmorDamage, rulesFromConfig, traceArmor } from './armorDamage.js';
 import { armorNames, drawArmor, equipArmor, syncPlates, refreshPlates, resolvePlates, flashPlates, updatePlateFlash } from './rangeArmor.js';
@@ -300,6 +301,8 @@ export function initRagdoll(world, steel) {
     for (const source of sources) {
       // 只复制外观，不复制射线标记、调试线框或弹孔池对象。
       const item = new THREE.Mesh(source.geometry, source.userData.origMaterial || source.material);
+      const visor = source.userData.armorPlate?.visor;
+      if (visor && isVisorLens(source)) item.add(visor.overlay.clone());
       source.matrixWorld.decompose(item.position, item.quaternion, item.scale);
       mesh.add(item);
       bounds.expandByObject(item);
@@ -355,7 +358,8 @@ export function initRagdoll(world, steel) {
     }
     // 以反射方向为主，掠射时也保留离开甲面的分量。
     const exit = incoming.reflect(normal).addScaledVector(normal, .3).normalize();
-    for (const {mesh, spread} of splitArmor(plate)) {
+    const pieces = plate.name === '亚克力面罩' ? [brokenVisor(plate, hit?.point)] : splitArmor(plate);
+    for (const {mesh, spread} of pieces) {
       const velocity = new THREE.Vector3().copy(body.velocity).clampLength(0, 1).multiplyScalar(.35);
       velocity.addScaledVector(exit, 2.1 + Math.random() * .5);
       velocity.addScaledVector(spread.projectOnPlane(normal), .85);
@@ -1518,7 +1522,7 @@ export function initRagdoll(world, steel) {
   if ((CONFIG.dummy && CONFIG.dummy.dummyScale) !== 1.0) applyDummyScale();
 
   const normalMatrix = new THREE.Matrix3(), surfaceNormal = new THREE.Vector3();
-  function applyDummyHit(dummyEntry, blockId, cannonBody, hitPoint, rayDir, partRef, ricochet = false, intersections = []) {
+  function applyDummyHit(dummyEntry, blockId, cannonBody, hitPoint, rayDir, partRef, ricochet = false, intersections = [], deflected = false) {
     if (!dummyEntry || dummyEntry.destroyed.has(blockId)) {
       // 脱离后只响应自身的碰撞与冲量，不再触发本体反馈。
       if (dummyEntry && !dummyEntry.removed.has(blockId) && cannonBody && rayDir) {
@@ -1559,7 +1563,14 @@ export function initRagdoll(world, steel) {
 
     const brokenPlates = new Set();
     const { hp: effHpMult, stamina: effStamMult, broken: isArmorBreak, label, hitPlates, state: hitState, armorDmg, lastPlate } = resolvePlates(
-      dummyEntry, path, pen, baseArmorDmg, dCfg, rules, armorStaminaMult, p => brokenPlates.add(p)
+      dummyEntry, path, pen, baseArmorDmg, dCfg, rules, armorStaminaMult, p => brokenPlates.add(p),
+      (plate, state) => {
+        if (plate.name !== '亚克力面罩') return;
+        const contact = intersections.find(h => h.object.userData.armorPlate === plate);
+        if (isVisorLens(contact?.object)) {
+          markVisor(plate, contact, rayDir, deflected && contact === firstHit ? 'RICOCHET' : state, CONFIG.impact.visorCaliberMm);
+        }
+      }
     );
     const finalHpDmg = Math.max(0, baseHpDmg * damageScale * effHpMult);
     const staminaScale = angleMult * (!path.body ? dCfg.dummyPlateOnlyStamina : 1);

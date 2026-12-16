@@ -1,3 +1,4 @@
+import { isVisorLens } from './visorDamage.js';
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
 
@@ -245,6 +246,7 @@ export function initDecals(ragdoll, world) {
   }
 
   function spawnHole(point, normal, hitObj) {
+    if (isVisorLens(hitObj)) return;
     const m = holes[holeIndex++ % HOLE_MAX];
     const ud = hitObj && hitObj.userData ? hitObj.userData : null;
     const surface = (ud && ud.surface) ? ud.surface : (Math.abs(normal.y) > 0.7 ? 'floor' : 'wall');

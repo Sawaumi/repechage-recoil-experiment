@@ -336,6 +336,7 @@ const DEFAULT_CONFIG = {
     decalTargetOpacity: 1, // 钢靶躯干命中点不透明度
     decalTargetScorch: 0.95, // 钢靶躯干周围炭黑强度
     decalTargetScorchRadius: 1.2, // 钢靶躯干周围炭黑扩散半径
+    visorCaliberMm: 6, // 面罩弹痕视觉口径 (mm)
     decalHeadSize: 0.11, // 钢靶头部命中点基准尺寸 (m)
     decalHeadOpacity: 1, // 钢靶头部命中点不透明度
     decalHeadScorch: 1.15, // 钢靶头部周围炭黑强度

@@ -386,6 +386,7 @@ AR (JE) 的出厂默认（`DEFAULT_CONFIG`）：
     "decalTargetOpacity": 1,
     "decalTargetScorch": 0.95,
     "decalTargetScorchRadius": 1.2,
+    "visorCaliberMm": 6,
     "decalHeadSize": 0.11,
     "decalHeadOpacity": 1,
     "decalHeadScorch": 1.15,

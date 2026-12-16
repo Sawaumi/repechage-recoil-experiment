@@ -250,7 +250,7 @@ export function initAim({
       const isHead = !!ud.isHead;
       let hitRes;
       if (ud.isDummy) {
-        hitRes = ragdoll.applyDummyHit(ud.dummyEntry, ud.blockId, ud.cannonBody, hit.point, raycaster.ray.direction, ud.partRef, false, hits);
+        hitRes = ragdoll.applyDummyHit(ud.dummyEntry, ud.blockId, ud.cannonBody, hit.point, raycaster.ray.direction, ud.partRef, false, hits, isRicochet);
       } else {
         if (ud.movingTarget) steel.triggerMovingTargetSlow(ud.movingTarget);
         hitRes = steel.onTargetHit(ud.targetEntry, isHead, hit.point, raycaster.ray.direction);

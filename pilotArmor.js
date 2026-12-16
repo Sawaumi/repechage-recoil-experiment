@@ -34,6 +34,19 @@ function panel(parent, color, x,y,z, w,h,d, bend=0, taper=1, yaw=0, cut=10) {
   const g=new T.BufferGeometry();
   g.setAttribute('position',new T.Float32BufferAttribute(pts,3));
   g.computeVertexNormals();
+  if (color === glass) {
+    // 用弧面的连续斜率平滑正背面的反光，保留倒角自身的硬边。
+    const {position,normal} = g.attributes;
+    const slope = new T.Vector3();
+    for (let i=0; i<position.count; i+=3) {
+      if (Math.abs(normal.getY(i)) > .001 || Math.abs(normal.getZ(i)) < .2) continue;
+      const side = Math.sign(normal.getZ(i));
+      for (let j=i; j<i+3; j++) {
+        slope.set(2*bend*position.getX(j)/(a*a),0,1).normalize().multiplyScalar(side);
+        normal.setXYZ(j,slope.x,0,slope.z);
+      }
+    }
+  }
   geo.dispose();
   const mesh=new T.Mesh(g,color===glass ? glass : new T.MeshStandardMaterial({
     color,roughness:.56,metalness:.18,flatShading:true}));

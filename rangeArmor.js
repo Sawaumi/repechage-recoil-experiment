@@ -1,4 +1,5 @@
 import { skirtAngles, poseFlap } from './skirtPose.js';
+import { updateVisor } from './visorDamage.js';
 import { armorLabels, resolveArmorDamage } from './armorDamage.js';
 import * as T from 'three';
 import { makePilot, unpack, poseJointGuard } from './pilotArmor.js';
@@ -53,6 +54,7 @@ function plateSlot(id, name) {
 
 export function equipArmor(d, collidables, durability) {
   if (d.kit) {
+    for (const p of d.kit.plates) p.visor?.dispose();
     for (const p of d.kit.plates) if (p.flashMats) for (const m of p.flashMats) m.dispose();
     for (const node of d.kit.nodes) node.group.removeFromParent();
     for (let i=collidables.length-1; i>=0; i--) {
@@ -169,6 +171,7 @@ export function flashPlates(plates) {
 export function updatePlateFlash(d, dt) {
   if (!d.kit) return;
   for (const p of d.kit.plates) {
+    if (p.visor) updateVisor(p.visor, dt);
     if (!p.flash) continue;
     p.flash *= Math.exp(-18 * dt);
     if (p.flash < 0.003) {
@@ -181,7 +184,7 @@ export function updatePlateFlash(d, dt) {
 }
 
 // ==== SECTION: 同一射线按距离结算至第一处素体，每片只计一次 ====
-export function resolvePlates(d, path, pen, baseArmorDmg, cfg, rules, staminaMult, onBreak) {
+export function resolvePlates(d, path, pen, baseArmorDmg, cfg, rules, staminaMult, onBreak, onResolved) {
   let hp = 1, stamina = 1, broken = false, armorDmg = 0;
   let state = path.plates.size ? 'PENETRATE' : 'NO_ARMOR';
   const names = [], hitPlates = [];
@@ -203,6 +206,7 @@ export function resolvePlates(d, path, pen, baseArmorDmg, cfg, rules, staminaMul
         onBreak(p,point);
       }
     }
+    onResolved?.(p, result.hitState);
     if (result.hitState==='BLOCKED') {
       state = 'BLOCKED';
       break;

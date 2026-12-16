@@ -631,6 +631,7 @@ export function initUi({
   fDecal.add(CONFIG.impact, 'decalTargetOpacity', 0.1, 1.0, 0.05).name('钢靶躯干不透明度').onChange(decals.refreshDecalTextures);
   fDecal.add(CONFIG.impact, 'decalTargetScorch', 0, 2.0, 0.05).name('钢靶躯干炭黑强度').onChange(decals.refreshDecalTextures);
   fDecal.add(CONFIG.impact, 'decalTargetScorchRadius', 0.4, 2.0, 0.05).name('钢靶躯干炭黑半径').onChange(decals.refreshDecalTextures);
+  fDecal.add(CONFIG.impact, 'visorCaliberMm', 3, 15, .5).name('面罩弹痕口径 (mm)');
   fDecal.add(CONFIG.impact, 'decalHeadSize', 0.04, 0.4, 0.01).name('钢靶头部尺寸 (m)');
   fDecal.add(CONFIG.impact, 'decalHeadOpacity', 0.1, 1.0, 0.05).name('钢靶头部不透明度').onChange(decals.refreshDecalTextures);
   fDecal.add(CONFIG.impact, 'decalHeadScorch', 0, 2.0, 0.05).name('钢靶头部炭黑强度').onChange(decals.refreshDecalTextures);
