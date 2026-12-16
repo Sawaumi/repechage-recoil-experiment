@@ -226,7 +226,7 @@ export function initAim({
     const tracerInfo = trails.spawnTracer(raycaster.ray.origin, raycaster.ray.direction, hit.point, aimState.adsT);
     const bulletInfo = !tracerInfo ? trails.spawnBullet(raycaster.ray.origin, raycaster.ray.direction, hit.point, aimState.adsT) : null;
     const trailInfo = trails.spawnBulletTrail(raycaster.ray.origin, raycaster.ray.direction, hit.point);
-    decals.spawnHole(hit.point, normal, hit.object);
+    decals.spawnHole(hit.point, normal, hit.object, hit.face);
 
     const ud = hit.object.userData;
     const surface = (ud && ud.surface) || 'wall';
@@ -293,7 +293,7 @@ export function initAim({
           : new THREE.Vector3(0, 1, 0);
         if (ricNormal.dot(_ricDir) > 0) ricNormal.negate();
 
-        decals.spawnHole(ricHit.point, ricNormal, ricHit.object);
+        decals.spawnHole(ricHit.point, ricNormal, ricHit.object, ricHit.face);
         const ricUd = ricHit.object.userData;
         const ricSurface = (ricUd && ricUd.surface) || 'wall';
         impacts.spawnImpactVfx(ricHit.point, ricNormal, _ricDir, ricSurface);

@@ -1,5 +1,7 @@
+import { gradedPlate } from './plateDamage.js';
 import { isVisorLens } from './visorDamage.js';
 import * as THREE from 'three';
+import { DecalGeometry } from 'three/addons/geometries/DecalGeometry.js';
 import { CONFIG } from './config.js';
 
 export function initDecals(ragdoll, world) {
@@ -245,7 +247,49 @@ export function initDecals(ragdoll, world) {
     holes.push(m);
   }
 
-  function spawnHole(point, normal, hitObj) {
+  // ==== SECTION: 甲片曲面投影与局部余热 ====
+  // 分级甲片的单点贴花在耐久结算后生成。通用池仅承载短暂余晖。
+  const glowOnly = new THREE.MeshBasicMaterial({visible:false});
+  const hotRed = new THREE.Color(0xff1905);
+  function projectPlate(m, hitObj, point, size) {
+    const glow = m.userData.glow;
+    const geo = new DecalGeometry(hitObj, point, m.rotation, new THREE.Vector3(size, size, .012));
+    geo.applyMatrix4(hitObj.matrixWorld.clone().invert());
+    m.geometry = glow.mesh.geometry = geo;
+    m.position.set(0, 0, 0);
+    m.quaternion.identity();
+    m.scale.setScalar(1);
+    hitObj.add(m);
+    glow.mesh.position.setScalar(0);
+    glow.mesh.scale.setScalar(1);
+    // 只缩放余晖的 UV，几何始终贴在甲面上。
+    if (glow.mesh.material.map === decalGlowTexture) {
+      const map = decalGlowTexture.clone();
+      map.center.set(.5, .5);
+      glow.mesh.material.map = map;
+    }
+    glow.anchor = hitObj.worldToLocal(point.clone());
+  }
+
+  function setGlowSize(glow, size) {
+    if (glow.anchor) glow.mesh.material.map.repeat.setScalar(1 / Math.min(size, 1));
+    else glow.mesh.scale.setScalar(size);
+  }
+
+  function collectHeat(plate, point, radius) {
+    let heat = 0;
+    for (const h of holes) {
+      const g = h.userData.glow;
+      if (!h.visible || !g.active || !g.metal || !g.anchor || h.parent.userData.armorPlate !== plate) continue;
+      const distance = h.parent.localToWorld(g.anchor.clone()).distanceTo(point);
+      if (distance >= radius) continue;
+      heat += (1 + g.heat) * (1 - g.age / g.duration) * (1 - distance / radius);
+      g.active = g.mesh.visible = false;
+    }
+    return Math.min(heat, 4);
+  }
+
+  function spawnHole(point, normal, hitObj, face) {
     if (isVisorLens(hitObj)) return;
     const m = holes[holeIndex++ % HOLE_MAX];
     const ud = hitObj && hitObj.userData ? hitObj.userData : null;
@@ -253,6 +297,15 @@ export function initDecals(ragdoll, world) {
     const mat = decalMats[surface] || (surface === 'flesh' ? decalMats.target : decalMats.wall);
     mat.opacity = getDecalSurfaceOpacity(surface);
     const baseSize = getDecalSurfaceSize(surface);
+    const glow = m.userData.glow;
+    if (m.geometry !== holeGeo) {
+      m.geometry.dispose();
+      m.geometry = glow.mesh.geometry = holeGeo;
+      glow.anchor = null;
+      glow.mesh.position.z = .001;
+      glow.mesh.material.map.repeat.setScalar(1);
+    }
+    glow.heat = 0;
 
     // 复用前先回到 scene 根节点，避免上次 attach 到缩放过的靶标后残留局部变换
     if (m.parent !== world.scene) world.scene.add(m);
@@ -264,7 +317,10 @@ export function initDecals(ragdoll, world) {
     m.scale.setScalar(baseSize * (0.85 + Math.random() * 0.33));
 
     // 命中余晖圆点（支持所有材质，颜色热→冷渐变与时长可调）
-    const glow = m.userData.glow;
+    const plate = ud?.armorPlate;
+    const group = gradedPlate(plate);
+    if (group) m.material = glowOnly;
+    if (plate) projectPlate(m, hitObj, point, m.scale.x);
     const surfaceGlowEnabled =
       surface === 'floor' ? CONFIG.impact.decalGlowFloor !== false :
       surface === 'wall' ? CONFIG.impact.decalGlowWall !== false :
@@ -272,15 +328,23 @@ export function initDecals(ragdoll, world) {
       surface === 'targetHead' ? CONFIG.impact.decalGlowHead !== false : true;
     const glowDurSec = THREE.MathUtils.clamp((CONFIG.impact.decalGlowDurationMs ?? 450) / 1000, 0, 3);
     if (CONFIG.impact.decalGlowEnabled && surfaceGlowEnabled && glowDurSec > 0.005) {
-      glow.active = true;
+      glow.active = false;
       glow.age = 0;
       glow.duration = glowDurSec;
+      const material = Array.isArray(hitObj?.material) ? hitObj.material[face?.materialIndex ?? 0] : hitObj?.material;
+      glow.metal = group ? group.startsWith('MAT_ALLOY') : plate && material?.metalness > 0 && !plate.name.includes('亚克力');
+      if (glow.metal) {
+        glow.heat = collectHeat(plate, point, baseSize * .35);
+        glow.duration += glow.heat * 1.15;
+      }
+      glow.active = true;
       glow.intensity = THREE.MathUtils.clamp(CONFIG.impact.decalGlowIntensity ?? 1.6, 0.1, 5);
       glow.baseScale = THREE.MathUtils.clamp(CONFIG.impact.decalGlowSize ?? 0.55, 0.1, 1.5);
       glow.startColor.set(CONFIG.impact.decalGlowColorStart || '#fff0a8');
       glow.endColor.set(CONFIG.impact.decalGlowColorEnd || '#ff3800');
+      glow.mesh.renderOrder = group ? 20 : 2;
       glow.mesh.visible = true;
-      glow.mesh.scale.setScalar(glow.baseScale);
+      setGlowSize(glow, glow.baseScale);
       glow.mesh.material.color.copy(glow.startColor).multiplyScalar(glow.intensity);
       glow.mesh.material.opacity = 1;
     } else {
@@ -289,7 +353,7 @@ export function initDecals(ragdoll, world) {
     }
 
     // 命中静态/移动靶标时附着到靶标网格，使移动靶弹孔（及余晖圆点）跟随移动
-    if (ud && ud.isTarget && hitObj) {
+    if (!plate && ud?.isTarget) {
       hitObj.updateMatrixWorld(true);
       m.updateMatrixWorld(true);
       hitObj.attach(m);
@@ -308,10 +372,13 @@ export function initDecals(ragdoll, world) {
         continue;
       }
       const k = 1 - t;
+      const heat = glow.heat;
+      const spread = 1 - Math.exp(-glow.age * 7);
       _decalGlowCurColor.lerpColors(glow.startColor, glow.endColor, Math.pow(t, 0.7));
+      if (heat) _decalGlowCurColor.lerp(hotRed, Math.min(1, heat) * spread);
       glow.mesh.material.color.copy(_decalGlowCurColor).multiplyScalar(glow.intensity);
-      glow.mesh.material.opacity = k * k;
-      glow.mesh.scale.setScalar(glow.baseScale * (0.45 + 0.55 * k));
+      glow.mesh.material.opacity = Math.pow(k, 2 / (1 + heat));
+      setGlowSize(glow, glow.baseScale * (0.45 + 0.55 * k + heat * .52 * spread));
     }
   }
 

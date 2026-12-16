@@ -1,4 +1,6 @@
 import { skirtAngles, poseFlap } from './skirtPose.js';
+import { disposePlateDamage } from './plateDamage.js';
+import { groups } from './armorTextures.js';
 import { updateVisor } from './visorDamage.js';
 import { armorLabels, resolveArmorDamage } from './armorDamage.js';
 import * as T from 'three';
@@ -54,7 +56,10 @@ function plateSlot(id, name) {
 
 export function equipArmor(d, collidables, durability) {
   if (d.kit) {
-    for (const p of d.kit.plates) p.visor?.dispose();
+    for (const p of d.kit.plates) {
+      p.visor?.dispose();
+      disposePlateDamage(p);
+    }
     for (const p of d.kit.plates) if (p.flashMats) for (const m of p.flashMats) m.dispose();
     for (const node of d.kit.nodes) node.group.removeFromParent();
     for (let i=collidables.length-1; i>=0; i--) {
@@ -73,7 +78,8 @@ export function equipArmor(d, collidables, durability) {
     const hb = d.hitboxes.find(h => h.spec.id === id);
     if (grade && !states.has(owner)) {
       const max = durability(plateSlot(id, owner.name), grade);
-      states.set(owner, {id, name:owner.name, grade, fixed, hp:max, max, flash:0, meshes:[]});
+      states.set(owner, {id, name:owner.name, grade, fixed, hp:max, max, flash:0, meshes:[],
+        stage:'INTACT', materialGroup:owner.name==='亚克力面罩' ? null : groups[grade]});
     }
     const plate = states.get(owner);
     const group = new T.Group();

@@ -1,4 +1,5 @@
 import { brokenVisor, markVisor, isVisorLens } from './visorDamage.js';
+import { markPlate } from './plateDamage.js';
 import { splitArmor } from './armorFragments.js';
 import { incidenceMultiplier, incidencePen, incidenceArmorDamage, rulesFromConfig, traceArmor } from './armorDamage.js';
 import { armorNames, drawArmor, equipArmor, syncPlates, refreshPlates, resolvePlates, flashPlates, updatePlateFlash } from './rangeArmor.js';
@@ -301,7 +302,9 @@ export function initRagdoll(world, steel) {
     for (const source of sources) {
       // 只复制外观，不复制射线标记、调试线框或弹孔池对象。
       const item = new THREE.Mesh(source.geometry, source.userData.origMaterial || source.material);
-      const visor = source.userData.armorPlate?.visor;
+      const owner = source.userData.armorPlate;
+      for (const mark of owner?.marks || []) if (mark.parent===source) item.add(mark.clone());
+      const visor = owner?.visor;
       if (visor && isVisorLens(source)) item.add(visor.overlay.clone());
       source.matrixWorld.decompose(item.position, item.quaternion, item.scale);
       mesh.add(item);
@@ -378,7 +381,10 @@ export function initRagdoll(world, steel) {
 
   function removeFragment(f) {
     f.mesh.removeFromParent();
-    if (f.ownsGeometry) f.mesh.geometry.dispose();
+    if (f.ownsGeometry) {
+      f.mesh.geometry.dispose();
+      for (const child of f.mesh.children) if (child.userData.cutMark) child.geometry.dispose();
+    }
   }
 
   function updateDummyBreaks(d, dt) {
@@ -1565,8 +1571,11 @@ export function initRagdoll(world, steel) {
     const { hp: effHpMult, stamina: effStamMult, broken: isArmorBreak, label, hitPlates, state: hitState, armorDmg, lastPlate } = resolvePlates(
       dummyEntry, path, pen, baseArmorDmg, dCfg, rules, armorStaminaMult, p => brokenPlates.add(p),
       (plate, state) => {
-        if (plate.name !== '亚克力面罩') return;
         const contact = intersections.find(h => h.object.userData.armorPlate === plate);
+        if (plate.name !== '亚克力面罩') {
+          markPlate(plate,contact);
+          return;
+        }
         if (isVisorLens(contact?.object)) {
           markVisor(plate, contact, rayDir, deflected && contact === firstHit ? 'RICOCHET' : state, CONFIG.impact.visorCaliberMm);
         }
