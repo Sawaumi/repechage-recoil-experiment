@@ -263,7 +263,7 @@ const DEFAULT_CONFIG = {
     ricochetVolume: 0.5, // 大角度跳弹音效音量 0-2
     impactDistanceDelay: true, // 弹着声速延迟开关
     hitComboPitch: true, // 连中音高递增开关
-    killConfirmEnabled: true, // 击杀确认音开关
+    killConfirmEnabled: false, // 击杀确认音开关
     killConfirmVolume: 0.9, // 击杀确认音量 0-1.5
     stunSoundEnabled: true, // 假人击晕音开关
     stunSoundVolume: 0.85, // 假人击晕音量 0-1.5
@@ -813,8 +813,7 @@ function buildFactoryPresets() {
           "impactConcreteVol1": 1,
           "impactConcreteVol2": 1,
           "impactConcreteVol3": 1,
-          "ricochetVolume": 1,
-          "killConfirmEnabled": false
+          "ricochetVolume": 1
         },
         "impact": {
           "particleScale": 1,
@@ -1234,8 +1233,7 @@ function buildFactoryPresets() {
           "impactConcreteVol1": 1,
           "impactConcreteVol2": 1,
           "impactConcreteVol3": 1,
-          "ricochetVolume": 1,
-          "killConfirmEnabled": false
+          "ricochetVolume": 1
         },
         "impact": {
           "particleScale": 1,
@@ -1650,8 +1648,7 @@ function buildFactoryPresets() {
           "impactConcreteVol1": 1,
           "impactConcreteVol2": 1,
           "impactConcreteVol3": 1,
-          "ricochetVolume": 1,
-          "killConfirmEnabled": false
+          "ricochetVolume": 1
         },
         "impact": {
           "particleScale": 1,
@@ -2036,8 +2033,7 @@ function buildFactoryPresets() {
           "impactConcreteVol1": 1,
           "impactConcreteVol2": 1,
           "impactConcreteVol3": 1,
-          "ricochetVolume": 1,
-          "killConfirmEnabled": false
+          "ricochetVolume": 1
         },
         "impact": {
           "particleScale": 1,
@@ -2452,8 +2448,7 @@ function buildFactoryPresets() {
           "impactConcreteVol1": 1,
           "impactConcreteVol2": 1,
           "impactConcreteVol3": 1,
-          "ricochetVolume": 1,
-          "killConfirmEnabled": false
+          "ricochetVolume": 1
         },
         "impact": {
           "particleScale": 1,
