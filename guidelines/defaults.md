@@ -629,7 +629,7 @@ AR (JE) 的出厂默认（`DEFAULT_CONFIG`）：
     "dummyStaminaRegenRate": 125
   },
   "ui": {
-    "deliveryMode": false,
+    "deliveryMode": true,
     "dummyHudStyle": "minimal",
     "panelSide": "left",
     "debugCorner": "bottom-left"

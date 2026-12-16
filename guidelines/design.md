@@ -598,7 +598,7 @@ raycaster.setFromCamera(rayTarget, camera)
 
 | 参数 | 名称 | 取值 |
 | :--- | :--- | :--- |
-| `deliveryMode` | 交付模式 (Delivery) | `true` / `false`（默认 `false`；开启后隐藏屏幕调试 UI 与全部其它调参项，仅保留本开关与必要提示） |
+| `deliveryMode` | 交付模式 (Delivery) | `true` / `false`（默认 `true`；开启后隐藏屏幕调试 UI 与全部其它调参项，仅保留右上角退出按钮与必要提示） |
 | `preset` | 手感预设 (Preset) | `AK (CS)` / `AR (COD)` / `AR (JE)` / `SMG (TTF2)` / `SMG (DL)` / `SG (DL)` |
 
 - 下拉切换立即保存当前预设并加载目标预设（见 2.3）。

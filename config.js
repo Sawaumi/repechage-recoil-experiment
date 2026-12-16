@@ -579,7 +579,7 @@ const DEFAULT_CONFIG = {
     dummyStaminaRegenRate: 125 // 体力恢复速率 (/s)
   },
   ui: {
-    deliveryMode: false, // 交付模式：隐藏调试 UI 与调参面板（仅保留本开关）
+    deliveryMode: true, // 交付模式：隐藏调试 UI 与调参面板（仅保留本开关）
     dummyHudStyle: "minimal", // 假人 UI 风格: 'minimal' | 'card' | 'legacy'
     panelSide: "left", // 调参面板位置: 'right' | 'left'
     debugCorner: "bottom-left" // Debug 信息位置: 'bottom-left' | 'bottom-right' | 'top-left' | 'top-right'
