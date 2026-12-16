@@ -245,7 +245,7 @@ const DEFAULT_CONFIG = {
     boltFoleyDelayMs: 14, // 枪机 Foley 延迟 (ms)
     hitEnabled: false, // 普通命中音开关
     hitVolume: 0.45, // 普通命中音音量倍率 0-1.5
-    headshotEnabled: false, // 爆头音开关
+    headshotEnabled: true, // 爆头音开关
     headshotVolume: 1, // 爆头音音量倍率 0-1.5
     surfaceImpactEnabled: true, // 表面材质弹着音开关
     surfaceImpactVolume: 1, // 材质弹着总音量倍率 0-2
@@ -260,10 +260,10 @@ const DEFAULT_CONFIG = {
     impactConcreteVol1: 0.95, // 混凝土音效 #1 音量 0-2
     impactConcreteVol2: 0.8, // 混凝土音效 #2 音量 0-2
     impactConcreteVol3: 0, // 混凝土音效 #3 音量 0-2
-    ricochetVolume: 0.55, // 大角度跳弹音效音量 0-2
+    ricochetVolume: 0.5, // 大角度跳弹音效音量 0-2
     impactDistanceDelay: true, // 弹着声速延迟开关
     hitComboPitch: true, // 连中音高递增开关
-    killConfirmEnabled: true, // 击杀确认音开关
+    killConfirmEnabled: false, // 击杀确认音开关
     killConfirmVolume: 0.9, // 击杀确认音量 0-1.5
     stunSoundEnabled: true, // 假人击晕音开关
     stunSoundVolume: 0.85, // 假人击晕音量 0-1.5
@@ -579,7 +579,7 @@ const DEFAULT_CONFIG = {
     dummyStaminaRegenRate: 125 // 体力恢复速率 (/s)
   },
   ui: {
-    deliveryMode: true, // 交付模式：隐藏调试 UI 与调参面板（仅保留本开关）
+    deliveryMode: false, // 交付模式：隐藏调试 UI 与调参面板（仅保留本开关）
     dummyHudStyle: "minimal", // 假人 UI 风格: 'minimal' | 'card' | 'legacy'
     panelSide: "left", // 调参面板位置: 'right' | 'left'
     debugCorner: "bottom-left" // Debug 信息位置: 'bottom-left' | 'bottom-right' | 'top-left' | 'top-right'
@@ -805,14 +805,14 @@ function buildFactoryPresets() {
           "boltFoleyDelayMs": 24,
           "hitEnabled": true,
           "hitVolume": 1,
-          "headshotEnabled": true,
           "surfaceImpactVolume": 0.85,
           "impactMetalVolume": 1,
           "impactMetalRing": 0.65,
           "impactConcreteVolume": 1,
           "impactConcreteVol1": 1,
           "impactConcreteVol2": 1,
-          "impactConcreteVol3": 1
+          "impactConcreteVol3": 1,
+          "ricochetVolume": 1
         },
         "impact": {
           "particleScale": 1,
@@ -1224,14 +1224,14 @@ function buildFactoryPresets() {
           "boltFoleyDelayMs": 24,
           "hitEnabled": true,
           "hitVolume": 1,
-          "headshotEnabled": true,
           "surfaceImpactVolume": 0.85,
           "impactMetalVolume": 1,
           "impactMetalRing": 0.65,
           "impactConcreteVolume": 1,
           "impactConcreteVol1": 1,
           "impactConcreteVol2": 1,
-          "impactConcreteVol3": 1
+          "impactConcreteVol3": 1,
+          "ricochetVolume": 1
         },
         "impact": {
           "particleScale": 1,
@@ -1638,14 +1638,14 @@ function buildFactoryPresets() {
           "boltFoleyDelayMs": 24,
           "hitEnabled": true,
           "hitVolume": 1,
-          "headshotEnabled": true,
           "surfaceImpactVolume": 0.85,
           "impactMetalVolume": 1,
           "impactMetalRing": 0.65,
           "impactConcreteVolume": 1,
           "impactConcreteVol1": 1,
           "impactConcreteVol2": 1,
-          "impactConcreteVol3": 1
+          "impactConcreteVol3": 1,
+          "ricochetVolume": 1
         },
         "impact": {
           "particleScale": 1,
@@ -2022,14 +2022,14 @@ function buildFactoryPresets() {
           "boltFoleyDelayMs": 24,
           "hitEnabled": true,
           "hitVolume": 1,
-          "headshotEnabled": true,
           "surfaceImpactVolume": 0.85,
           "impactMetalVolume": 1,
           "impactMetalRing": 0.65,
           "impactConcreteVolume": 1,
           "impactConcreteVol1": 1,
           "impactConcreteVol2": 1,
-          "impactConcreteVol3": 1
+          "impactConcreteVol3": 1,
+          "ricochetVolume": 1
         },
         "impact": {
           "particleScale": 1,
@@ -2436,14 +2436,14 @@ function buildFactoryPresets() {
           "boltFoleyDelayMs": 24,
           "hitEnabled": true,
           "hitVolume": 1,
-          "headshotEnabled": true,
           "surfaceImpactVolume": 0.85,
           "impactMetalVolume": 1,
           "impactMetalRing": 0.65,
           "impactConcreteVolume": 1,
           "impactConcreteVol1": 1,
           "impactConcreteVol2": 1,
-          "impactConcreteVol3": 1
+          "impactConcreteVol3": 1,
+          "ricochetVolume": 1
         },
         "impact": {
           "particleScale": 1,
