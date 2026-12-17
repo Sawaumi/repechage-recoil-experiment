@@ -85,7 +85,7 @@ export function initRagdoll(world, steel) {
 
   function armorStaminaMult(level, pen) {
     if (!level) return 1;
-    const grade = THREE.MathUtils.clamp(Math.round(level), 1, 5);
+    const grade = THREE.MathUtils.clamp(Math.floor(level), 1, 5);
     const red = CONFIG.dummy['dummyArmor'+grade+'StamRed'] ?? [0,.10,.15,.25,.25,.25][grade];
     return 1 - THREE.MathUtils.clamp(red,0,1)*THREE.MathUtils.clamp(1-(pen-level)*.25,.35,1);
   }
@@ -127,7 +127,7 @@ export function initRagdoll(world, steel) {
   function getDummyZoneMaxArmorDurability(slot, armorLv) {
     if (armorLv <= 0) return 0;
     const d = CONFIG.dummy || DEFAULT_CONFIG.dummy;
-    const lvKey = 'lv' + THREE.MathUtils.clamp(Math.round(armorLv), 1, 5);
+    const lvKey = 'lv' + THREE.MathUtils.clamp(Math.floor(armorLv), 1, 5);
     const table = d.dummyArmorDurability?.[lvKey] || DEFAULT_CONFIG.dummy.dummyArmorDurability[lvKey];
     return Math.max(1, table?.[slot] ?? table?.upperBody ?? 100);
   }
@@ -1428,7 +1428,7 @@ export function initRagdoll(world, steel) {
     for (const dot of d.barEl.dots) {
       const z = dot.dataset.z;
       const lv = getDummyArmorLevel(z, d);
-      dot.className = 'dummy-armor-dot' + (lv > 0 ? ` lv${lv}` : '');
+      dot.className = 'dummy-armor-dot' + (lv > 0 ? ` lv${Math.floor(lv)}` : '');
       if (lv > 0 && durEnabled && d.armorMaxDurability && d.armorMaxDurability[z] > 0) {
         const ratio = THREE.MathUtils.clamp((d.armorDurability[z] ?? 0) / d.armorMaxDurability[z], 0, 1);
         dot.style.opacity = (0.35 + 0.65 * ratio).toFixed(2);
@@ -1637,7 +1637,7 @@ export function initRagdoll(world, steel) {
     const { maxHp } = getDummyMaxStats();
     const bars = [];
     if (lastPlate && armorDmg > 0) {
-      bars.push({ cls: `lv${lastPlate.grade}`, pct: THREE.MathUtils.clamp((lastPlate.hp / Math.max(1, lastPlate.max)) * 100, 0, 100) });
+      bars.push({ cls: `lv${Math.floor(lastPlate.grade)}`, pct: THREE.MathUtils.clamp((lastPlate.hp / Math.max(1, lastPlate.max)) * 100, 0, 100) });
     }
     if (finalHpDmg > 0) {
       bars.push({ cls: 'hp', pct: THREE.MathUtils.clamp((dummyEntry.hp / maxHp) * 100, 0, 100) });
@@ -1661,7 +1661,7 @@ export function initRagdoll(world, steel) {
       el.hcDmg.textContent = dmgParts.join(' ');
       if (lastPlate) {
         el.hcArmorTrack.style.display = 'block';
-        el.hcArmorFill.className = `dummy-sub-fill lv${lastPlate.grade}`;
+        el.hcArmorFill.className = `dummy-sub-fill lv${Math.floor(lastPlate.grade)}`;
         el.hcArmorFill.style.width = (100 * THREE.MathUtils.clamp(lastPlate.hp / Math.max(1, lastPlate.max), 0, 1)) + '%';
       } else {
         el.hcArmorTrack.style.display = 'none';

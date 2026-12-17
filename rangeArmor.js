@@ -79,7 +79,7 @@ export function equipArmor(d, collidables, durability) {
     if (grade && !states.has(owner)) {
       const max = durability(plateSlot(id, owner.name), grade);
       states.set(owner, {id, name:owner.name, grade, fixed, hp:max, max, flash:0, meshes:[],
-        stage:'INTACT', materialGroup:owner.name==='亚克力面罩' ? null : groups[grade]});
+        stage:'INTACT', materialGroup:owner.name==='亚克力面罩' ? null : groups[Math.floor(grade)]});
     }
     const plate = states.get(owner);
     const group = new T.Group();

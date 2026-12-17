@@ -147,6 +147,7 @@ export function makePilot(cfg) {
   function layer(parent,name,grade,fn,outer=false,dir=[0,0,1]) {
     const group=new T.Group();
     group.name=name;
+    if(suit && outer && grade===4) grade=4.5;
     group.userData={grade,outer,dir:new T.Vector3(...dir),base:new T.Vector3()};
     plates.push(group);
     parent.add(group);

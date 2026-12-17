@@ -9,7 +9,7 @@ import { groups, damageStage, markMaterial, markScale, wearMap } from './armorTe
  * rotation:number, scale:number, isPermanent:boolean}} DecalConfig */
 const limit=16;
 export function gradedPlate(plate) {
-  return plate && plate.name!=='亚克力面罩' && groups[plate.grade];
+  return plate && plate.name!=='亚克力面罩' && groups[Math.floor(plate.grade)];
 }
 
 // ==== SECTION: 独立甲片的整面 UV 与材质 ====

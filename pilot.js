@@ -49,7 +49,7 @@ function label(item){
  const {cfg,cell}=item;
  cell.querySelector('b').textContent=item.title.trim()||item.name;
  const values=[...Object.keys(slots).slice(1),...Object.keys(pairs).flatMap(k=>[k+'L',k+'R'])].map(k=>cfg[k]);
- const body=cfg.suit?5:new Set(values).size===1?values[0]:'MIX';
+ const body=cfg.suit?4.5:new Set(values).size===1?values[0]:'MIX';
  cell.querySelector('span').textContent='HEAD '+(cfg.suit?5:cfg.helmet)+' / BODY '+body+(cfg.mask?' + MASK':'');
 }
 function select(i){
@@ -73,7 +73,7 @@ function editor(){
      '<option value="'+i+'" '+(i===c[key]?'selected':'')+'>'+name+'</option>').join('')+'</select>';
  }
  let html='<small>0'+solo+'　装备编辑</small>'+toggle('suit','5 级防爆套装')+toggle('mask','1 级贴脸面具')+'<hr>';
- if(c.suit)html+='整套穿戴 · 5 级盔<br>4 级金属板 ＋ 3 级亚克力<br>身体外 4 级 / 内 3 级';
+ if(c.suit)html+='整套穿戴 · 5 级盔<br>4.5 级金属板 ＋ 3 级亚克力<br>身体外 4.5 级 / 内 3 级';
  else{
    html+=toggle('liner','1 级基层护甲');
    for(const [k,title] of Object.entries(slots)){
@@ -120,7 +120,7 @@ function refresh(){
      plate.visible=(mode!=='liner'||!!data.fixed)&&!(data.grade===0&&['armor','base','grade'].includes(mode))
        &&!hidden.has(owner.name)&&!(hidden.has('头盔')&&plate.name.includes('面罩'))
        &&!(data.outer&&['inner','base'].includes(mode));
-     plate.traverse(m=>{if(m.isMesh)m.material=mode==='grade'?gradeMats[data.grade]:m.userData.original});
+     plate.traverse(m=>{if(m.isMesh)m.material=mode==='grade'?gradeMats[Math.floor(data.grade)]:m.userData.original});
    }
  }
  $('#undo').disabled=!removals.length;
