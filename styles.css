@@ -418,3 +418,13 @@ body.delivery-mode .lil-gui.root {
   outline: 1px solid rgba(110, 185, 255, .7);
   outline-offset: -1px;
 }
+
+/* ==== SECTION: 实战生命与来火方位 ==== */
+#combat, #incoming, #combat-message {position:fixed;pointer-events:none;z-index:13}
+#combat {left:16px;top:16px;display:flex;align-items:center;gap:9px;padding:10px 15px;background:#0a141edb;border-left:3px solid #7de0cf;font:600 12px system-ui;color:#bbe0e6;letter-spacing:.07em}
+#combat strong,#combat b {font:700 21px ui-monospace,monospace;color:white}
+#combat em {font-style:normal;color:#7de0cf}
+#combat i {width:100px;height:6px;background:linear-gradient(90deg,#7de0cf var(--health),#394756 var(--health))}
+#incoming {inset:0;opacity:0;background:radial-gradient(ellipse,transparent 45%,#c42a13a8);transition:opacity .08s}
+#incoming::before {content:"";position:absolute;left:50%;top:50%;width:165px;height:165px;border-radius:50%;background:conic-gradient(from -24deg,transparent,#ff5e3c 24deg,transparent 48deg);mask:radial-gradient(closest-side,transparent 90%,black 92%);transform:translate(-50%,-50%) rotate(var(--bearing,0rad))}
+#combat-message {top:35%;left:50%;transform:translateX(-50%);background:#160d11df;padding:14px 28px;color:white;border-top:2px solid #ff754d;letter-spacing:.12em}

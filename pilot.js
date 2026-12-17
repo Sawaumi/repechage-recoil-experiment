@@ -168,10 +168,10 @@ function setAngle(n){
 function setupCamera(w,h,model){
  const explode=view.value==='explode',active=motion.value!=='stand';
  const tilt=$('#tilt').classList.contains('on')?Math.PI/6:0;
- const scale=Math.min(w/(explode?1960:detail?720:active?1450:1010),h/(explode?2350:detail?655:1820));
+ const scale=Math.min(w/(explode?1960:detail?720:active?1450:1010),h/(explode?2550:detail?710:1970));
  camera.left=-(camera.right=w/scale/2);
  camera.bottom=-(camera.top=h/scale/2);
- const center=explode?930:detail?model.userData.parts.head.position.y-145:850;
+ const center=explode?1000:detail?model.userData.parts.head.position.y*model.scale.y-155:918;
  camera.rotation.x=-tilt;
  camera.position.set(0,center+4000*Math.sin(tilt),4000*Math.cos(tilt));
  camera.updateProjectionMatrix();camera.updateMatrixWorld();

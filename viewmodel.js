@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { CONFIG } from './config.js';
 
-export function initViewmodel(world, ragdoll) {
+export function initViewmodel(world) {
   /* =====================================================================
      4. GLB 枪模与全息瞄具
      ===================================================================== */
@@ -206,15 +206,6 @@ export function initViewmodel(world, ragdoll) {
 
   /* ---------------- 加载 GLB 枪模（不阻塞启动） ---------------- */
   const gltfLoader = new GLTFLoader();
-  // 非阻塞预加载 Xbot.glb，供 Dummy 面板「使用 Xbot GLB 模型」开关随时切换
-  gltfLoader.load(
-    'Xbot.glb',
-    (gltf) => {
-      ragdoll.setXbotModel(gltf.scene);
-    },
-    undefined,
-    () => { /* 加载失败时自动维持自建程序化战术假人 */ }
-  );
   let gunModel = null;
   const loadStatusEl = document.getElementById('load-status');
 

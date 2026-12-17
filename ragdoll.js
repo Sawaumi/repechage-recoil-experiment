@@ -1,3 +1,5 @@
+import { baseScale, shoulderY, elbowY, forearm } from './rig.js';
+import { blocks } from './arena.js';
 import { brokenVisor, markVisor, isVisorLens } from './visorDamage.js';
 import { markPlate } from './plateDamage.js';
 import { splitArmor } from './armorFragments.js';
@@ -6,7 +8,6 @@ import { armorNames, drawArmor, equipArmor, syncPlates, refreshPlates, resolvePl
 import * as THREE from 'three';
 import * as CANNON from 'cannon-es';
 import { buildDummyPartVisuals, createDummyShadows } from './dummyModel.js';
-import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { CONFIG, DEFAULT_CONFIG } from './config.js';
 import { clearDummyPool, setDummyStance, captureRiseStance, updateRiseSupports, recordImpact,
   checkKnockdown, swingDuration, dummyRecoilEnvelope, updateDummyBalance,
@@ -31,9 +32,52 @@ export function initRagdoll(world, steel) {
   cannonGroundBody.quaternion.setFromEuler(-Math.PI / 2, 0, 0);
   cannonWorld.addBody(cannonGroundBody);
 
+  for (const {x,z,w,h,d} of blocks) {
+    cannonWorld.addBody(new CANNON.Body({
+      mass:0, position:new CANNON.Vec3(x,h/2,z),
+      shape:new CANNON.Box(new CANNON.Vec3(w/2,h/2,d/2)),
+      collisionFilterGroup:1, collisionFilterMask:2
+    }));
+  }
+
+  // ==== SECTION: 持枪动作与物理接管 ====
+  function setDriven(d, driven) {
+    if (!!d.driven === driven) return;
+    d.driven = driven;
+    for (const p of d.partList) {
+      if (d.destroyed.has(p.name)) continue;
+      const b = p.body;
+      b.type = driven ? CANNON.Body.KINEMATIC : CANNON.Body.DYNAMIC;
+      b.velocity.set(driven ? 0 : d.motion?.vx || 0, 0, driven ? 0 : d.motion?.vz || 0);
+      b.angularVelocity.setZero();
+      b.force.setZero();
+      b.torque.setZero();
+      b.updateSolveMassProperties();
+      b.wakeUp();
+    }
+  }
+
+  function dropRifle(a) {
+    const body = new CANNON.Body({
+      mass:3.2, shape:new CANNON.Box(new CANNON.Vec3(.035*a.scale,.08*a.scale,.39*a.scale)),
+      collisionFilterGroup:2, collisionFilterMask:1, angularDamping:.38
+    });
+    body.quaternion.copy(a.gun.quaternion);
+    body.position.copy(new THREE.Vector3(0,0,.39*a.scale).applyQuaternion(a.gun.quaternion).add(a.gun.position));
+    body.velocity.set(a.vx,.35,a.vz);
+    body.angularVelocity.set(-2,1,5);
+    cannonWorld.addBody(body);
+    return {
+      sync(){
+        a.gun.quaternion.copy(body.quaternion);
+        a.gun.position.set(0,0,-.39*a.scale).applyQuaternion(a.gun.quaternion).add(body.position);
+      },
+      remove(){ cannonWorld.removeBody(body); }
+    };
+  }
+
   const dummies = [];
   const dummyBarsLayer = document.getElementById('dummy-bars-layer');
-  let xbotBaseScene = null;
 
   const dummyInvisibleHitMat = new THREE.MeshBasicMaterial({
     transparent: true,
@@ -90,24 +134,24 @@ export function initRagdoll(world, steel) {
     return 1 - THREE.MathUtils.clamp(red,0,1)*THREE.MathUtils.clamp(1-(pen-level)*.25,.35,1);
   }
 
-  // 分区与 Xbot 骨骼胶囊。程序化模型直接取各分区的闭合网格。
+  // 直接使用各分区的闭合网格。
   const DUMMY_HITBOX_SPECS = [
-    { id: 'head',      part: 'head',      zone: 'head',      r: 0.10,  len: 0.04,  sx: 1.0,  sy: 1.0, sz: 1.05, boneA: 'mixamorigHead',          boneB: 'mixamorigHeadTop_End',    boneExt: 0.12 },
-    { id: 'neck',      part: 'torso',     zone: 'neck',      r: 0.046, len: 0.010, sx: 1.0,  sy: 1.0, sz: 1.0,  boneA: 'mixamorigNeck',          boneB: 'mixamorigHead',           boneExt: 0.0 },
-    { id: 'torso',     part: 'torso',     zone: 'upperBody', r: 0.15,  len: 0.13,  sx: 1.12, sy: 1.0, sz: 0.72, boneA: 'mixamorigSpine1',        boneB: 'mixamorigSpine2',         boneExt: 0.04 },
-    { id: 'pelvis',    part: 'pelvis',    zone: 'lowerBody', r: 0.16,  len: 0.07, sx: 1.05, sy: 1.0, sz: 0.78, boneA: 'mixamorigHips',          boneB: 'mixamorigSpine1',         boneExt: 0.0 },
-    { id: 'upperArmL', part: 'upperArmL', zone: 'upperLimb', r: 0.07,  len: 0.18, sx: 1.0,  sy: 1.0, sz: 1.0,  boneA: 'mixamorigRightArm',      boneB: 'mixamorigRightForeArm',   boneExt: 0.0 },
-    { id: 'lowerArmL', part: 'lowerArmL', zone: 'upperLimb', r: 0.062, len: 0.17, sx: 1.0,  sy: 1.0, sz: 1.0,  boneA: 'mixamorigRightForeArm',  boneB: 'mixamorigRightHand',      boneExt: 0.0 },
-    { id: 'handL',     part: 'handL', zone: 'upperLimb', r: 0.065, len: 0.06, sx: 1.0,  sy: 1.0, sz: 1.0,  boneA: 'mixamorigRightHand',     boneB: 'mixamorigRightHandMiddle1', boneExt: 0.07 },
-    { id: 'upperArmR', part: 'upperArmR', zone: 'upperLimb', r: 0.07,  len: 0.18, sx: 1.0,  sy: 1.0, sz: 1.0,  boneA: 'mixamorigLeftArm',       boneB: 'mixamorigLeftForeArm',    boneExt: 0.0 },
-    { id: 'lowerArmR', part: 'lowerArmR', zone: 'upperLimb', r: 0.062, len: 0.17, sx: 1.0,  sy: 1.0, sz: 1.0,  boneA: 'mixamorigLeftForeArm',   boneB: 'mixamorigLeftHand',       boneExt: 0.0 },
-    { id: 'handR',     part: 'handR', zone: 'upperLimb', r: 0.065, len: 0.06, sx: 1.0,  sy: 1.0, sz: 1.0,  boneA: 'mixamorigLeftHand',      boneB: 'mixamorigLeftHandMiddle1', boneExt: 0.07 },
-    { id: 'upperLegL', part: 'upperLegL', zone: 'lowerLimb', r: 0.092, len: 0.27, sx: 1.0,  sy: 1.0, sz: 1.0,  boneA: 'mixamorigRightUpLeg',    boneB: 'mixamorigRightLeg',       boneExt: 0.0 },
-    { id: 'lowerLegL', part: 'lowerLegL', zone: 'lowerLimb', r: 0.078, len: 0.25, sx: 1.0,  sy: 1.0, sz: 1.0,  boneA: 'mixamorigRightLeg',      boneB: 'mixamorigRightFoot',      boneExt: 0.0 },
-    { id: 'footL',     part: 'footL', zone: 'lowerLimb', r: 0.068, len: 0.11, sx: 1.0,  sy: 1.0, sz: 1.0,  boneA: 'mixamorigRightFoot',     boneB: 'mixamorigRightToeBase',   boneExt: 0.06 },
-    { id: 'upperLegR', part: 'upperLegR', zone: 'lowerLimb', r: 0.092, len: 0.27, sx: 1.0,  sy: 1.0, sz: 1.0,  boneA: 'mixamorigLeftUpLeg',     boneB: 'mixamorigLeftLeg',        boneExt: 0.0 },
-    { id: 'lowerLegR', part: 'lowerLegR', zone: 'lowerLimb', r: 0.078, len: 0.25, sx: 1.0,  sy: 1.0, sz: 1.0,  boneA: 'mixamorigLeftLeg',       boneB: 'mixamorigLeftFoot',       boneExt: 0.0 },
-    { id: 'footR',     part: 'footR', zone: 'lowerLimb', r: 0.068, len: 0.11, sx: 1.0,  sy: 1.0, sz: 1.0,  boneA: 'mixamorigLeftFoot',      boneB: 'mixamorigLeftToeBase',    boneExt: 0.06 }
+    { id: 'head',      part: 'head',      zone: 'head' },
+    { id: 'neck',      part: 'torso',     zone: 'neck' },
+    { id: 'torso',     part: 'torso',     zone: 'upperBody' },
+    { id: 'pelvis',    part: 'pelvis',    zone: 'lowerBody' },
+    { id: 'upperArmL', part: 'upperArmL', zone: 'upperLimb' },
+    { id: 'lowerArmL', part: 'lowerArmL', zone: 'upperLimb' },
+    { id: 'handL',     part: 'handL', zone: 'upperLimb' },
+    { id: 'upperArmR', part: 'upperArmR', zone: 'upperLimb' },
+    { id: 'lowerArmR', part: 'lowerArmR', zone: 'upperLimb' },
+    { id: 'handR',     part: 'handR', zone: 'upperLimb' },
+    { id: 'upperLegL', part: 'upperLegL', zone: 'lowerLimb' },
+    { id: 'lowerLegL', part: 'lowerLegL', zone: 'lowerLimb' },
+    { id: 'footL',     part: 'footL', zone: 'lowerLimb' },
+    { id: 'upperLegR', part: 'upperLegR', zone: 'lowerLimb' },
+    { id: 'lowerLegR', part: 'lowerLegR', zone: 'lowerLimb' },
+    { id: 'footR',     part: 'footR', zone: 'lowerLimb' }
   ];
 
   const dummyJointDarkMat = new THREE.MeshStandardMaterial({
@@ -188,8 +232,6 @@ export function initRagdoll(world, steel) {
       if (joint.cut) cannonWorld.addConstraint(joint.constraint);
       joint.cut = false;
     }
-    for (const item of d.xbotBoneOrder || []) item.bone.position.copy(item.restPosition);
-    if (d.skins) updateDummySkinCuts(d);
     d.bleeds = 0;
     d.neckFatal = false;
     d.limbTransferred = { armL: 0, armR: 0, legL: 0, legR: 0 };
@@ -209,73 +251,18 @@ export function initRagdoll(world, steel) {
     }
   }
 
-  // ==== SECTION: 断开近端关节与 Xbot 蒙皮分离 ====
-  // 按各顶点权重最大的骨骼分组，去掉跨断面的三角形及跨组权重。原始几何体由三个假人共享。
-  function updateDummySkinCuts(d) {
-    if (!d.skins) return;
-    d.skinDirty = d.destroyed.size > 0 && !CONFIG.dummy.dummyUseGlbModel;
-    if (d.skinDirty) return;
-    const roots = new Set(d.xbotBoneOrder.filter(item => d.parts[item.partName].joint?.cut).map(item => item.bone));
-    const hidden = new Set();
-    for (const hb of d.hitboxes) {
-      if (!hb.boneA) continue;
-      if (d.removed.has(hb.spec.id)) {
-        if (hb.spec.id === 'neck') hidden.add(hb.boneA);
-        else hb.boneA.traverse(bone => hidden.add(bone));
-      }
-      if (hb.part.split) hidden.add(hb.boneA);
-    }
-    for (const { mesh, original } of d.skins) {
-      if (mesh.geometry !== original) mesh.geometry.dispose();
-      mesh.geometry = original;
-      if (!roots.size && !hidden.size) continue;
-      const groups = mesh.skeleton.bones.map(bone => {
-        while (bone && !roots.has(bone)) bone = bone.parent;
-        return bone;
-      });
-      const geo = original.clone();
-      const indices = geo.attributes.skinIndex.array;
-      const weights = geo.attributes.skinWeight.array;
-      const owner = [];
-      for (let i = 0; i < weights.length; i += 4) {
-        let best = i;
-        for (let k = i + 1; k < i + 4; k++) if (weights[k] > weights[best]) best = k;
-        const group = groups[indices[best]];
-        owner.push(hidden.has(mesh.skeleton.bones[indices[best]]) ? false : group);
-        let sum = 0;
-        for (let k = i; k < i + 4; k++) {
-          if (groups[indices[k]] !== group) weights[k] = 0;
-          sum += weights[k];
-        }
-        if (sum > 0) for (let k = i; k < i + 4; k++) weights[k] /= sum;
-      }
-      const faces = geo.index.array;
-      let count = 0;
-      for (let i = 0; i < faces.length; i += 3) {
-        const a = faces[i], b = faces[i+1], c = faces[i+2];
-        if (owner[a] === false || owner[a] !== owner[b] || owner[a] !== owner[c]) continue;
-        faces[count++] = a;
-        faces[count++] = b;
-        faces[count++] = c;
-      }
-      geo.setDrawRange(0, count);
-      mesh.geometry = geo;
-    }
-  }
-
   // ==== SECTION: 假人外壳碎裂和中段断开 ====
   const shardGeometry = new THREE.DodecahedronGeometry(1);
   const splitGeometry = new THREE.CylinderGeometry(0.93, 1, 1, 12);
   for (const geo of [shardGeometry, splitGeometry]) {
     geo.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(geo.attributes.position.count * 3).fill(1), 3));
   }
-  const splitGlbMat = new THREE.MeshStandardMaterial({ color: 0xec958c, roughness: 0.65 });
 
   function scatterDummyShell(d, id, count, radius, origin = null) {
     const hb = d.hitboxes.find(h => h.spec.id === id);
     const scale = hb.part.group.scale.x;
     const source = hb.part.body;
-    const shell = CONFIG.dummy.dummyUseGlbModel && d.xbotRoot ? splitGlbMat : hb.material;
+    const shell = hb.material;
     const center = origin ?? (id === 'neck' && hb.mesh.geometry === hb.surface
       ? hb.surface.boundingSphere.center.clone().applyMatrix4(hb.mesh.matrixWorld) : hb.mesh.position);
     const thickness = 0.52;
@@ -459,7 +446,7 @@ export function initRagdoll(world, steel) {
     b.position.vsub(offset, b.position);
     replaceDummyShape(b, shape(), mass * 0.4);
     next.constraint.pivotA.y += shift;
-    joint.constraint.pivotB.y += shift; // Xbot 的断开骨骼仍以原段起点定位
+    joint.constraint.pivotB.y += shift;
     const near = new THREE.Mesh(splitGeometry, part.shellMat);
     const far = new THREE.Mesh(splitGeometry, part.shellMat);
     near.scale.set(radius, length, radius).multiplyScalar(scale);
@@ -536,10 +523,8 @@ export function initRagdoll(world, steel) {
   }
 
   function refreshDummyBreaks(d) {
-    updateDummySkinCuts(d);
-    const glb = !!(CONFIG.dummy.dummyUseGlbModel && d.xbotRoot);
-    for (const p of d.partList) setDummyPartVisible(p, p.group.visible, glb);
-    syncDummyHitboxes(d, glb);
+    for (const p of d.partList) setDummyPartVisible(p, p.group.visible);
+    syncDummyHitboxes(d);
   }
 
   function destroyDummyChain(d, id) {
@@ -747,6 +732,7 @@ export function initRagdoll(world, steel) {
   }
 
   function killDummy(d, blockId, dir = null) {
+    setDriven(d,false);
     const cause = blockId === 'head' || blockId === 'neck' ? 'head'
       : blockId === 'bleed' ? 'bleed' : 'normal';
     const side = blockId.endsWith('L') ? -1 : blockId.endsWith('R') ? 1 : 0;
@@ -996,9 +982,6 @@ export function initRagdoll(world, steel) {
       joints: [],
       hitboxes: [],
       totalMass: 64.1,
-      xbotRoot: null,
-      xbotBoneOrder: null,
-      xbotHipsOffsetY: 0,
       barEl: null
     };
 
@@ -1017,10 +1000,10 @@ export function initRagdoll(world, steel) {
 
     const calcArmPos = (shX, shY, shZ, qUp, qLo) => {
       const sh = new THREE.Vector3(shX, shY, shZ);
-      const upCenter = sh.clone().sub(new THREE.Vector3(0, 0.135, 0).applyQuaternion(qUp));
-      const elbow = upCenter.clone().add(new THREE.Vector3(0, -0.135, 0).applyQuaternion(qUp));
-      const loCenter = elbow.clone().sub(new THREE.Vector3(0, 0.111, 0).applyQuaternion(qLo));
-      const hand = elbow.clone().add(new THREE.Vector3(0, -0.26, 0.008).applyQuaternion(qLo));
+      const upCenter = sh.clone().sub(new THREE.Vector3(0, shoulderY, 0).applyQuaternion(qUp));
+      const elbow = upCenter.clone().add(new THREE.Vector3(0, -shoulderY, 0).applyQuaternion(qUp));
+      const loCenter = elbow.clone().sub(new THREE.Vector3(0, elbowY, 0).applyQuaternion(qLo));
+      const hand = elbow.clone().add(new THREE.Vector3(0, -forearm - .038, 0.008).applyQuaternion(qLo));
       return { hand: hand.toArray(), up: [upCenter.x, upCenter.y, upCenter.z], lo: [loCenter.x, loCenter.y, loCenter.z] };
     };
     const armL = calcArmPos(homeX - 0.225, 1.405, homeZ, qUpL, qLoL);
@@ -1031,10 +1014,10 @@ export function initRagdoll(world, steel) {
       { name: 'pelvis',    zone: 'lowerBody', pos: [homeX, 0.94, homeZ],         halfExtents: [0.149, 0.104, 0.109],  mass: 12 },
       { name: 'torso',     zone: 'upperBody', pos: [homeX, 1.25, homeZ],         halfExtents: [0.17, 0.21, 0.127],   mass: 18 },
       { name: 'head',      zone: 'head',      pos: [homeX, 1.59, homeZ],         radius: 0.11,                       mass: 4.5 },
-      { name: 'upperArmL', zone: 'upperLimb', pos: armL.up,                      halfExtents: [0.058, 0.135, 0.062], mass: 2.5, targetQuat: qUpL },
-      { name: 'lowerArmL', zone: 'upperLimb', pos: armL.lo,                      halfExtents: [0.049, 0.111, 0.05], mass: 1.3, targetQuat: qLoL },
-      { name: 'upperArmR', zone: 'upperLimb', pos: armR.up,                      halfExtents: [0.058, 0.135, 0.062], mass: 2.5, targetQuat: qUpR },
-      { name: 'lowerArmR', zone: 'upperLimb', pos: armR.lo,                      halfExtents: [0.049, 0.111, 0.05], mass: 1.3, targetQuat: qLoR },
+      { name: 'upperArmL', zone: 'upperLimb', pos: armL.up,                      halfExtents: [0.058, shoulderY, 0.062], mass: 2.5, targetQuat: qUpL },
+      { name: 'lowerArmL', zone: 'upperLimb', pos: armL.lo,                      halfExtents: [0.049, elbowY, 0.05], mass: 1.3, targetQuat: qLoL },
+      { name: 'upperArmR', zone: 'upperLimb', pos: armR.up,                      halfExtents: [0.058, shoulderY, 0.062], mass: 2.5, targetQuat: qUpR },
+      { name: 'lowerArmR', zone: 'upperLimb', pos: armR.lo,                      halfExtents: [0.049, elbowY, 0.05], mass: 1.3, targetQuat: qLoR },
       { name: 'upperLegL', zone: 'lowerLimb', pos: [homeX - 0.10,  0.66, homeZ], halfExtents: [0.078, 0.21,  0.084], mass: 6.5 },
       { name: 'lowerLegL', zone: 'lowerLimb', pos: [homeX - 0.10,  0.268, homeZ],halfExtents: [0.061, 0.182, 0.071], mass: 3.1 },
       { name: 'upperLegR', zone: 'lowerLimb', pos: [homeX + 0.10,  0.66, homeZ], halfExtents: [0.078, 0.21,  0.084], mass: 6.5 },
@@ -1057,12 +1040,12 @@ export function initRagdoll(world, steel) {
     }
     entry.attachedMass = entry.totalMass = totalMass;
 
-    // 创建 16 个世界空间胶囊碰撞箱（含头、脖子、上半身、下半身、大小臂、手、大小腿、脚），持续精确跟随对应骨骼
+    // 16 个世界空间射线网格与素体共用几何体
     const showHb = !!(dCfg.dummyShowHitboxes);
     for (const hs of DUMMY_HITBOX_SPECS) {
       const part = entry.parts[hs.part];
       if (!part) continue;
-      const geo = new THREE.CapsuleGeometry(hs.r, hs.len, 6, 12);
+      const geo = part.hitMeshes.find(m => m.name === hs.id).geometry;
       const mesh = new THREE.Mesh(geo, showHb ? dummyHitboxDebugMat : dummyInvisibleHitMat);
       mesh.castShadow = false;
       mesh.receiveShadow = false;
@@ -1082,21 +1065,18 @@ export function initRagdoll(world, steel) {
       world.collidables.push(mesh);
       entry.hitboxes.push({
         spec: hs,
-        capsule: geo,
-        surface: part.hitMeshes.find(m => m.name === hs.id).geometry,
+        surface: geo,
         flash: 0,
         material: hs.id === 'neck' ? part.neckMat : part.shellMat,
         baseColor: hs.id === 'neck' ? 0x3b3d3a : part.baseColor,
         part,
         mesh,
-        boneA: null,
-        boneB: null
       });
     }
 
     const P = entry.parts;
     for (const side of ['L', 'R']) {
-      connectDummyJoint(entry, P['lowerArm' + side].body, P['hand' + side].body, [0, -0.111, 0], [0, 0.038, -0.008],
+      connectDummyJoint(entry, P['lowerArm' + side].body, P['hand' + side].body, [0, -elbowY, 0], [0, 0.038, -0.008],
         { minX: -0.55, maxX: 0.55, minY: -0.14, maxY: 0.14, minZ: -0.22, maxZ: 0.22 });
       connectDummyJoint(entry, P['lowerLeg' + side].body, P['foot' + side].body, [0, -0.182, 0], [0, 0.043, -0.024],
         { minX: -0.48, maxX: 0.40, minY: -0.14, maxY: 0.14, minZ: -0.15, maxZ: 0.15 });
@@ -1104,10 +1084,10 @@ export function initRagdoll(world, steel) {
     // 其余 10 组解剖学关节限位（+Z 朝向玩家，+X 为视角右侧）：
     connectDummyJoint(entry, P.pelvis.body,    P.torso.body,     [0, 0.095, 0],      [0, -0.215, 0], { minX: -0.28, maxX: 0.48, minY: -0.34, maxY: 0.34, minZ: -0.26, maxZ: 0.26 });
     connectDummyJoint(entry, P.torso.body,     P.head.body,      [0, 0.225, 0],      [0, -0.115, 0], { minX: -0.42, maxX: 0.52, minY: -0.62, maxY: 0.62, minZ: -0.32, maxZ: 0.32 });
-    connectDummyJoint(entry, P.torso.body,     P.upperArmL.body, [-0.225, 0.155, 0], [0, 0.135, 0],  { minX: -1.45, maxX: 0.62, minY: -0.55, maxY: 0.55, minZ: -1.35, maxZ: 0.20 });
-    connectDummyJoint(entry, P.upperArmL.body, P.lowerArmL.body, [0, -0.135, 0],     [0, 0.111, 0],  { minX: -2.25, maxX: 0.0,  minY: -0.32, maxY: 0.32, minZ: -0.14, maxZ: 0.14 });
-    connectDummyJoint(entry, P.torso.body,     P.upperArmR.body, [0.225, 0.155, 0],  [0, 0.135, 0],  { minX: -1.45, maxX: 0.62, minY: -0.55, maxY: 0.55, minZ: -0.20, maxZ: 1.35 });
-    connectDummyJoint(entry, P.upperArmR.body, P.lowerArmR.body, [0, -0.135, 0],     [0, 0.111, 0],  { minX: -2.25, maxX: 0.0,  minY: -0.32, maxY: 0.32, minZ: -0.14, maxZ: 0.14 });
+    connectDummyJoint(entry, P.torso.body,     P.upperArmL.body, [-0.225, 0.155, 0], [0, shoulderY, 0],  { minX: -1.45, maxX: 0.62, minY: -0.55, maxY: 0.55, minZ: -1.35, maxZ: 0.20 });
+    connectDummyJoint(entry, P.upperArmL.body, P.lowerArmL.body, [0, -shoulderY, 0],     [0, elbowY, 0],  { minX: -2.25, maxX: 0.0,  minY: -0.32, maxY: 0.32, minZ: -0.14, maxZ: 0.14 });
+    connectDummyJoint(entry, P.torso.body,     P.upperArmR.body, [0.225, 0.155, 0],  [0, shoulderY, 0],  { minX: -1.45, maxX: 0.62, minY: -0.55, maxY: 0.55, minZ: -0.20, maxZ: 1.35 });
+    connectDummyJoint(entry, P.upperArmR.body, P.lowerArmR.body, [0, -shoulderY, 0],     [0, elbowY, 0],  { minX: -2.25, maxX: 0.0,  minY: -0.32, maxY: 0.32, minZ: -0.14, maxZ: 0.14 });
     connectDummyJoint(entry, P.pelvis.body,    P.upperLegL.body, [-0.10, -0.07, 0],  [0, 0.21, 0],   { minX: -1.62, maxX: 0.38, minY: -0.30, maxY: 0.30, minZ: -0.55, maxZ: 0.08 });
     connectDummyJoint(entry, P.upperLegL.body, P.lowerLegL.body, [0, -0.21, 0],      [0, 0.182, 0],  { minX: 0.0,   maxX: 1.95, minY: -0.07, maxY: 0.07, minZ: -0.06, maxZ: 0.06 });
     connectDummyJoint(entry, P.pelvis.body,    P.upperLegR.body, [0.10, -0.07, 0],   [0, 0.21, 0],   { minX: -1.62, maxX: 0.38, minY: -0.30, maxY: 0.30, minZ: -0.08, maxZ: 0.55 });
@@ -1167,53 +1147,20 @@ export function initRagdoll(world, steel) {
       };
     }
 
-    syncDummyHitboxes(entry, false);
+    syncDummyHitboxes(entry);
     dummies.push(entry);
     return entry;
   }
 
-  function setDummyPartVisible(p, visible, glbMode = false) {
+  function setDummyPartVisible(p, visible) {
     p.group.visible = visible && !p.shattered;
-    for (const m of p.hitMeshes) m.visible = visible && !glbMode && !p.split && !m.userData.removed;
-    if (p.split) {
-      p.split.near.visible = visible;
-      p.split.near.material = p.split.far.material = glbMode ? splitGlbMat : p.shellMat;
-    }
+    for (const m of p.hitMeshes) m.visible = visible && !p.split && !m.userData.removed;
+    if (p.split) p.split.near.visible = visible;
   }
 
-  const _hbPosA = new THREE.Vector3();
-  const _hbPosB = new THREE.Vector3();
-  const _hbDir = new THREE.Vector3();
-  const _hbUp = new THREE.Vector3(0, 1, 0);
-  const _hbQ = new THREE.Quaternion();
-
-  function syncDummyHitboxes(d, useGlb) {
+  function syncDummyHitboxes(d) {
     if (d.kit) syncPlates(d, !!CONFIG.dummy.dummyShowHitboxes);
-    const s = THREE.MathUtils.clamp((CONFIG.dummy && CONFIG.dummy.dummyScale) ?? 1.0, 0.5, 2.0);
-    if (useGlb && d.xbotBoneOrder) {
-      for (const item of d.xbotBoneOrder) {
-        const part = d.parts[item.partName];
-        if (!part || !item.bone.parent) continue;
-        const b = part.body;
-        if (part.joint?.cut) {
-          const pivot = part.joint.constraint.pivotB;
-          _xbotPos.copy(pivot).applyQuaternion(b.quaternion).add(b.position);
-          item.bone.parent.updateWorldMatrix(true, false);
-          item.bone.position.copy(item.bone.parent.worldToLocal(_xbotPos));
-        } else if (item.partName === 'pelvis') {
-          _xbotPos.set(b.position.x, b.position.y + d.xbotHipsOffsetY * s, b.position.z);
-          item.bone.parent.updateWorldMatrix(true, false);
-          item.bone.parent.worldToLocal(_xbotPos);
-          item.bone.position.copy(_xbotPos);
-        }
-        item.bone.parent.getWorldQuaternion(_xbotParentQ);
-        _xbotBodyQ.set(b.quaternion.x, b.quaternion.y, b.quaternion.z, b.quaternion.w);
-        _xbotTargetQ.copy(_xbotBodyQ).multiply(item.restWorldQuat);
-        item.bone.quaternion.copy(_xbotParentQ.invert().multiply(_xbotTargetQ));
-        item.bone.updateMatrixWorld(false);
-      }
-    }
-
+    const s = baseScale * THREE.MathUtils.clamp((CONFIG.dummy && CONFIG.dummy.dummyScale) ?? 1.0, 0.5, 2.0);
     for (const hb of d.hitboxes) {
       if (d.removed.has(hb.spec.id)) continue;
       if (hb.part.split) {
@@ -1221,39 +1168,10 @@ export function initRagdoll(world, steel) {
         hb.mesh.geometry = far.geometry;
         hb.mesh.scale.copy(far.scale).multiplyScalar(s);
         near.quaternion.copy(body.quaternion);
-        if (useGlb && hb.boneA) {
-          // Xbot 的肩和髋与程序化骨架有偏移，近端锚定在原关节上。
-          _hbPosA.copy(hb.startRest).applyMatrix4(hb.boneA.parent.matrixWorld);
-          near.position.set(0, -near.scale.y * 0.38, 0).applyQuaternion(near.quaternion).add(_hbPosA);
-        } else {
-          near.position.copy(body.position);
-        }
+        near.position.copy(body.position);
         near.updateMatrixWorld(true);
         hb.mesh.position.copy(hb.part.body.position);
         hb.mesh.quaternion.copy(hb.part.body.quaternion);
-      } else if (useGlb && hb.boneA) {
-        hb.mesh.geometry = hb.capsule;
-        hb.mesh.scale.set(hb.spec.sx * s, hb.spec.sy * s, hb.spec.sz * s);
-        hb.boneA.updateWorldMatrix(true, false);
-        _hbPosA.setFromMatrixPosition(hb.boneA.matrixWorld);
-        if (hb.boneB) {
-          hb.boneB.updateWorldMatrix(true, false);
-          const next = hb.spec.id === 'neck' ? 'head' : dummyBlockRules[hb.spec.id].next;
-          if (next && d.parts[next].joint.cut) _hbPosB.copy(hb.endRest).applyMatrix4(hb.boneB.parent.matrixWorld);
-          else _hbPosB.setFromMatrixPosition(hb.boneB.matrixWorld);
-        } else {
-          hb.boneA.getWorldQuaternion(_hbQ);
-          _hbPosB.copy(_hbPosA).add(_hbDir.set(0, (hb.spec.boneExt || 0.12) * s, 0).applyQuaternion(_hbQ));
-        }
-        _hbDir.subVectors(_hbPosB, _hbPosA);
-        const len = _hbDir.length();
-        if (len > 1e-4) {
-          _hbDir.divideScalar(len);
-          hb.mesh.position.copy(_hbPosA).addScaledVector(_hbDir, len * 0.5 + (hb.spec.boneExt || 0) * s * 0.25);
-          hb.mesh.quaternion.setFromUnitVectors(_hbUp, _hbDir);
-        } else {
-          hb.mesh.position.copy(_hbPosA);
-        }
       } else {
         const b = hb.part.body;
         hb.mesh.geometry = hb.surface;
@@ -1265,115 +1183,8 @@ export function initRagdoll(world, steel) {
     }
   }
 
-  const _xbotDir = new THREE.Vector3();
-  const _xbotDown = new THREE.Vector3(0, -1, 0);
-  const _xbotAlignQ = new THREE.Quaternion();
-  const _xbotParentQ = new THREE.Quaternion();
-  const _xbotTargetQ = new THREE.Quaternion();
-  const _xbotBodyQ = new THREE.Quaternion();
-  const _xbotPos = new THREE.Vector3();
-
-  function alignBoneToDown(bone, childBone) {
-    if (!bone || !childBone || !bone.parent) return;
-    bone.updateWorldMatrix(true, false);
-    childBone.updateWorldMatrix(true, false);
-    const p0 = new THREE.Vector3().setFromMatrixPosition(bone.matrixWorld);
-    const p1 = new THREE.Vector3().setFromMatrixPosition(childBone.matrixWorld);
-    _xbotDir.subVectors(p1, p0);
-    if (_xbotDir.lengthSq() < 1e-8) return;
-    _xbotDir.normalize();
-    _xbotAlignQ.setFromUnitVectors(_xbotDir, _xbotDown);
-    bone.parent.getWorldQuaternion(_xbotParentQ);
-    const curWorldQ = new THREE.Quaternion();
-    bone.getWorldQuaternion(curWorldQ);
-    _xbotTargetQ.copy(_xbotAlignQ).multiply(curWorldQ);
-    bone.quaternion.copy(_xbotParentQ.invert().multiply(_xbotTargetQ));
-    bone.updateMatrixWorld(true);
-  }
-
-  function attachXbotToDummy(entry) {
-    if (!xbotBaseScene || entry.xbotRoot) return;
-    const clone = SkeletonUtils.clone(xbotBaseScene);
-    clone.position.set(0, 0, 0);
-    clone.quaternion.set(0, 0, 0, 1);
-    clone.traverse((obj) => {
-      if (obj.isMesh) {
-        obj.castShadow = true;
-        obj.receiveShadow = true;
-        obj.frustumCulled = false;
-      }
-    });
-    world.scene.add(clone);
-    clone.updateMatrixWorld(true);
-
-    // 将 Xbot 默认 T-pose 双臂自动旋至自然竖直下垂，与物理手臂刚体 1:1 对齐
-    const lArm = clone.getObjectByName('mixamorigLeftArm');
-    const lFore = clone.getObjectByName('mixamorigLeftForeArm');
-    const lHand = clone.getObjectByName('mixamorigLeftHand');
-    const rArm = clone.getObjectByName('mixamorigRightArm');
-    const rFore = clone.getObjectByName('mixamorigRightForeArm');
-    const rHand = clone.getObjectByName('mixamorigRightHand');
-    alignBoneToDown(lArm, lFore);
-    alignBoneToDown(lFore, lHand);
-    alignBoneToDown(rArm, rFore);
-    alignBoneToDown(rFore, rHand);
-    clone.updateMatrixWorld(true);
-
-    // 自顶向下父→子顺序映射（假人面朝 +Z：视角左 -X 为角色右肢 Right，视角右 +X 为角色左肢 Left）
-    const mapPairs = [
-      ['pelvis',    'mixamorigHips'],
-      ['torso',     'mixamorigSpine2'],
-      ['head',      'mixamorigHead'],
-      ['upperArmL', 'mixamorigRightArm'],
-      ['lowerArmL', 'mixamorigRightForeArm'],
-      ['upperArmR', 'mixamorigLeftArm'],
-      ['lowerArmR', 'mixamorigLeftForeArm'],
-      ['upperLegL', 'mixamorigRightUpLeg'],
-      ['lowerLegL', 'mixamorigRightLeg'],
-      ['upperLegR', 'mixamorigLeftUpLeg'],
-      ['lowerLegR', 'mixamorigLeftLeg']
-    ];
-    for (const side of ['L', 'R']) {
-      const prefix = side === 'L' ? 'mixamorigRight' : 'mixamorigLeft';
-      mapPairs.push(['hand' + side, prefix + 'Hand'], ['foot' + side, prefix + 'Foot']);
-    }
-    const boneOrder = [];
-    for (const [partName, boneName] of mapPairs) {
-      const bone = clone.getObjectByName(boneName);
-      if (!bone) continue;
-      const restWorldQuat = new THREE.Quaternion();
-      bone.getWorldQuaternion(restWorldQuat);
-      boneOrder.push({ partName, bone, restWorldQuat, restPosition: bone.position.clone() });
-    }
-
-    const hipsBone = clone.getObjectByName('mixamorigHips');
-    let hipsOffsetY = 0;
-    if (hipsBone) {
-      const hipsW = new THREE.Vector3().setFromMatrixPosition(hipsBone.matrixWorld);
-      hipsOffsetY = hipsW.y - 0.94;
-    }
-
-    entry.xbotRoot = clone;
-    entry.xbotBoneOrder = boneOrder;
-    entry.xbotHipsOffsetY = hipsOffsetY;
-    const curScale = THREE.MathUtils.clamp((CONFIG.dummy && CONFIG.dummy.dummyScale) ?? 1.0, 0.5, 2.0);
-    clone.scale.setScalar(curScale);
-    for (const hb of entry.hitboxes) {
-      hb.boneA = hb.spec.boneA ? clone.getObjectByName(hb.spec.boneA) : null;
-      hb.boneB = hb.spec.boneB ? clone.getObjectByName(hb.spec.boneB) : null;
-      hb.startRest = hb.boneA?.position.clone();
-      hb.endRest = hb.boneB?.position.clone();
-    }
-    entry.skins = [];
-    clone.traverse(mesh => {
-      if (mesh.isSkinnedMesh) entry.skins.push({ mesh, original: mesh.geometry });
-    });
-    updateDummySkinCuts(entry);
-    applyDummyVisualMode();
-  }
-
   function applyDummyScale() {
-    const s = THREE.MathUtils.clamp((CONFIG.dummy && CONFIG.dummy.dummyScale) ?? 1.0, 0.5, 2.0);
+    const s = baseScale * THREE.MathUtils.clamp((CONFIG.dummy && CONFIG.dummy.dummyScale) ?? 1.0, 0.5, 2.0);
     for (const d of dummies) {
       clearDummyBreaks(d);
       for (const p of d.partList) {
@@ -1395,7 +1206,6 @@ export function initRagdoll(world, steel) {
           j.constraint.pivotB.set(j.basePivotB[0] * s, j.basePivotB[1] * s, j.basePivotB[2] * s);
         }
       }
-      if (d.xbotRoot) d.xbotRoot.scale.setScalar(s);
       resetDummyPose(d);
     }
   }
@@ -1406,19 +1216,6 @@ export function initRagdoll(world, steel) {
       for (const hb of d.hitboxes) {
         hb.mesh.material = showHb ? dummyHitboxDebugMat : dummyInvisibleHitMat;
       }
-    }
-  }
-
-  function applyDummyVisualMode() {
-    const wantGlb = !!(CONFIG.dummy && CONFIG.dummy.dummyUseGlbModel);
-    for (const d of dummies) {
-      const useGlb = wantGlb && !!d.xbotRoot;
-      if (d.xbotRoot) d.xbotRoot.visible = useGlb;
-      if (useGlb && d.skinDirty) updateDummySkinCuts(d);
-      for (const p of d.partList) {
-        setDummyPartVisible(p, p.group.visible !== false, useGlb);
-      }
-      syncDummyHitboxes(d, useGlb);
     }
   }
 
@@ -1451,10 +1248,6 @@ export function initRagdoll(world, steel) {
     dummyHolesRef = holes;
   }
 
-  function setXbotModel(model) {
-    xbotBaseScene = model;
-    for (const d of dummies) attachXbotToDummy(d);
-  }
   function clearDummyAttachedHoles(d) {
     if (!dummyHolesRef) return;
     for (const h of dummyHolesRef) {
@@ -1471,7 +1264,8 @@ export function initRagdoll(world, steel) {
   }
 
   function resetDummyPose(d) {
-    const dCfg = CONFIG.dummy || DEFAULT_CONFIG.dummy;
+    setDriven(d,false);
+    d.life = (d.life || 0) + 1;
     const st = getDummyMaxStats(d);
     d.hp = st.maxHp;
     d.stamina = st.maxStamina;
@@ -1489,8 +1283,6 @@ export function initRagdoll(world, steel) {
     d.deadTimer = 0;
     d.hitCount = 0;
     d.firstHitTime = 0;
-    const useGlb = !!(dCfg.dummyUseGlbModel && d.xbotRoot);
-    if (d.xbotRoot) d.xbotRoot.visible = useGlb;
     for (const p of d.partList) {
       const wx = d.homeX + p.homeOffset.x;
       const wy = p.homeOffset.y;
@@ -1505,12 +1297,12 @@ export function initRagdoll(world, steel) {
       p.body.angularVelocity.set(0, 0, 0);
       p.intErr.set(0, 0, 0);
       p.flinchTimer = 0;
-      setDummyPartVisible(p, true, useGlb);
+      setDummyPartVisible(p, true);
       p.group.position.set(wx, wy, wz);
       p.group.quaternion.copy(p.targetQuat);
       p.group.updateMatrixWorld(true);
     }
-    syncDummyHitboxes(d, useGlb);
+    syncDummyHitboxes(d);
   }
 
   function resetAllDummies() {
@@ -1524,8 +1316,7 @@ export function initRagdoll(world, steel) {
   createDummy(3.6, -11);
   createDummy(8.6, -17);
   const updateDummyShadows = createDummyShadows(world.scene, dummies);
-  resetAllDummies();
-  if ((CONFIG.dummy && CONFIG.dummy.dummyScale) !== 1.0) applyDummyScale();
+  applyDummyScale();
 
   const normalMatrix = new THREE.Matrix3(), surfaceNormal = new THREE.Vector3();
   function applyDummyHit(dummyEntry, blockId, cannonBody, hitPoint, rayDir, partRef, ricochet = false, intersections = [], deflected = false) {
@@ -1537,6 +1328,7 @@ export function initRagdoll(world, steel) {
       return { ignoreFeedback: true, isHead: false, isArmor: false, armorLevel: 0, isArmorBreak: false, isKill: false, ttkMs: 0, hits: 0, justStunned: false };
     }
     const dCfg = CONFIG.dummy || DEFAULT_CONFIG.dummy;
+    setDriven(dummyEntry,false);
     const path = traceArmor(dummyEntry, intersections);
     // 甲片挂点保留冲量，局部生命按后方实际相交的素体计算。
     if (path.body) blockId = path.body.blockId;
@@ -1926,6 +1718,11 @@ export function initRagdoll(world, steel) {
     const pDamp = THREE.MathUtils.clamp(dCfg.dummyPelvisDamp ?? 36, 4, 45);
 
     for (const d of dummies) {
+      if (d.driven) {
+        d.hitAge += subDt;
+        drainDummyPool(d, subDt, dCfg);
+        continue;
+      }
       const fall = d.fall;
       if (d.brace) updateDummyBrace(d, subDt);
       if (fall) updateDummyFall(d, subDt);
@@ -2091,7 +1888,7 @@ export function initRagdoll(world, steel) {
     const dCfg = CONFIG.dummy || DEFAULT_CONFIG.dummy;
     const dampMult = THREE.MathUtils.clamp(dCfg.dummyJointDamping ?? 1.0, 0.2, 2.5);
     for (const d of dummies) {
-      if (!d.joints) continue;
+      if (d.driven || !d.joints) continue;
       for (const j of d.joints) {
         if (j.cut) continue;
         const pb = j.parentBody;
@@ -2252,10 +2049,8 @@ export function initRagdoll(world, steel) {
         d.deadTimer -= clampedDt;
         if (d.deadTimer <= 0.8 && d.deadTimer > 0) {
           const blink = Math.sin(now * 0.035) > 0;
-          const useGlb = !!(dCfg.dummyUseGlbModel && d.xbotRoot);
-          if (d.xbotRoot) d.xbotRoot.visible = useGlb && blink;
           for (const p of d.partList) {
-            setDummyPartVisible(p, blink, useGlb);
+            setDummyPartVisible(p, blink);
           }
         }
         if (d.deadTimer <= 0) {
@@ -2298,18 +2093,15 @@ export function initRagdoll(world, steel) {
       }
       updatePlateFlash(d, clampedDt);
 
-      // 全 15 骨骼实时物理驱动 Xbot.glb（仅在开启 GLB 开关且模型已加载时执行）
-      const useGlb = !!(dCfg.dummyUseGlbModel && d.xbotRoot);
-      // 断裂优先于模型切换，近远两端分别跟随各自的刚体。
-      syncDummyHitboxes(d, useGlb);
+      syncDummyHitboxes(d);
     }
     updateDummyShadows();
   }
 
   return {
-    dummyBarsLayer, dummies, getDummyMaxStats, bindDummyHoles, setXbotModel,
-    getDummyArmorLevel, applyDummyVisualMode, applyDummyHitboxVisuals, applyDummyScale,
+    dummyBarsLayer, dummies, getDummyMaxStats, bindDummyHoles,
+    getDummyArmorLevel, applyDummyHitboxVisuals, applyDummyScale,
     setArmorChoice, resetAllDummies, dummyFallProfiles, releaseChannels,
-    applyDummyHit, updateDummies
+    dropRifle, setDriven, applyDummyHit, updateDummies
   };
 }

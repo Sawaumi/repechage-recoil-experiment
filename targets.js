@@ -83,11 +83,11 @@ export function initTargets(world) {
     return group;
   }
 
-  createTarget(-8, -10);
-  createTarget(8, -10);
-  createTarget(-4, -20);
-  createTarget(4, -20);
-  createTarget(0, -30);
+  createTarget(-8, -34);
+  createTarget(8, -34);
+  createTarget(-4, -40);
+  createTarget(4, -40);
+  createTarget(0, -46);
 
   /* ---------------- 左右往复移动的靶标（两排，位于三排静态靶之间） ---------------- */
   const MOVING_TARGET_AMPLITUDE = 3.5;
@@ -102,11 +102,11 @@ export function initTargets(world) {
     });
   }
 
-  // z = -15（10m / 20m 之间）与 z = -25（20m / 30m 之间），每排两个，反向移动
-  createMovingTarget(-5, -15, MOVING_TARGET_AMPLITUDE, 1.1, 0);
-  createMovingTarget(5, -15, MOVING_TARGET_AMPLITUDE, 1.1, Math.PI);
-  createMovingTarget(-5, -25, MOVING_TARGET_AMPLITUDE, 1.0, Math.PI / 2);
-  createMovingTarget(5, -25, MOVING_TARGET_AMPLITUDE, 1.0, Math.PI * 1.5);
+  // z = -37 与 z = -43（20m / 30m 之间），每排两个，反向移动
+  createMovingTarget(-5, -37, MOVING_TARGET_AMPLITUDE, 1.1, 0);
+  createMovingTarget(5, -37, MOVING_TARGET_AMPLITUDE, 1.1, Math.PI);
+  createMovingTarget(-5, -43, MOVING_TARGET_AMPLITUDE, 1.0, Math.PI / 2);
+  createMovingTarget(5, -43, MOVING_TARGET_AMPLITUDE, 1.0, Math.PI * 1.5);
 
   let lastTargetBW = -1;
   let lastTargetBH = -1;

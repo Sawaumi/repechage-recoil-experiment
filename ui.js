@@ -464,7 +464,6 @@ export function initUi({
   const fDummy = gui.addFolder('Dummy (主动人偶)');
   fDummy.add(CONFIG.dummy, 'showSteelTargets').name('显示现有钢靶').onChange(steel.setSteelTargetsVisible);
   fDummy.add(CONFIG.dummy, 'dummyShowBars').name('显示头顶血条与分块状态');
-  fDummy.add(CONFIG.dummy, 'dummyUseGlbModel').name('使用 Xbot GLB 模型').onChange(ragdoll.applyDummyVisualMode);
   fDummy.add(CONFIG.dummy, 'dummyShowHitboxes').name('显示分区碰撞箱').onChange(ragdoll.applyDummyHitboxVisuals);
   fDummy.add(CONFIG.dummy, 'dummyScale', 0.5, 2.0, 0.05).name('假人尺寸倍率').onChange(ragdoll.applyDummyScale);
   const fDummyMult = fDummy.addFolder('部位体力倍率 (Zone Stam Mult)');
@@ -662,7 +661,6 @@ export function initUi({
     viewModel.applyPivotIndicator();
     steel.setSteelTargetsVisible(CONFIG.dummy ? CONFIG.dummy.showSteelTargets : true);
     applyDeliveryMode();
-    ragdoll.applyDummyVisualMode();
     ragdoll.applyDummyHitboxVisuals();
     ragdoll.applyDummyScale();
     ragdoll.resetAllDummies();
@@ -760,7 +758,6 @@ export function initUi({
     viewModel.applyPivotIndicator();
     steel.setSteelTargetsVisible(CONFIG.dummy ? CONFIG.dummy.showSteelTargets : true);
     applyDeliveryMode();
-    ragdoll.applyDummyVisualMode();
     ragdoll.applyDummyHitboxVisuals();
     ragdoll.applyDummyScale();
     ragdoll.resetAllDummies();
@@ -785,7 +782,6 @@ export function initUi({
       viewModel.applyReticleMode();
       viewModel.applyPivotIndicator();
       applyDeliveryMode();
-      ragdoll.applyDummyVisualMode();
       ragdoll.applyDummyHitboxVisuals();
       ragdoll.applyDummyScale();
       ragdoll.resetAllDummies();

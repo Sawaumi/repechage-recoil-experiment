@@ -59,7 +59,7 @@ styles.css              # 页面样式
 main.js                 # 初始化、输入与主循环，其他模块见 AGENTS.md
 config.js               # 默认值、预设与本地存储
 gun.glb                 # M4 + XPS2/EOTech 枪模
-Xbot.glb                # 布娃娃假人模型
+dummyModel.js / rig.js  # 程序化素体与尺寸
 audio/                  # 开火、枪机、弹壳与命中音效（来源见 audio/CREDITS.md）
 tools/sync-defaults.mjs # 浏览器调参 → 源码 & defaults.md 同步脚本
 guidelines/design.md    # 当前实现设计（唯一事实）
@@ -71,5 +71,5 @@ AGENTS.md               # 给 AI agent 的项目约束
 ## 注意
 
 - 公开仓库，勿提交密钥或个人凭据。
-- 页面依赖 unpkg CDN，离线无法运行；首次进入需下载 `gun.glb` / `Xbot.glb`。
+- 页面依赖 unpkg CDN，离线无法运行；首次进入需下载 `gun.glb`。
 - 重命名仓库会改变 Pages 地址，旧地址不会自动跳转。

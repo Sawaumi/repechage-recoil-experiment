@@ -361,9 +361,8 @@ const DEFAULT_CONFIG = {
   dummy: {
     showSteelTargets: true, // 显示现有钢靶
     dummyShowBars: true, // 显示假人头顶双血条
-    dummyUseGlbModel: false, // 使用外部 Xbot.glb 全骨骼驱动模型（关闭时使用自建程序化战术假人）
     dummyShowHitboxes: false, // 显示略大于肢体的胶囊碰撞箱线框（调试用）
-    dummyScale: 1.2, // 假人整体尺寸倍率 (0.5-2.0)
+    dummyScale: 1, // 假人整体尺寸倍率 (0.5-2.0)
     dummyMaxHp: 240, // 核心生命
     dummyHeadHp: 50,
     dummyHeadOverkillThreshold: 0, // 头部碎裂起始过量伤害 (HP)
@@ -862,7 +861,6 @@ function buildFactoryPresets() {
           "targetInfiniteHp": false
         },
         "dummy": {
-          "dummyScale": 1,
           "dummyMaxHp": 100,
           "dummyHeadOverkillThreshold": 10,
           "dummyHeadOverkillRange": 75,
@@ -1282,7 +1280,6 @@ function buildFactoryPresets() {
           "targetInfiniteHp": false
         },
         "dummy": {
-          "dummyScale": 1,
           "dummyMaxHp": 100,
           "dummyHeadOverkillThreshold": 10,
           "dummyHeadOverkillRange": 75,
@@ -1697,7 +1694,6 @@ function buildFactoryPresets() {
           "targetInfiniteHp": false
         },
         "dummy": {
-          "dummyScale": 1,
           "dummyMaxHp": 100,
           "dummyHeadOverkillThreshold": 10,
           "dummyHeadOverkillRange": 75,
@@ -2082,7 +2078,6 @@ function buildFactoryPresets() {
           "targetInfiniteHp": false
         },
         "dummy": {
-          "dummyScale": 1,
           "dummyMaxHp": 100,
           "dummyHeadOverkillThreshold": 10,
           "dummyHeadOverkillRange": 75,
@@ -2497,7 +2492,6 @@ function buildFactoryPresets() {
           "targetInfiniteHp": false
         },
         "dummy": {
-          "dummyScale": 1,
           "dummyMaxHp": 100,
           "dummyHeadOverkillThreshold": 10,
           "dummyHeadOverkillRange": 75,
@@ -2773,6 +2767,7 @@ function loadSavedConfig(target) {
     if (saved && typeof saved === 'object') {
       mergeSavedConfig(target, saved);
       migrateHitAudio(target.audio);
+      if (target.dummy.dummyScale === 1.2) target.dummy.dummyScale = 1;
     }
   } catch (e) {
     /* 存储损坏时忽略，使用默认值 */
@@ -2787,6 +2782,7 @@ function saveConfig() {
     localStorage.setItem(PRESET_STORAGE_KEY, JSON.stringify({
       version: 1,
       spatialHeadshots: true,
+      humanRig: true,
       active: activePreset,
       presets: PRESETS
     }));
@@ -2820,6 +2816,9 @@ function initPresets() {
             const preset = saved.presets[label];
             if (preset && typeof preset === 'object' && !Array.isArray(preset)) {
               mergeSavedConfig(PRESETS[label], preset);
+              if (!saved.humanRig && label === DEFAULT_PRESET && preset.dummy?.dummyScale === 1.2) {
+                PRESETS[label].dummy.dummyScale = 1;
+              }
               if (!saved.spatialHeadshots) migrateHitAudio(PRESETS[label].audio);
             }
           }

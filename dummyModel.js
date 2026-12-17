@@ -1,3 +1,4 @@
+import { upperArm, forearm } from './rig.js';
 import * as THREE from 'three';
 
 // ==== SECTION: 按人体截面放样，尺寸单位 mm，+Z 为正面 ====
@@ -120,7 +121,20 @@ function tailor(name) {
     loft(shell, [[-18,55,128,27],[6,55,126,27],[24,54,106,13],[47,53,76,-13],[72,51,65,-24],[94,49,59,-24]], 0.75);
   }
 
-  return build();
+  const geometry = build();
+  // 加长袖管中段，保留肩峰、肘窝和袖口的截面与厚度。
+  const length = name.startsWith('upperArm') ? upperArm : name.startsWith('lowerArm') ? forearm : 0;
+  if (length || name === 'head') {
+    const pos = geometry.attributes.position;
+    const extra = (length - (name.startsWith('upperArm') ? .270 : .222)) / 2;
+    for (let i=0; i<pos.count; i++) {
+      const y = pos.getY(i);
+      pos.setY(i, length ? y + extra * THREE.MathUtils.clamp(y/.085,-1,1) : Math.min(.104,y));
+    }
+    geometry.computeVertexNormals();
+    geometry.computeBoundingSphere();
+  }
+  return geometry;
 }
 
 // ==== SECTION: 布纹与素体材质 ====

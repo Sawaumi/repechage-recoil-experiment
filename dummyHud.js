@@ -1,3 +1,4 @@
+import { obstruction } from './arena.js';
 import * as THREE from 'three';
 import { CONFIG, DEFAULT_CONFIG } from './config.js';
 import { balanceSides } from './balance.js';
@@ -66,8 +67,8 @@ export function initDummyHud(ragdoll, world) {
       const { maxHp, maxStamina: maxStam } = ragdoll.getDummyMaxStats(d);
       const showAny = dCfg.dummyShowBars ?? true;
       const recentlyHit = d.hitUiTime > 0 && (now - d.hitUiTime) <= 2400;
-      const showBars = showAny && d.state !== 'dead' && (hudStyle !== 'minimal' || recentlyHit);
-      if (!showBars) {
+      const showBars = showAny && d.state !== 'dead' && (hudStyle !== 'minimal' || recentlyHit || d.observed);
+      if (!showBars || obstruction(_dummyCamPos,d.parts.head.body.position)<1) {
         d.barEl.wrap.style.display = 'none';
         continue;
       }
@@ -112,7 +113,8 @@ export function initDummyHud(ragdoll, world) {
         d.barEl.status.className = 'dummy-status show bleed';
         d.barEl.stunFill.style.display = 'none';
       } else {
-        d.barEl.status.className = 'dummy-status';
+        d.barEl.status.textContent = d.combatLabel || '';
+        d.barEl.status.className = d.combatLabel ? 'dummy-status show' : 'dummy-status';
         d.barEl.stunFill.style.display = 'none';
       }
       if (hudStyle === 'card' && d.hitUiTime && !recentlyHit) {

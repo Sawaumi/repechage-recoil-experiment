@@ -1,3 +1,4 @@
+import { baseScale, shoulderY, elbowY } from './rig.js';
 import * as T from 'three';
 import { buildDummyPartVisuals, createLoftBuilder } from './dummyModel.js';
 
@@ -120,6 +121,7 @@ export function makePilot(cfg) {
   const root=new T.Group(), parts={}, plates=[];
   const suit=cfg.suit, helmet=suit?5:cfg.helmet;
   root.userData={parts,plates,suit};
+  root.scale.setScalar(baseScale);
   function body(name,x,y,z=0,roll=0) {
     const mat=/head|hand|foot/.test(name)?dark:cloth;
     const {hitMeshes}=buildDummyPartVisuals(name,mat,name==='torso'?dark:null);
@@ -436,6 +438,7 @@ export function makePilot(cfg) {
     const hand=body('hand'+suffix,334*s,836),thigh=body('upperLeg'+suffix,121*s,660);
     const shin=body('lowerLeg'+suffix,149*s,268),foot=body('foot'+suffix,158*s,43);
     const shoulder=level('shoulder');
+    const shoulderStart=plates.length;
     if(shoulder&&!suit){
       // 开放式肩盖，沿肩峰弯下，腋下与内侧留空。
       const yaw=s*1.41;
@@ -469,8 +472,9 @@ export function makePilot(cfg) {
         }
       },true,[s,1,0]);
     }
+    for(const plate of plates.slice(shoulderStart)) plate.userData.base.y+=shoulderY*1000-135;
     for(const [key,part,y,w,r,h] of [
-      ['upperArm',arm,-42,72,79,182],['lowerArm',fore,-10,69,72,195],
+      ['upperArm',arm,-42,72,79,shoulderY*2000-88],['lowerArm',fore,-10,69,72,elbowY*2000-27],
       ['upperLeg',thigh,0,99,122,316],['lowerLeg',shin,-13,78,96,291],
       ['elbow',fore,0,65,69,108],['knee',shin,0,79,87,128]
     ]){

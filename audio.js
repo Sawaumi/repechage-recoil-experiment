@@ -532,6 +532,34 @@ export function initAudio(world, ragdoll) {
     };
   }
 
+  function playFootstep(pos, speed) {
+    if (!audioCtx || !masterGain || !noiseBuffer) return;
+    const dist = pos.distanceTo(world.yawObject.position);
+    if (dist > 16) return;
+    const t = audioCtx.currentTime;
+    const voice = createWorldPanner(pos,dist,t,2);
+    const gain = Math.min(.45, speed*.1);
+    playHitNoiseBurst(t,{freq:130+Math.random()*60,q:.65,gain,dur:.11,dest:voice.input});
+    playHitNoiseBurst(t+.018,{freq:1250,q:1,gain:gain*.13,dur:.076,dest:voice.input});
+    setTimeout(()=>voice.dispose(),240);
+  }
+
+  function playEnemyShot(pos) {
+    if (!audioCtx || !masterGain || !CONFIG.audio.shotEnabled) return;
+    const buffer = decodedAudioCache.get(SHOT_DRY_URL) || decodedAudioCache.get(HK416_1M_URLS[0]);
+    if (!buffer) return;
+    const dist = pos.distanceTo(world.yawObject.position);
+    const time = audioCtx.currentTime + dist / 343;
+    const voice = createWorldPanner(pos, dist, time, 7);
+    voice.input.gain.value = .42 * (CONFIG.audio.shotVolume ?? 1);
+    const source = audioCtx.createBufferSource();
+    source.buffer = buffer;
+    source.playbackRate.value = .83 + Math.random() * .07;
+    source.connect(voice.input);
+    source.onended = () => voice.dispose();
+    source.start(time);
+  }
+
   function playShotSound() {
     if (!audioCtx || !masterGain) return;
     const a = CONFIG.audio;
@@ -1426,7 +1454,7 @@ export function initAudio(world, ragdoll) {
 
   return {
     resolveImpactAudioKind, playSurfaceImpactSound, playRicochetSound, playHitSound,
-    initAudio, playShotSound, playTargetFallSound, updateAudioListener,
+    initAudio, playShotSound, playEnemyShot, playFootstep, playTargetFallSound, updateAudioListener,
     playShellDropSound
   };
 }

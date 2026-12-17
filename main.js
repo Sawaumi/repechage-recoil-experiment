@@ -9,6 +9,7 @@ import { StackedTimedSpring, TimedSpring } from './springs.js';
 import { initScene } from './scene.js';
 import { initTargets } from './targets.js';
 import { initArmorPanel } from './armorPanel.js';
+import { initCombat } from './combat.js';
 import { initRagdoll } from './ragdoll.js';
 import { initDummyHud } from './dummyHud.js';
 import { initDecals } from './decals.js';
@@ -28,7 +29,7 @@ const ragdoll = initRagdoll(world, steel);
 const updateSigns = initArmorPanel(world, ragdoll);
 const dummyHud = initDummyHud(ragdoll, world);
 const decals = initDecals(ragdoll, world);
-const viewModel = initViewmodel(world, ragdoll);
+const viewModel = initViewmodel(world);
 const effects = initEffects(world, viewModel);
 const impacts = initImpacts(world, effects);
 const trails = initTrails(world, viewModel, impacts);
@@ -45,6 +46,7 @@ const centerOffsetSpringX = new TimedSpring();
 const centerOffsetSpringY = new TimedSpring();
 
 const audio = initAudio(world, ragdoll);
+const combat = initCombat(world, ragdoll, audio, impacts);
 
 /* =====================================================================
    7. 状态
@@ -113,6 +115,7 @@ const feedback = initFeedback();
 const isCrouchHeld = () => !!(keys['ControlLeft'] || keys['KeyC']);
 
 window.addEventListener('keydown', (e) => {
+  if (locked && e.code === 'KeyV' && !e.repeat) combat.toggle();
   keys[e.code] = true;
   if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyC', 'ControlLeft', 'Space'].includes(e.code)) {
     e.preventDefault();
@@ -403,6 +406,7 @@ function fireShot() {
   effects.spawnMuzzleSparks();
   effects.spawnFireSmoke();
 
+  combat.noise();
   audio.playShotSound();
   aimSystem.hitscan();
 }
@@ -569,6 +573,12 @@ function update(dt) {
   steel.applyTargetDimensions();
   steel.updateMovingTargets(dt);
   steel.updateTargets(dt, audio.playTargetFallSound);
+  if (combat.update(dt, locked) || combat.down) {
+    velocity.set(0,0);
+    firing = semiShotQueued = adsHeld = false;
+    for (const k in keys) keys[k] = false;
+    frameDX = frameDY = 0;
+  }
   ragdoll.updateDummies(dt, feedback.showKillBanner, audio.playHitSound);
   feedback.updateHitmarker(dt);
   const crouching = isCrouchHeld();
@@ -832,6 +842,7 @@ function update(dt) {
 
   world.yawObject.position.x += velocity.x * dt;
   world.yawObject.position.z += velocity.y * dt;
+  combat.constrainPlayer();
 
   /* ---- 12.6 下蹲高度 ---- */
   const targetHeight = crouching ? CONFIG.move.crouchHeight : CONFIG.move.standHeight;

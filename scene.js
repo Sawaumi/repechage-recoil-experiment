@@ -1,3 +1,4 @@
+import { blocks, bounds } from './arena.js';
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
 
@@ -112,9 +113,10 @@ export function initScene() {
     return spot;
   }
 
+  addTargetSpot(0, 11, 4, 0, 0, -2, 145);
   addTargetSpot(0, 12, -10, 0, 1.2, -13, 190);
   addTargetSpot(0, 12, -20, 0, 1.2, -22, 190);
-  addTargetSpot(0, 12, -28, 0, 1.2, -30, 190);
+  addTargetSpot(0, 12, -38, 0, 1.2, -40, 230);
 
   /* =====================================================================
      3. 靶场场景
@@ -164,9 +166,9 @@ export function initScene() {
     return mesh;
   }
 
-  // 主靶场 30m × 30m + 通往远距离靶位的延伸靶道
-  addFloor(30, 30, 0, 0, 30, 30);
-  addFloor(30, 18, 0, -24, 30, 18);
+  const width=bounds.right-bounds.left, depth=bounds.front-bounds.back;
+  const mid=(bounds.front+bounds.back)/2;
+  addFloor(width,depth,0,mid,width,depth);
 
   function addWall(w, h, d, x, y, z, color) {
     const mesh = new THREE.Mesh(
@@ -179,18 +181,61 @@ export function initScene() {
     collidables.push(mesh);
     return mesh;
   }
-  addWall(30, 6, 0.5, 0, 3, -33.25, 0xe8e8e8);
-  addWall(0.5, 6, 48.8, -15.25, 3, -8.9, 0xe3e3e3);
-  addWall(0.5, 6, 48.8, 15.25, 3, -8.9, 0xe3e3e3);
-  addWall(30, 6, 0.5, 0, 3, 15.55, 0xdedede);
+  // ==== SECTION: 分区训练场与掩体 ====
+  for(const z of [bounds.back-.25,bounds.front+.25]) addWall(width,6,.5,0,3,z,0x89939d);
+  for(const x of [bounds.left-.25,bounds.right+.25]) addWall(.5,6,depth+1,x,3,mid,0x89939d);
+
+  function panel(label,accent,w,h){
+    const canvas=document.createElement('canvas');
+    canvas.width=Math.round(192*w);
+    canvas.height=Math.round(192*h);
+    const c=canvas.getContext('2d'), W=canvas.width,H=canvas.height;
+    c.fillStyle=h>2?'#394654':'#626e78';
+    c.fillRect(0,0,W,H);
+    for(let x=15;x<W-10;x+=48){
+      c.fillStyle='#0002'; c.fillRect(x,0,12,H);
+      c.fillStyle='#fff1'; c.fillRect(x+12,0,3,H);
+    }
+    c.fillStyle='#18212b';
+    for(const y of [0,H-26]) c.fillRect(0,y,W,26);
+    for(const x of [0,W-16]) c.fillRect(x,0,16,H);
+    c.fillStyle=accent;
+    c.fillRect(0,13,W,10);
+    c.fillRect(24,38,12,70);
+    c.font='900 62px Arial';
+    c.fillText(label,50,96,W-74);
+    for(let x=W-54;x>W*.68;x-=35){
+      c.beginPath(); c.moveTo(x,H-43); c.lineTo(x+13,H-66);
+      c.lineTo(x+32,H-66); c.lineTo(x+19,H-43); c.fill();
+    }
+    const map=new THREE.CanvasTexture(canvas);
+    map.colorSpace=THREE.SRGBColorSpace;
+    map.anisotropy=4;
+    return new THREE.MeshStandardMaterial({map,roughness:.78});
+  }
+  blocks.forEach(({x,z,w,d,h},i)=>{
+    const mesh=addWall(w,h,d,x,h/2,z,0x38434e);
+    const lane=x<0?'A':x>0?'C':'B';
+    const accent=x<0?'#ffad52':x>0?'#59e2eb':'#dae975';
+    const label=lane+' '+String(i+1).padStart(2,'0');
+    const side=panel(lane,accent,d,h), front=panel(label,accent,w,h);
+    mesh.material=[side,side,mesh.material,mesh.material,front,front];
+  });
+  for(const x of [-16,16]){
+    const stripe=new THREE.Mesh(new THREE.PlaneGeometry(.11,depth),
+      new THREE.MeshBasicMaterial({color:x<0?0xb17638:0x388c96}));
+    stripe.rotation.x=-Math.PI/2;
+    stripe.position.set(x,.004,mid);
+    scene.add(stripe);
+  }
 
   // 侧墙灯带（纯发光条，增加纵深）
-  [-14.98, 14.98].forEach((x) => {
+  [-23.98, 23.98].forEach((x) => {
     const strip = new THREE.Mesh(
-      new THREE.BoxGeometry(0.04, 0.07, 42),
+      new THREE.BoxGeometry(0.04, 0.07, depth),
       new THREE.MeshBasicMaterial({ color: 0x2f5f84 })
     );
-    strip.position.set(x, 4.4, -10);
+    strip.position.set(x, 4.4, mid);
     scene.add(strip);
   });
 
@@ -220,10 +265,10 @@ export function initScene() {
 
   const signGeo = new THREE.PlaneGeometry(2.2, 1.1);
 
-  [10, 20, 30].forEach((dist) => {
+  [10, 20, 30, 40].forEach((dist) => {
     const z = -dist;
     const line = new THREE.Mesh(
-      new THREE.PlaneGeometry(29, 0.08),
+      new THREE.PlaneGeometry(width, 0.08),
       new THREE.MeshBasicMaterial({ color: 0x3f7ea6, transparent: true, opacity: 0.65 })
     );
     line.rotation.x = -Math.PI / 2;
@@ -231,7 +276,7 @@ export function initScene() {
     scene.add(line);
 
     const mat = makeDistanceSign(dist + ' m');
-    [[-14.96, Math.PI / 2], [14.96, -Math.PI / 2]].forEach(([x, ry]) => {
+    [[-23.96, Math.PI / 2], [23.96, -Math.PI / 2]].forEach(([x, ry]) => {
       const sign = new THREE.Mesh(signGeo, mat);
       sign.position.set(x, 2.45, z);
       sign.rotation.y = ry;
