@@ -14,10 +14,27 @@ export const blocks = [
   [-6, -29, 4, 1, 1.48], [6, -29, 4, 1, 1.48]
 ].map(([x,z,w,d,h])=>({x,z,w,d,h,left:x-w/2,right:x+w/2,back:z-d/2,front:z+d/2}));
 
+export const LOW_COVER_MAX_H = 2.0;
+export const isHighCover = (b) => b.h >= LOW_COVER_MAX_H;
+
+// 与 ragdoll 5 个靶位顺序一致（homeX, homeZ）
+export const SQUAD_ROSTER = [
+  { id: 'RFL-1', role: 'RFL', team: 'A', flankSign: -1, x: -8.6, z: -17, way: [[-6, -15], [-11, -15]] },
+  { id: 'SCT',   role: 'SCT', team: 'A', flankSign: -1, x: -3.6, z: -11, way: [[-1.5, -9], [-6, -9]] },
+  { id: 'CPT',   role: 'CPT', team: 'A', flankSign:  1, x:  0,   z: -18, way: [[2, -20], [-2, -20]] },
+  { id: 'HVY',   role: 'HVY', team: 'B', flankSign:  1, x:  3.6, z: -11, way: [[6, -9], [1.5, -9]] },
+  { id: 'RFL-2', role: 'RFL', team: 'B', flankSign:  1, x:  8.6, z: -17, way: [[10.5, -16], [6, -15]] }
+];
+
+let coversEnabled = true;
+export function setCoversEnabled(enabled) { coversEnabled = !!enabled; }
+export function areCoversEnabled() { return coversEnabled; }
+
 export const distance = (a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 export function clampPosition(p,r) {
   p.x=Math.max(bounds.left+r,Math.min(bounds.right-r,p.x));
   p.z=Math.max(bounds.back+r,Math.min(bounds.front-r,p.z));
+  if(!coversEnabled) return p;
   for(const b of blocks){
     const dx=p.x-b.x, dz=p.z-b.z;
     const px=b.w/2+r-Math.abs(dx), pz=b.d/2+r-Math.abs(dz);
@@ -30,6 +47,7 @@ export function clampPosition(p,r) {
 
 // Slab intersection on a finite segment. Ignore height for navigation.
 export function obstruction(a,b,pad=0){
+  if(!coversEnabled) return 1;
   let first=1;
   for(const box of blocks){
     let near=0, far=first;

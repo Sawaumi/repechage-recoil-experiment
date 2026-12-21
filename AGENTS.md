@@ -15,6 +15,7 @@
 - `config.js`：默认值、预设与本地存储。`ui.js`：面板、导入导出与曲线编辑。`curves.js` / `springs.js`：曲线采样、逼近和弹簧。
 - `balance.js`：失衡、后撤、换脚、站稳、倒地与起身目标。`ragdoll.js`：人偶、伤害、刚体、关节、接触与 PID。每个 Cannon preStep 先刷新接触，再在 PID 中更新平衡目标，最后限制关节。`dummyHud.js`：人偶状态与调试显示。
 - `scene.js` / `targets.js`：场景与钢靶。`viewmodel.js` / `effects.js` / `shells.js`：第一人称模型、动画、烟火与弹壳。
+- `combat.js` / `squadBrain.js` / `squadMap.js` / `combatPose.js` / `arena.js`：交战区、小队 AI（2D 白盒 v2 移植）、小地图、持枪姿态。
 - `aim.js`：瞄准、命中与反馈分发。`feedback.js`：命中标记、横幅和 HUD。`impacts.js` / `decals.js` / `trails.js` / `audio.js`：弹着粒子、弹孔、轨迹与音效。
 
 只读相关模块。大文件先用 `Select-String -Path ragdoll.js -Pattern 'SECTION:|^\s*function '` 定位，再按范围读。新增大块代码时补一个 `// ==== SECTION: 名称 ====` 标记。

@@ -27,7 +27,7 @@
 - **线上 Pages**：不读取也不写入 `localStorage`，并会清除已有 key；刷新后始终回到开屏默认 `AR (JE)` 与其余出厂预设。
 - 同步默认值到源码与本文件 §2.1 / §2.3 使用 `node tools/sync-defaults.mjs`（用法见 `README.md` 或 `--help`）。
 - **Reset Preset**：只把**当前预设**恢复为其出厂值；本地开发时同时覆盖写入本地存储。
-- 面板底部按钮：`Reset Preset`、`Copy Config JSON`、`Export All Presets`、`Download All Presets`、`Import All Presets`（导入 `{ version, active, presets }` 完整 JSON，覆盖六个预设并应用其中的 `active`；剪贴板失败时回退到 textarea + `execCommand`）。`Download All Presets` 直接下载 `repechage-presets-<timestamp>.json`，提示当前预设名和下载文件名。推送前从实际调参的标签下载并用同一文件执行同步和逐项检查。
+- 面板底部按钮：`Reset Preset`、`Copy Config JSON`、`Export All Presets`、`Sync Defaults`（仅本地 `localhost` / `127.0.0.1` 显示；通过 `tools/dev-server.mjs` 的 `POST /api/sync-defaults` 一键写回并校验 `config.js` 与 `guidelines/defaults.md`，服务不支持时自动降级下载 JSON）、`Download All Presets`、`Import All Presets`（导入 `{ version, active, presets }` 完整 JSON，覆盖六个预设并应用其中的 `active`；剪贴板失败时回退到 textarea + `execCommand`）。`Download All Presets` 直接下载 `repechage-presets-<timestamp>.json`，提示当前预设名和下载文件名。离线/批量同步也可双击根目录 `sync-defaults.bat`（支持拖入指定 JSON）。
 
 ### 2.1 默认配置
 
@@ -111,7 +111,7 @@ scene
 
 ## 4. 输入
 
-- 锁定鼠标后开始交战，**V** 切换无敌观察（敌人照常行动，显示视野内未被掩体遮挡的敌人状态）。Esc 暂停敌人的决策、射击与玩家生命计时，物理与靶场特效继续运行。
+- 锁定鼠标后开始交战，**G**（或底部按钮 / 调参面板「场景模式」）切换**实战模式 / 假人模式**，**V** 切换无敌观察（敌人照常行动，显示视野内未被掩体遮挡的敌人状态），**M** 开关左下小队战术小地图。Esc 暂停敌人的决策、射击与玩家生命计时，物理与靶场特效继续运行。
 - 按 **B** 或点击底部「靶位配装」打开换装面板，解锁后也可直接点击场内标牌选择靶位。B 或 Esc 关闭，点击画布重新锁定。
 - Pointer Lock：点击画布调用 `requestPointerLock({ unadjustedMovement: true })`，失败降级为无参调用；点击调参面板不触发。
 - 按键：`W/A/S/D` 移动，`ControlLeft` / `KeyC` 按住下蹲，鼠标左键按住开火，右键开镜（`contextmenu` 已屏蔽）。
@@ -469,9 +469,10 @@ raycaster.setFromCamera(rayTarget, camera)
 - 距离标线：`z = -10 / -20 / -30 / -40`，地面蓝线 + 两侧 `10 m / 20 m / 30 m / 40 m` 标牌。
 - 靶标 5 个静态：`(-8,-34)`、`(8,-34)`、`(-4,-40)`、`(4,-40)`、`(0,-46)`；整体 `group.scale = 1.5`（150% 大小）；躯干 `0.62 × 1.15 × 0.22`（`y = 0.78`），头部 `0.27³`（`y = 1.62`），`userData = { isTarget, isHead }`。钢靶受击与击倒均严格沿**实际子弹入射方向**产生双轴倾倒（前/后/左/右/斜向），并由可调回正刚度与回正阻尼（`targetRightingDamping`）驱动复位；面板提供 `targetInfiniteHp` 开关可将钢靶设为无限血量（仅受击倾倒回弹、永不倒地）。
 - 移动靶 4 个（两排）：z = -37 与 z = -43，每排 baseX = ±5，左右正弦往复，振幅 3.5m；z=-37 排速度 1.1、反相，z=-43 排速度 1.0、反相。每帧 `x = baseX + sin(t * speed + phase) * amplitude` 并 `group.updateMatrixWorld(true)`，保证移动中命中判定使用当前世界矩阵。
-- **交战区**。A 橙、B 黄绿、C 青三路共 22 个箱体。1.48 m 矮墙用来蹲伏和起身射击，2.7–3.2 m 高墙提供侧向探出和绕行路线。`arena.js` 的盒体同时用于场景网格、视线、移动、物理接触与导航，后段保留钢靶。
-- **敌人决策**（`combatBrain.js`）。五名敌人凭视锥、近距离感知、枪声和队友通报定位玩家。目击消失时短暂向最后已知位置压制，失联后搜索。按体型膨胀障碍并建立可视图，A* 求路，随队友间距避让，卡住时重选目的地。选择掩体时检查蹲姿遮挡、站姿或侧探射界、距离、队友占位与侧翼方向。受击优先向远离威胁的位置撤退，换弹或受压时回掩体。
-- **敌人射击**（`combat.js`）。步行约 1.65 m/s，冲刺约 4.6 m/s，冲刺、隐蔽、换弹、失能期间停火。移动腰射每轮 4–6 发，停稳抵肩瞄准至少 0.36 秒后两发点射，弹匣 24 发，换弹 1.65 秒。枪口和肩线检查遮挡，避让队友；射线按散布实际碰撞场景和玩家，腰射每发 6 点、抵肩 11 点。
+- **交战区与模式切换**。A 橙、B 黄绿、C 青三路共 22 个箱体。1.48 m 矮墙用来蹲伏遮蔽和站立越射，2.7–3.2 m 高墙提供侧向探出和绕行路线。`arena.js` 同时导出共用的 `SQUAD_ROSTER` 与 `setCoversEnabled()` 开关：切换至**假人模式**（`G` / 底部按钮 / 面板）时隐藏并移除全部 22 个掩体（视觉网格、`collidables`、Cannon 静态刚体与 `arena.js` 碰撞/视线阻挡），隐藏实战 HUD、小地图与敌方步枪，5 个假人切回主动平衡物理并在靶场排开；切换回**实战模式**时恢复掩体与交战状态。
+- **敌人决策**（`squadBrain.js` + `combat.js`）。4 层正交小队 AI：Layer 0 联合视锥前沿、双姿态（站立/蹲伏）连续战术温度场与共享黑板；Layer 1 EQS 枪线硬约束与边际效用协调器；Layer 2 7 个原子任务（巡逻 / 架枪 / 快推 / 压推 / 待命 / 掩体换弹 / 切角清点）与硬中断；运动黑板处理走廊让位与换防避让。大脑内部使用 **2.5D 高度感知射线**（`segHitsRect3D`）严格区分高掩体（`≥ 2.0 m`）与矮掩体（`1.48 m`）：站立巡逻、视野扫视与架枪枪线均可越过矮墙；矮墙仅在紧贴下蹲时提供遮蔽，远离矮墙后方仍按暴露判定；站立位于矮墙后方为高温暴露态并支持原地站立越射（`low_over`），重压制或换弹时下蹲。士兵拥有显式 `stance`（`stand` / `crouch`）与平滑 `crouch` 权重，与 3D 姿态及 2D 验收台完全同源。玩家开火弹道、受压（46 px 内）与受击方位写入大脑；击倒/击晕时同步骨盆位置并标记失能（`jamTimer`），失去武器（断右手）时进入换弹/掩体状态。
+- **敌人射击**（`combat.js`）。开火时机与目标角由 `squadBrain.js` 决定（含 40° 专注 / 170° 周边双层视锥、反应延迟与友军枪线避让）；在 `pose` 之后用 3D hitscan 执行枪口遮挡检查、队友遮挡检查、场景表面粒子与玩家受击判定（矮墙后优先瞄准玩家无遮挡高度，避免打在墙沿上）。伤害按角色配置：HVY 7、SCT 9、RFL 10、CPT 11。蹲伏状态直接由 `e.stance === 'crouch'` 驱动，无敌观察与出生保护下不扣血。
+- **2D 验收台**（`squad-ai-v2/index.html`）。原生 ES module 直接导入 `../arena.js` 与 `../squadBrain.js`，与 3D 场景共享 `48m × 63m` 场地、22 个高低掩体、5 人编组与全套 AI 决策。高掩体以深色实心斜纹 + 实线边框绘制，矮掩体（1.48 m）以点状填充 + 青色虚线边框标记；玩家与 AI 均以圆形尺寸/青色虚线光环/枪管长度区分站立与蹲伏（玩家按住 `C`/`Ctrl` 或勾选顶部「蹲伏(C)」），子弹与视线采用 2.5D 高度判定（可越过矮掩体射击，蹲伏贴墙可遮蔽）。
 - **身体尺寸和动作**。`rig.js` 把中立位素体从鞋底到头顶标定为 1.83 m（不含外甲），再应用倍率。上臂约 32.4 cm，前臂约 27.0 cm。服装和臂甲按肢段延长，护肘沿关节枢轴定位，Pilot 与靶场共用尺寸。`combatPose.js` 在存活时以双骨 IK 解算步态与持枪，前手可沿护木滑动，武器随抵肩、冲刺、下蹲、受击、射击和换弹运动。击倒、击晕或死亡时由 Cannon 接管并掉枪，恢复后在当前位置继续战斗。下文的主动平衡控制只在物理接管时运行。
 - **主动人偶**。5 个靶位从左到右 01–05 依次为 `(-8.6, 0, -17)`、`(-3.6, 0, -11)`、`(0, 0, -18)`、`(3.6, 0, -11)`、`(8.6, 0, -17)`。默认使用 `dummyModel.js` 按人体截面生成的无甲素体（仅针织头套与素色衣裤鞋靴），各部位的素体几何体由五个靶位共享，护甲外观与碰撞网格由 `pilotArmor.js` / `rangeArmor.js` 挂载。缩放范围 0.5–2 倍，缩放同步重建刚体尺寸、关节枢轴、可视模型和命中区。
   - **实体接触**。每人 15 个 Cannon 刚体，14 个球铰关节（求解器 24 次迭代）。用盒体和球体近似各段承重体积，开启地面与非相邻肢体自碰撞。每个 120 Hz 物理子步先刷新接触与承重，再计算平衡和关节控制，最后按约化转动惯量在速度空间施加内部旋转阻尼与收紧后的解剖学限位（含限位软区缓冲与单向越界阻尼，并由 `dummyJointDamping` 调节整体关节阻尼）。把近地刚体的长轴投影到地面，用实例化软阴影表现鞋底、躯干和残段的接地位置。阴影随高度扩散、淡出，不参与碰撞。
@@ -570,7 +571,7 @@ raycaster.setFromCamera(rayTarget, camera)
 
 ## 12. HUD
 
-- 实战 HUD 在左上显示生命、出生保护或观察状态与本轮击杀。受击红色弧线指向来火方向。生命上限 100，脱战 4 秒后每秒恢复 13 点，归零后 2.5 秒重置交战、回到初始点并保护 2 秒。
+- 实战 HUD 在左上显示生命、出生保护或观察状态与本轮击杀。受击红色弧线指向来火方向。生命上限 100，脱战 4 秒后每秒恢复 13 点，归零后 2.5 秒重置交战、回到初始点并保护 2 秒。按 **M** 可开关左下 2D 战术小地图（`#squad-map`，`squadMap.js`），高/矮掩体分别以实心与点状虚线区分，蹲伏单位带青色虚线环，同时显示 5 名士兵任务色与朝向、玩家位置、团队目标记忆、视野前沿及大脑每帧耗时。
 
 - 人偶血条上方用 `DOWN` 表示仍有体力的击倒，用 `STUNNED` 和递减进度条表示击晕，用 `RISING` 和递增进度条表示起身。死亡后隐藏整组血条。
 - 动态十字准星：4 条短线，间距
@@ -617,7 +618,7 @@ raycaster.setFromCamera(rayTarget, camera)
 | `preset` | 手感预设 (Preset) | `AK (CS)` / `AR (COD)` / `AR (JE)` / `SMG (TTF2)` / `SMG (DL)` / `SG (DL)` |
 
 - 下拉切换立即保存当前预设并加载目标预设（见 2.3）。
-- `Reset Preset` 恢复当前预设的出厂值；`Copy Config JSON` 复制当前预设的 `CONFIG`；`Export All Presets` 复制 `{ version, active, presets }` 全部预设；`Download All Presets` 直接下载同样结构的 `repechage-presets-<timestamp>.json`；`Import All Presets` 优先读取剪贴板，失败时打开粘贴框，校验后覆盖六个预设并应用 `active`。
+- `Reset Preset` 恢复当前预设的出厂值；`Copy Config JSON` 复制当前预设的 `CONFIG`；`Export All Presets` 复制 `{ version, active, presets }` 全部预设；`Sync Defaults`（仅本地显示）直接把当前六套预设写回 `config.js` 与 `guidelines/defaults.md`；`Download All Presets` 直接下载同样结构的 `repechage-presets-<timestamp>.json`；`Import All Presets` 优先读取剪贴板，失败时打开粘贴框，校验后覆盖六个预设并应用 `active`。
 
 ### Recoil（默认展开）
 控件逐项名称、范围、步长以 `index.html` 中 `const fRecoil = ...addFolder(` 起的定义为准（含子文件夹分组与中文显示名）。

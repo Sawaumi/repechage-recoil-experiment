@@ -6,7 +6,7 @@ import { syncApproachViews, APPROACH_FUNCS, approachViewPos, approachViewRot,
   writeApproachParams, currentApproachFunc, approachParamPrefix, sampleRecoilCurve } from './curves.js';
 
 export function initUi({
-  feedback, viewModel, steel, ragdoll, decals,
+  feedback, viewModel, steel, ragdoll, decals, combat,
   applyRecoilEnabled, applyViewmodelRecoilEnabled
 }) {
   let curveCanvases = null;        // 曲线编辑器画布引用
@@ -87,6 +87,21 @@ export function initUi({
   }
 
   const fUi = gui.addFolder('UI (界面与调试)');
+  if (combat) {
+    const modeState = { rangeMode: combat.mode };
+    const modeCtrl = fUi.add(modeState, 'rangeMode', { '实战模式 (combat)': 'combat', '假人模式 (dummy)': 'dummy' })
+      .name('场景模式 (Mode)')
+      .onChange((v) => {
+        combat.setMode(v);
+        feedback.showToast(v === 'dummy' ? '已切换至：假人模式（无掩体）' : '已切换至：实战模式（小队 AI）');
+      });
+    combat.onModeChange((m) => {
+      if (modeState.rangeMode !== m) {
+        modeState.rangeMode = m;
+        modeCtrl.updateDisplay();
+      }
+    });
+  }
   fUi.add(CONFIG.ui, 'dummyHudStyle', { '极简地面+居中 (minimal)': 'minimal', '头顶卡片 (card)': 'card', '旧版16格 (legacy)': 'legacy' })
     .name('假人 UI 风格').onChange(applyDeliveryMode);
   fUi.add(CONFIG.ui, 'panelSide', ['right', 'left']).name('面板位置 (Panel Side)').onChange(applyPanelSide);
@@ -804,6 +819,42 @@ export function initUi({
       };
       copyText(JSON.stringify(payload, null, 2), '全部预设 JSON 已复制到剪贴板');
     },
+    async syncDefaults() {
+      // 一键把当前浏览器内 6 套预设同步写回 config.js 与 guidelines/defaults.md（仅本地 dev-server 可用）
+      PRESETS[activePreset] = structuredClone(CONFIG);
+      const payload = {
+        kind: 'repechage-presets',
+        version: 1,
+        exportedAt: new Date().toISOString(),
+        active: activePreset,
+        presets: PRESETS
+      };
+      try {
+        const res = await fetch('/api/sync-defaults', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        if (res.status === 404 || res.status === 405 || res.status === 501) {
+          actions.downloadAll();
+          feedback.showToast('当前服务不支持直接写入，已改为下载 JSON，请双击 sync-defaults.bat 或用 host.bat 启动');
+          return;
+        }
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.ok) {
+          feedback.showToast(`同步失败：${data.error || res.statusText || '未知错误'}`);
+          return;
+        }
+        feedback.showToast(
+          data.changed
+            ? `已一键同步到源码默认值 (config.js & defaults.md，当前 ${payload.active})`
+            : '源码默认值已是最新（无变化）'
+        );
+      } catch {
+        actions.downloadAll();
+        feedback.showToast('未连接本地同步接口，已改为下载 JSON，请双击 sync-defaults.bat 或用 host.bat 启动');
+      }
+    },
     downloadAll() {
       // 直接下载全部预设 JSON，供 tools/sync-defaults.mjs 自动读取
       PRESETS[activePreset] = structuredClone(CONFIG);
@@ -841,6 +892,10 @@ export function initUi({
   gui.add(actions, 'reset').name('重置当前预设 (Reset Preset)');
   gui.add(actions, 'copy').name('复制当前参数 (Copy Config JSON)');
   gui.add(actions, 'exportAll').name('导出全部预设 (Export All Presets)');
+  const isLocalHost = ['localhost', '127.0.0.1', '::1'].includes(location.hostname);
+  if (isLocalHost) {
+    gui.add(actions, 'syncDefaults').name('一键同步到源码默认 (Sync Defaults)');
+  }
   gui.add(actions, 'downloadAll').name('下载全部预设 (Download All Presets)');
   gui.add(actions, 'importAll').name('导入全部预设 (Import All Presets)');
 

@@ -115,7 +115,13 @@ const feedback = initFeedback();
 const isCrouchHeld = () => !!(keys['ControlLeft'] || keys['KeyC']);
 
 window.addEventListener('keydown', (e) => {
+  if (e.code === 'KeyG' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey &&
+      !e.target.closest('input,textarea,select,[contenteditable]')) {
+    const next = combat.setMode(combat.mode === 'combat' ? 'dummy' : 'combat');
+    feedback.showToast(next === 'dummy' ? '已切换至：假人模式（无掩体）' : '已切换至：实战模式（小队 AI）');
+  }
   if (locked && e.code === 'KeyV' && !e.repeat) combat.toggle();
+  if (locked && e.code === 'KeyM' && !e.repeat) combat.toggleMap();
   keys[e.code] = true;
   if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyC', 'ControlLeft', 'Space'].includes(e.code)) {
     e.preventDefault();
@@ -199,8 +205,17 @@ document.addEventListener('pointerlockerror', () => {
   feedback.showToast('Pointer Lock 被拒绝，请检查浏览器权限');
 });
 
+const modeToggleBtn = document.getElementById('mode-toggle');
+if (modeToggleBtn) {
+  modeToggleBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const next = combat.setMode(combat.mode === 'combat' ? 'dummy' : 'combat');
+    feedback.showToast(next === 'dummy' ? '已切换至：假人模式（无掩体）' : '已切换至：实战模式（小队 AI）');
+  });
+}
+
 initUi({
-  feedback, viewModel, steel, ragdoll, decals,
+  feedback, viewModel, steel, ragdoll, decals, combat,
   applyRecoilEnabled, applyViewmodelRecoilEnabled
 });
 const aimSystem = initAim({

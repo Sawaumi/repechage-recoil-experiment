@@ -1,0 +1,3278 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>TAC-AI 2D · 写实协同推进 FPS 敌人 AI 白盒验证 Demo</title>
+<style>
+  :root {
+    --bg: #0f1318;
+    --panel: #161b23;
+    --panel-2: #1c232d;
+    --border: #2a3442;
+    --text: #e2e8f0;
+    --muted: #8b9bb0;
+    --accent: #38bdf8;
+    --accent-dim: rgba(56, 189, 248, 0.16);
+    --amber: #f59e0b;
+    --red: #ef4444;
+    --green: #22c55e;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    --sans: "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+  }
+
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    overflow: hidden;
+    user-select: none;
+  }
+
+  #app {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: 100%;
+  }
+
+  /* Top toolbar */
+  #topbar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 10px;
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+    flex-wrap: wrap;
+    z-index: 10;
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-family: var(--mono);
+    font-weight: 700;
+    font-size: 13px;
+    letter-spacing: 0.04em;
+    color: var(--accent);
+    padding-right: 8px;
+    border-right: 1px solid var(--border);
+  }
+  .brand .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--green);
+    box-shadow: 0 0 8px var(--green);
+  }
+
+  .tb-group {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding-right: 8px;
+    border-right: 1px solid var(--border);
+  }
+  .tb-group:last-child { border-right: none; padding-right: 0; }
+  .tb-label {
+    font-size: 11px;
+    color: var(--muted);
+    margin-right: 2px;
+  }
+
+  button, .pill {
+    appearance: none;
+    background: var(--panel-2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 4px 8px;
+    font-size: 11.5px;
+    font-family: var(--sans);
+    cursor: pointer;
+    transition: background 0.12s, border-color 0.12s, color 0.12s;
+    white-space: nowrap;
+  }
+  button:hover { border-color: #4b5c73; background: #222b37; }
+  button.active {
+    background: var(--accent-dim);
+    border-color: var(--accent);
+    color: #bae6fd;
+  }
+  button.warn.active {
+    background: rgba(245, 158, 11, 0.18);
+    border-color: var(--amber);
+    color: #fde68a;
+  }
+  button.danger:hover {
+    border-color: var(--red);
+    color: #fecaca;
+  }
+  button.good.active {
+    background: rgba(34, 197, 94, 0.18);
+    border-color: var(--green);
+    color: #bbf7d0;
+  }
+
+  .spacer { flex: 1; }
+
+  #squad-status-badge {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--muted);
+    background: #10151c;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 3px 8px;
+  }
+  #squad-status-badge strong { color: var(--text); }
+  #squad-status-badge .phase-tag {
+    padding: 1px 5px;
+    border-radius: 3px;
+    background: rgba(56, 189, 248, 0.18);
+    color: var(--accent);
+    font-weight: 600;
+  }
+  #squad-status-badge .phase-tag.fallback {
+    background: rgba(239, 68, 68, 0.22);
+    color: #fca5a5;
+  }
+
+  /* Main layout */
+  #main {
+    flex: 1;
+    display: flex;
+    min-height: 0;
+    position: relative;
+  }
+
+  #stage-wrap {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    background: #0d1116;
+  }
+
+  #canvas-holder {
+    flex: 1;
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    min-height: 0;
+    padding: 6px;
+  }
+
+  canvas#game {
+    display: block;
+    background: #14181e;
+    border: 1px solid #2b3544;
+    border-radius: 3px;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+    cursor: crosshair;
+  }
+
+  #controls-hint {
+    position: absolute;
+    left: 14px;
+    bottom: 12px;
+    font-size: 11px;
+    font-family: var(--mono);
+    color: rgba(226, 232, 240, 0.78);
+    background: rgba(15, 19, 24, 0.78);
+    border: 1px solid rgba(42, 52, 66, 0.9);
+    border-radius: 4px;
+    padding: 3px 8px;
+    pointer-events: none;
+  }
+  #controls-hint kbd {
+    display: inline-block;
+    padding: 0 4px;
+    border: 1px solid #475569;
+    border-radius: 2px;
+    background: #1e293b;
+    color: #f8fafc;
+    font-size: 10px;
+    margin: 0 1px;
+  }
+
+  #pause-banner {
+    position: absolute;
+    top: 14px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-family: var(--mono);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    color: #fde68a;
+    background: rgba(20, 24, 30, 0.9);
+    border: 1px solid var(--amber);
+    border-radius: 4px;
+    padding: 4px 12px;
+    pointer-events: none;
+    display: none;
+  }
+  #pause-banner.show { display: block; }
+
+  /* Bottom event log */
+  #log-panel {
+    height: 118px;
+    background: var(--panel);
+    border-top: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+  }
+  #log-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 3px 10px;
+    border-bottom: 1px solid #222a36;
+    font-size: 11px;
+    color: var(--muted);
+    font-family: var(--mono);
+  }
+  #log-list {
+    flex: 1;
+    overflow-y: auto;
+    padding: 4px 10px;
+    font-family: var(--mono);
+    font-size: 11px;
+    line-height: 1.48;
+  }
+  .log-entry { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .log-t { color: #64748b; margin-right: 6px; }
+  .log-cat-director { color: #38bdf8; }
+  .log-cat-lkp { color: #f87171; }
+  .log-cat-bark { color: #fde68a; }
+  .log-cat-lof { color: #fb923c; }
+  .log-cat-supp { color: #c084fc; }
+  .log-cat-morale { color: #f43f5e; font-weight: 600; }
+  .log-cat-grenade { color: #fbbf24; font-weight: 600; }
+  .log-cat-system { color: #94a3b8; }
+
+  /* Right collapsible sidebar */
+  #sidebar {
+    width: 280px;
+    background: var(--panel);
+    border-left: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    transition: width 0.16s ease;
+    overflow: hidden;
+  }
+  #sidebar.collapsed { width: 0; border-left: none; }
+
+  #sidebar-scroll {
+    flex: 1;
+    overflow-y: auto;
+    padding: 10px 12px;
+    width: 280px;
+  }
+
+  .sec-title {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    color: var(--accent);
+    text-transform: uppercase;
+    margin: 10px 0 6px;
+    padding-bottom: 3px;
+    border-bottom: 1px solid #242e3c;
+  }
+  .sec-title:first-child { margin-top: 0; }
+
+  .chk-row {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 12px;
+    color: var(--text);
+    padding: 3px 0;
+    cursor: pointer;
+  }
+  .chk-row input[type="checkbox"] {
+    accent-color: var(--accent);
+    width: 14px;
+    height: 14px;
+    margin: 0;
+    cursor: pointer;
+  }
+
+  .slider-row {
+    margin: 6px 0;
+  }
+  .slider-head {
+    display: flex;
+    justify-content: space-between;
+    font-size: 11.5px;
+    color: #cbd5e1;
+    margin-bottom: 2px;
+  }
+  .slider-val {
+    font-family: var(--mono);
+    color: var(--accent);
+  }
+  input[type="range"] {
+    width: 100%;
+    height: 4px;
+    accent-color: var(--accent);
+    cursor: pointer;
+  }
+
+  .bb-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px 8px;
+    font-family: var(--mono);
+    font-size: 11px;
+    background: #10151c;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 6px 8px;
+    margin-bottom: 6px;
+  }
+  .bb-k { color: var(--muted); }
+  .bb-v { color: var(--text); text-align: right; font-weight: 600; }
+
+  .legend-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    font-size: 10.5px;
+    color: var(--muted);
+    margin-top: 4px;
+  }
+  .legend-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .swatch {
+    width: 10px;
+    height: 10px;
+    border-radius: 2px;
+    display: inline-block;
+  }
+
+  /* Scrollbars */
+  ::-webkit-scrollbar { width: 7px; height: 7px; }
+  ::-webkit-scrollbar-track { background: #11161d; }
+  ::-webkit-scrollbar-thumb { background: #2c3747; border-radius: 4px; }
+  ::-webkit-scrollbar-thumb:hover { background: #3b495e; }
+</style>
+</head>
+<body>
+<div id="app">
+  <!-- Top Toolbar -->
+  <div id="topbar">
+    <div class="brand"><span class="dot"></span>TAC-AI 2D</div>
+
+    <div class="tb-group" id="preset-buttons">
+      <span class="tb-label">预设</span>
+      <button data-preset="standard" class="active">1. 标准交替推进</button>
+      <button data-preset="flank">2. 侧翼包抄验证</button>
+      <button data-preset="suppress">3. 压制测试</button>
+      <button data-preset="fallback">4. 减员后撤验证</button>
+    </div>
+
+    <div class="tb-group">
+      <button id="btn-god" class="good active" title="开启后玩家不会受到伤害">无敌 ON</button>
+      <button id="btn-pause" title="快捷键 Space">暂停</button>
+      <button id="btn-step" title="单帧步进 (16.7ms)">步进</button>
+      <button id="btn-reset" class="danger">重置</button>
+    </div>
+
+    <div class="tb-group" id="speed-buttons">
+      <span class="tb-label">倍速</span>
+      <button data-speed="0.25">0.25x</button>
+      <button data-speed="0.5">0.5x</button>
+      <button data-speed="1" class="active">1x</button>
+    </div>
+
+    <div class="tb-group">
+      <button id="btn-audio" title="切换 Web Audio API 合成音效">音效 ON</button>
+    </div>
+
+    <div class="spacer"></div>
+
+    <div id="squad-status-badge">
+      <span>存活 <strong id="hud-alive">4/4</strong></span>
+      <span>士气 <strong id="hud-morale">100</strong></span>
+      <span>激进度 <strong id="hud-aggr">0.35</strong></span>
+      <span class="phase-tag" id="hud-phase">ESTABLISH</span>
+    </div>
+
+    <button id="btn-toggle-panel" class="active">调参面板</button>
+  </div>
+
+  <!-- Main Workspace -->
+  <div id="main">
+    <div id="stage-wrap">
+      <div id="canvas-holder">
+        <canvas id="game" width="1200" height="760"></canvas>
+        <div id="pause-banner">PAUSED · SPACE 恢复</div>
+        <div id="controls-hint">
+          <kbd>WASD</kbd> 移动
+          <kbd>Shift</kbd> 冲刺(大声波)
+          <kbd>C</kbd> 蹲姿
+          <kbd>鼠标左键</kbd> 射击(近失压制)
+          <kbd>R</kbd> 换弹
+          <kbd>Q</kbd> 烟雾弹
+          <kbd>Space</kbd> 暂停
+        </div>
+      </div>
+
+      <!-- Compact Log Panel -->
+      <div id="log-panel">
+        <div id="log-header">
+          <span>SHARED BLACKBOARD &amp; TACTICAL EVENT LOG</span>
+          <div style="display:flex;gap:8px;align-items:center;">
+            <span id="hud-player-info">HP 100 | AMMO 30/30 | 站姿</span>
+            <button id="btn-clear-log" style="padding:1px 6px;font-size:10px;">清空</button>
+          </div>
+        </div>
+        <div id="log-list"></div>
+      </div>
+    </div>
+
+    <!-- Collapsible Right Sidebar -->
+    <aside id="sidebar">
+      <div id="sidebar-scroll">
+        <div class="sec-title">黑板实时状态</div>
+        <div class="bb-grid">
+          <span class="bb-k">LOS 状态</span><span class="bb-v" id="bb-los">无目视</span>
+          <span class="bb-k">LKP 置信度</span><span class="bb-v" id="bb-conf">0%</span>
+          <span class="bb-k">LKP 确认清空</span><span class="bb-v" id="bb-empty">否</span>
+          <span class="bb-k">移动令牌</span><span class="bb-v" id="bb-mtok">0 / 1</span>
+          <span class="bb-k">投掷令牌</span><span class="bb-v" id="bb-gtok">0 / 1</span>
+          <span class="bb-k">模式</span><span class="bb-v" id="bb-mode">advance</span>
+        </div>
+
+        <div class="sec-title">画布可视化叠加</div>
+        <label class="chk-row"><input type="checkbox" id="dbg-cover" checked /> 掩体节点与实时 EQS 分数</label>
+        <label class="chk-row"><input type="checkbox" id="dbg-lkp" checked /> 共享黑板 LKP 与误差圆</label>
+        <label class="chk-row"><input type="checkbox" id="dbg-links" checked /> 小队协同连线与令牌</label>
+        <label class="chk-row"><input type="checkbox" id="dbg-perception" checked /> 感知视锥与玩家声波</label>
+        <label class="chk-row"><input type="checkbox" id="dbg-lof" checked /> 射界 (LOF) 射线检测</label>
+        <label class="chk-row"><input type="checkbox" id="dbg-bars" checked /> 实体头顶迷你状态条</label>
+        <div class="legend-row">
+          <span class="legend-chip"><span class="swatch" style="background:#526175"></span>高掩体</span>
+          <span class="legend-chip"><span class="swatch" style="background:#9c8549"></span>低掩体</span>
+          <span class="legend-chip"><span class="swatch" style="background:#22c55e"></span>EQS高分</span>
+          <span class="legend-chip"><span class="swatch" style="background:#ef4444"></span>LOF阻挡</span>
+        </div>
+
+        <div class="sec-title">小队令牌机制</div>
+        <div class="slider-row">
+          <div class="slider-head"><span>移动令牌上限</span><span class="slider-val" id="val-moveTokens">1</span></div>
+          <input type="range" id="sld-moveTokens" min="1" max="2" step="1" value="1" />
+        </div>
+        <div class="slider-row">
+          <div class="slider-head"><span>投掷物令牌上限</span><span class="slider-val" id="val-grenadeTokens">1</span></div>
+          <input type="range" id="sld-grenadeTokens" min="0" max="1" step="1" value="1" />
+        </div>
+        <div class="slider-row">
+          <div class="slider-head"><span>减员后撤比例</span><span class="slider-val" id="val-fallbackRatio">0.50</span></div>
+          <input type="range" id="sld-fallbackRatio" min="0.25" max="0.75" step="0.05" value="0.5" />
+        </div>
+
+        <div class="sec-title">EQS 掩体评分权重</div>
+        <div class="slider-row">
+          <div class="slider-head"><span>推进收益</span><span class="slider-val" id="val-wAdvance">1.20</span></div>
+          <input type="range" id="sld-wAdvance" min="0" max="2.5" step="0.05" value="1.2" />
+        </div>
+        <div class="slider-row">
+          <div class="slider-head"><span>侧翼角度 (交叉火力)</span><span class="slider-val" id="val-wFlank">1.35</span></div>
+          <input type="range" id="sld-wFlank" min="0" max="2.5" step="0.05" value="1.35" />
+        </div>
+        <div class="slider-row">
+          <div class="slider-head"><span>暴露风险惩罚</span><span class="slider-val" id="val-wExposure">1.40</span></div>
+          <input type="range" id="sld-wExposure" min="0" max="2.5" step="0.05" value="1.4" />
+        </div>
+        <div class="slider-row">
+          <div class="slider-head"><span>防扎堆惩罚</span><span class="slider-val" id="val-wSpacing">1.80</span></div>
+          <input type="range" id="sld-wSpacing" min="0" max="3.0" step="0.05" value="1.8" />
+        </div>
+
+        <div class="sec-title">压制系统 (Suppression)</div>
+        <div class="slider-row">
+          <div class="slider-head"><span>近失增加量</span><span class="slider-val" id="val-suppGain">18</span></div>
+          <input type="range" id="sld-suppGain" min="5" max="35" step="1" value="18" />
+        </div>
+        <div class="slider-row">
+          <div class="slider-head"><span>缩回掩体阈值</span><span class="slider-val" id="val-suppThreshold">55</span></div>
+          <input type="range" id="sld-suppThreshold" min="30" max="90" step="1" value="55" />
+        </div>
+        <div class="slider-row">
+          <div class="slider-head"><span>衰减速度 (/s)</span><span class="slider-val" id="val-suppDecay">11</span></div>
+          <input type="range" id="sld-suppDecay" min="4" max="25" step="1" value="11" />
+        </div>
+
+        <div class="sec-title">枪械手感与宽容度</div>
+        <div class="slider-row">
+          <div class="slider-head"><span>瞄准收敛时间 (s)</span><span class="slider-val" id="val-aimConverge">0.55</span></div>
+          <input type="range" id="sld-aimConverge" min="0.15" max="1.5" step="0.05" value="0.55" />
+        </div>
+        <div class="slider-row">
+          <div class="slider-head"><span>首发警告弹数量</span><span class="slider-val" id="val-graceShots">1</span></div>
+          <input type="range" id="sld-graceShots" min="0" max="2" step="1" value="1" />
+        </div>
+        <div class="slider-row">
+          <div class="slider-head"><span>散射倍率</span><span class="slider-val" id="val-spreadMult">1.00</span></div>
+          <input type="range" id="sld-spreadMult" min="0.3" max="2.5" step="0.05" value="1.0" />
+        </div>
+        <div class="slider-row">
+          <div class="slider-head"><span>敌人弹匣容量</span><span class="slider-val" id="val-magSize">24</span></div>
+          <input type="range" id="sld-magSize" min="20" max="30" step="1" value="24" />
+        </div>
+      </div>
+    </aside>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  // =========================================================================
+  // 0. CONSTANTS & CONFIGURATION
+  // =========================================================================
+  const WORLD_W = 1200;
+  const WORLD_H = 760;
+  const WALL_T = 18;
+  const NAV_CELL = 40;
+  const NAV_COLS = WORLD_W / NAV_CELL; // 30
+  const NAV_ROWS = WORLD_H / NAV_CELL; // 19
+
+  const CONFIG = {
+    moveTokensMax: 1,
+    grenadeTokensMax: 1,
+    fallbackRatio: 0.5,
+    wAdvance: 1.2,
+    wFlank: 1.35,
+    wExposure: 1.4,
+    wSpacing: 1.8,
+    suppGain: 18,
+    suppThreshold: 55,
+    suppDecay: 11,
+    aimConverge: 0.55,
+    graceShots: 1,
+    spreadMult: 1.0,
+    magSize: 24,
+    godMode: true,
+    audioEnabled: true,
+    timeScale: 1.0,
+    paused: false,
+    preset: 'standard',
+    debug: {
+      cover: true,
+      lkp: true,
+      links: true,
+      perception: true,
+      lof: true,
+      bars: true,
+    }
+  };
+
+  // =========================================================================
+  // 1. MATH & GEOMETRY UTILITIES
+  // =========================================================================
+  const Geom = {
+    clamp(v, lo, hi) { return v < lo ? lo : (v > hi ? hi : v); },
+    lerp(a, b, t) { return a + (b - a) * t; },
+    dist(ax, ay, bx, by) { return Math.hypot(bx - ax, by - ay); },
+    distSq(ax, ay, bx, by) { const dx = bx - ax, dy = by - ay; return dx * dx + dy * dy; },
+    angleWrap(a) {
+      while (a > Math.PI) a -= Math.PI * 2;
+      while (a < -Math.PI) a += Math.PI * 2;
+      return a;
+    },
+    angleDiff(a, b) { return Geom.angleWrap(b - a); },
+    norm(x, y) {
+      const l = Math.hypot(x, y);
+      return l > 1e-6 ? { x: x / l, y: y / l } : { x: 1, y: 0 };
+    },
+    pointInRect(px, py, r, pad = 0) {
+      return px >= r.x - pad && px <= r.x + r.w + pad && py >= r.y - pad && py <= r.y + r.h + pad;
+    },
+    // Liang-Barsky segment-AABB intersection returning earliest t in [0,1] or null
+    segRectHit(x1, y1, x2, y2, r) {
+      const dx = x2 - x1, dy = y2 - y1;
+      let t0 = 0, t1 = 1;
+      const p = [-dx, dx, -dy, dy];
+      const q = [x1 - r.x, r.x + r.w - x1, y1 - r.y, r.y + r.h - y1];
+      for (let i = 0; i < 4; i++) {
+        if (Math.abs(p[i]) < 1e-8) {
+          if (q[i] < 0) return null;
+        } else {
+          const t = q[i] / p[i];
+          if (p[i] < 0) {
+            if (t > t1) return null;
+            if (t > t0) t0 = t;
+          } else {
+            if (t < t0) return null;
+            if (t < t1) t1 = t;
+          }
+        }
+      }
+      return t0 >= 0 && t0 <= 1 ? t0 : null;
+    },
+    // Distance from point (px,py) to segment (x1,y1)-(x2,y2)
+    pointSegDist(px, py, x1, y1, x2, y2) {
+      const dx = x2 - x1, dy = y2 - y1;
+      const lenSq = dx * dx + dy * dy;
+      if (lenSq < 1e-8) return Math.hypot(px - x1, py - y1);
+      const t = Geom.clamp(((px - x1) * dx + (py - y1) * dy) / lenSq, 0, 1);
+      return Math.hypot(px - (x1 + dx * t), py - (y1 + dy * t));
+    },
+    segCircleHit(x1, y1, x2, y2, cx, cy, r) {
+      const dx = x2 - x1, dy = y2 - y1;
+      const lenSq = dx * dx + dy * dy;
+      if (lenSq < 1e-8) return Math.hypot(cx - x1, cy - y1) <= r ? 0 : null;
+      const t = Geom.clamp(((cx - x1) * dx + (cy - y1) * dy) / lenSq, 0, 1);
+      const hx = x1 + dx * t, hy = y1 + dy * t;
+      return Math.hypot(cx - hx, cy - hy) <= r ? t : null;
+    },
+    circleRectResolve(cx, cy, r, rect) {
+      const nx = Geom.clamp(cx, rect.x, rect.x + rect.w);
+      const ny = Geom.clamp(cy, rect.y, rect.y + rect.h);
+      const dx = cx - nx, dy = cy - ny;
+      const dSq = dx * dx + dy * dy;
+      if (dSq >= r * r) return null;
+      if (dSq > 1e-6) {
+        const d = Math.sqrt(dSq);
+        return { x: cx + (dx / d) * (r - d), y: cy + (dy / d) * (r - d) };
+      }
+      // Inside rect: push out along nearest edge
+      const left = cx - rect.x, right = rect.x + rect.w - cx;
+      const top = cy - rect.y, bottom = rect.y + rect.h - cy;
+      const m = Math.min(left, right, top, bottom);
+      if (m === left) return { x: rect.x - r, y: cy };
+      if (m === right) return { x: rect.x + rect.w + r, y: cy };
+      if (m === top) return { x: cx, y: rect.y - r };
+      return { x: cx, y: rect.y + rect.h + r };
+    }
+  };
+
+  // =========================================================================
+  // 2. EVENT LOG
+  // =========================================================================
+  class EventLog {
+    constructor(el) {
+      this.el = el;
+      this.maxEntries = 90;
+      this.entries = [];
+    }
+    clear() {
+      this.entries.length = 0;
+      this.el.innerHTML = '';
+    }
+    add(time, cat, msg) {
+      const ts = time.toFixed(1).padStart(4, '0') + 's';
+      const div = document.createElement('div');
+      div.className = 'log-entry';
+      div.innerHTML = `<span class="log-t">[${ts}]</span><span class="log-cat-${cat}">${msg}</span>`;
+      this.el.appendChild(div);
+      this.entries.push(div);
+      if (this.entries.length > this.maxEntries) {
+        const old = this.entries.shift();
+        if (old.parentNode) old.parentNode.removeChild(old);
+      }
+      this.el.scrollTop = this.el.scrollHeight;
+    }
+  }
+
+  // =========================================================================
+  // 3. AUDIO ENGINE (Optional Web Audio API Synth, Zero External Files)
+  // =========================================================================
+  class AudioEngine {
+    constructor() {
+      this.ctx = null;
+      this.noiseBuf = null;
+    }
+    unlock() {
+      if (!CONFIG.audioEnabled) return;
+      if (!this.ctx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return;
+        this.ctx = new AC();
+        this.noiseBuf = this.ctx.createBuffer(1, this.ctx.sampleRate * 0.25, this.ctx.sampleRate);
+        const data = this.noiseBuf.getChannelData(0);
+        for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+      }
+      if (this.ctx.state === 'suspended') {
+        this.ctx.resume().catch(() => {});
+      }
+    }
+    _ready() {
+      return CONFIG.audioEnabled && this.ctx && this.ctx.state === 'running';
+    }
+    playShot(isPlayer = false, gainScale = 1) {
+      if (!this._ready()) return;
+      const t = this.ctx.currentTime;
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.noiseBuf;
+      const filt = this.ctx.createBiquadFilter();
+      filt.type = 'bandpass';
+      filt.frequency.setValueAtTime(isPlayer ? 1200 : 900, t);
+      filt.Q.setValueAtTime(0.8, t);
+      const gain = this.ctx.createGain();
+      const v = (isPlayer ? 0.14 : 0.085) * gainScale;
+      gain.gain.setValueAtTime(v, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.09);
+      src.connect(filt).connect(gain).connect(this.ctx.destination);
+      src.start(t);
+      src.stop(t + 0.1);
+    }
+    playWhiz() {
+      if (!this._ready()) return;
+      const t = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(1900, t);
+      osc.frequency.exponentialRampToValueAtTime(520, t + 0.08);
+      const gain = this.ctx.createGain();
+      gain.gain.setValueAtTime(0.035, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.085);
+      osc.connect(gain).connect(this.ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.09);
+    }
+    playReload() {
+      if (!this._ready()) return;
+      const t = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      osc.type = 'square';
+      osc.frequency.setValueAtTime(280, t);
+      osc.frequency.setValueAtTime(420, t + 0.05);
+      const gain = this.ctx.createGain();
+      gain.gain.setValueAtTime(0.03, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.11);
+      osc.connect(gain).connect(this.ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.12);
+    }
+    playBeep(freq = 1200) {
+      if (!this._ready()) return;
+      const t = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, t);
+      const gain = this.ctx.createGain();
+      gain.gain.setValueAtTime(0.05, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.06);
+      osc.connect(gain).connect(this.ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.07);
+    }
+    playExplosion() {
+      if (!this._ready()) return;
+      const t = this.ctx.currentTime;
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.noiseBuf;
+      const filt = this.ctx.createBiquadFilter();
+      filt.type = 'lowpass';
+      filt.frequency.setValueAtTime(480, t);
+      filt.frequency.exponentialRampToValueAtTime(90, t + 0.24);
+      const gain = this.ctx.createGain();
+      gain.gain.setValueAtTime(0.22, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.25);
+      src.connect(filt).connect(gain).connect(this.ctx.destination);
+      src.start(t);
+      src.stop(t + 0.26);
+    }
+    playSmoke() {
+      if (!this._ready()) return;
+      const t = this.ctx.currentTime;
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.noiseBuf;
+      const filt = this.ctx.createBiquadFilter();
+      filt.type = 'highpass';
+      filt.frequency.setValueAtTime(1600, t);
+      const gain = this.ctx.createGain();
+      gain.gain.setValueAtTime(0.05, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.24);
+      src.connect(filt).connect(gain).connect(this.ctx.destination);
+      src.start(t);
+      src.stop(t + 0.25);
+    }
+  }
+
+  // =========================================================================
+  // 4. TELEGRAPHING / BARKS (Anti-overlap + Cooldowns)
+  // =========================================================================
+  class BarkSystem {
+    constructor(log) {
+      this.log = log;
+      this.active = []; // { agentId, text, x, y, life, maxLife, color }
+      this.lastGlobalTime = -99;
+      this.lastAgentTime = new Map();
+      this.lastPhraseTime = new Map();
+    }
+    reset() {
+      this.active.length = 0;
+      this.lastGlobalTime = -99;
+      this.lastAgentTime.clear();
+      this.lastPhraseTime.clear();
+    }
+    say(simTime, agent, text, color = '#fde68a', force = false) {
+      const lastA = this.lastAgentTime.get(agent.id) ?? -99;
+      const lastP = this.lastPhraseTime.get(text) ?? -99;
+      if (!force) {
+        if (simTime - this.lastGlobalTime < 0.35) return false;
+        if (simTime - lastA < 1.35) return false;
+        if (simTime - lastP < 2.2) return false;
+      }
+      this.lastGlobalTime = simTime;
+      this.lastAgentTime.set(agent.id, simTime);
+      this.lastPhraseTime.set(text, simTime);
+
+      // Replace existing bark for this agent so bubbles stay clean
+      this.active = this.active.filter(b => b.agentId !== agent.id);
+      this.active.push({
+        agentId: agent.id,
+        text,
+        x: agent.x,
+        y: agent.y,
+        life: 0,
+        maxLife: 2.15,
+        color
+      });
+      this.log.add(simTime, 'bark', `${agent.id} bark: "${text}"`);
+      return true;
+    }
+    update(dt, agents) {
+      const byId = new Map(agents.map(a => [a.id, a]));
+      for (let i = this.active.length - 1; i >= 0; i--) {
+        const b = this.active[i];
+        b.life += dt;
+        const ag = byId.get(b.agentId);
+        if (ag) { b.x = ag.x; b.y = ag.y; }
+        if (b.life >= b.maxLife) this.active.splice(i, 1);
+      }
+    }
+  }
+
+  // =========================================================================
+  // 5. SHARED BLACKBOARD (Strict Iron Law: NO live player coordinate access)
+  // =========================================================================
+  class SharedBlackboard {
+    constructor(log) {
+      this.log = log;
+      this.reset();
+    }
+    reset() {
+      this.playerLKP = {
+        pos: null,
+        time: -999,
+        confidence: 0,
+        errorRadius: 0,
+        confirmedEmpty: false,
+        source: 'none',
+        detectedReloadAt: -999
+      };
+      this.coverReservations = new Map(); // coverId -> agentId
+      this.agentStates = new Map();       // agentId -> summary snapshot
+      this.aliveCount = 4;
+      this.totalCount = 4;
+      this.morale = 100;
+      this.aggressionWeight = 0.35;
+      this.mode = 'advance';              // 'advance' | 'fallback' | 'search'
+      this.phase = 'establish';           // 'establish' | 'advance' | 'swap' | 'fallback' | 'search'
+      this.pendingGrenade = null;         // { active, targetPos, throwerId, explodeAt }
+      this.activeSuppressorId = null;
+      this.activeMoverId = null;
+      this.hasAnyVisualLOS = false;
+      this.lastGrenadeTime = -99;
+      this.phaseTimer = 0;
+      this.lastEmptyLogTime = -99;
+    }
+    /** Iron Law accessor: ONLY returns believed LKP position, never live player position. */
+    getThreatPos() {
+      return this.playerLKP.pos ? { x: this.playerLKP.pos.x, y: this.playerLKP.pos.y } : null;
+    }
+    reserveCover(coverId, agentId) {
+      this.releaseAgentCover(agentId);
+      if (coverId) this.coverReservations.set(coverId, agentId);
+    }
+    releaseAgentCover(agentId) {
+      for (const [cid, aid] of this.coverReservations.entries()) {
+        if (aid === agentId) this.coverReservations.delete(cid);
+      }
+    }
+    isCoverReservedByOther(coverId, agentId) {
+      const owner = this.coverReservations.get(coverId);
+      return owner !== undefined && owner !== agentId;
+    }
+    updateLKPVisual(simTime, x, y, sourceAgentId) {
+      const wasNone = !this.playerLKP.pos || (simTime - this.playerLKP.time > 4.0) || this.playerLKP.confirmedEmpty;
+      this.playerLKP.pos = { x, y };
+      this.playerLKP.time = simTime;
+      this.playerLKP.confidence = 1.0;
+      this.playerLKP.errorRadius = 0;
+      this.playerLKP.confirmedEmpty = false;
+      this.playerLKP.source = 'visual';
+      if (wasNone) {
+        this.log.add(simTime, 'lkp', `LKP visual lock by ${sourceAgentId} at (${Math.round(x)}, ${Math.round(y)})`);
+      }
+    }
+    updateLKPAudio(simTime, x, y, errorRadius, reason, sourceAgentId) {
+      // Do not degrade a very recent visual lock with noisy audio
+      if (this.hasAnyVisualLOS && simTime - this.playerLKP.time < 0.8) return;
+      const hadFreshVisual = this.playerLKP.source === 'visual' && simTime - this.playerLKP.time < 2.0;
+      if (hadFreshVisual && reason === 'footstep') return;
+      const jx = (Math.random() - 0.5) * 2 * errorRadius * 0.45;
+      const jy = (Math.random() - 0.5) * 2 * errorRadius * 0.45;
+      this.playerLKP.pos = {
+        x: Geom.clamp(x + jx, 40, WORLD_W - 40),
+        y: Geom.clamp(y + jy, 40, WORLD_H - 40)
+      };
+      this.playerLKP.time = simTime;
+      this.playerLKP.confidence = Math.max(this.playerLKP.confidence, reason === 'gunfire' ? 0.72 : 0.48);
+      this.playerLKP.errorRadius = Math.max(16, errorRadius);
+      this.playerLKP.confirmedEmpty = false;
+      this.playerLKP.source = 'audio';
+      this.log.add(simTime, 'lkp', `LKP updated via ${reason} (${sourceAgentId}, ±${Math.round(errorRadius)}px)`);
+    }
+    reportPlayerReload(simTime, sourceAgentId) {
+      if (simTime - this.playerLKP.detectedReloadAt > 2.2) {
+        this.playerLKP.detectedReloadAt = simTime;
+        this.log.add(simTime, 'director', `${sourceAgentId} detected player reload -> aggression spike!`);
+      }
+    }
+    markLKPEmpty(simTime, agentId) {
+      if (!this.playerLKP.confirmedEmpty && this.playerLKP.pos) {
+        this.playerLKP.confirmedEmpty = true;
+        this.playerLKP.confidence = 0.15;
+        if (simTime - this.lastEmptyLogTime > 1.5) {
+          this.lastEmptyLogTime = simTime;
+          this.log.add(simTime, 'lkp', `${agentId} checked LKP -> confirmedEmpty = true`);
+        }
+      }
+    }
+    decay(dt, simTime) {
+      if (this.playerLKP.pos && !this.hasAnyVisualLOS) {
+        const age = simTime - this.playerLKP.time;
+        if (age > 1.2) {
+          this.playerLKP.confidence = Math.max(0.1, this.playerLKP.confidence - dt * 0.06);
+          this.playerLKP.errorRadius = Math.min(110, this.playerLKP.errorRadius + dt * 6.5);
+        }
+      }
+    }
+    syncAgentSnapshot(agent) {
+      this.agentStates.set(agent.id, {
+        role: agent.role,
+        state: agent.state,
+        hp: agent.hp,
+        ammo: agent.ammo,
+        maxAmmo: agent.maxAmmo,
+        suppression: agent.suppression,
+        hasMoveToken: agent.hasMoveToken,
+        hasGrenadeToken: agent.hasGrenadeToken,
+        targetCoverId: agent.targetCoverId,
+        pos: { x: agent.x, y: agent.y },
+        aimDir: agent.aimAngle,
+        lastFireTime: agent.lastFireTime,
+        alive: agent.alive,
+        reloading: agent.reloading,
+        suppressed: agent.suppressed
+      });
+    }
+  }
+
+  // =========================================================================
+  // 6. COVER SYSTEM & TACTICAL EVALUATOR (Map + Nodes + EQS + Lightweight A*)
+  // =========================================================================
+  class CoverSystem {
+    constructor() {
+      this.obstacles = [];
+      this.nodes = [];
+      this.navBlocked = new Uint8Array(NAV_COLS * NAV_ROWS);
+    }
+
+    build(presetId) {
+      this.obstacles = [];
+      this.nodes = [];
+
+      // Outer walls
+      this._addWall(0, 0, WORLD_W, WALL_T, 'high');
+      this._addWall(0, WORLD_H - WALL_T, WORLD_W, WALL_T, 'high');
+      this._addWall(0, 0, WALL_T, WORLD_H, 'high');
+      this._addWall(WORLD_W - WALL_T, 0, WALL_T, WORLD_H, 'high');
+
+      let nodeSeq = 1;
+      const attach = (rect, side, frac = 0.5) => {
+        const offset = 24;
+        const peekShift = 30;
+        let x, y, nx, ny, px, py, peekLeft, peekRight, peekTop;
+        if (side === 'N') {
+          x = rect.x + rect.w * frac; y = rect.y - offset;
+          nx = 0; ny = 1; // wall is South (+y)
+          peekLeft = { x: rect.x - peekShift * 0.6, y: rect.y - offset };
+          peekRight = { x: rect.x + rect.w + peekShift * 0.6, y: rect.y - offset };
+        } else if (side === 'S') {
+          x = rect.x + rect.w * frac; y = rect.y + rect.h + offset;
+          nx = 0; ny = -1; // wall is North (-y)
+          peekLeft = { x: rect.x + rect.w + peekShift * 0.6, y: rect.y + rect.h + offset };
+          peekRight = { x: rect.x - peekShift * 0.6, y: rect.y + rect.h + offset };
+        } else if (side === 'W') {
+          x = rect.x - offset; y = rect.y + rect.h * frac;
+          nx = 1; ny = 0; // wall is East (+x)
+          peekLeft = { x: rect.x - offset, y: rect.y + rect.h + peekShift * 0.6 };
+          peekRight = { x: rect.x - offset, y: rect.y - peekShift * 0.6 };
+        } else {
+          x = rect.x + rect.w + offset; y = rect.y + rect.h * frac;
+          nx = -1; ny = 0; // wall is West (-x)
+          peekLeft = { x: rect.x + rect.w + offset, y: rect.y - peekShift * 0.6 };
+          peekRight = { x: rect.x + rect.w + offset, y: rect.y + rect.h + peekShift * 0.6 };
+        }
+        px = Geom.clamp(x, WALL_T + 18, WORLD_W - WALL_T - 18);
+        py = Geom.clamp(y, WALL_T + 18, WORLD_H - WALL_T - 18);
+        const peekDirs = {};
+        if (rect.height === 'low') {
+          peekDirs.top = { x: px + nx * 10, y: py + ny * 10 };
+          peekDirs.left = peekLeft;
+          peekDirs.right = peekRight;
+        } else {
+          peekDirs.left = peekLeft;
+          peekDirs.right = peekRight;
+        }
+        this.nodes.push({
+          id: `C${nodeSeq++}`,
+          pos: { x: px, y: py },
+          normal: { x: nx, y: ny }, // points FROM agent INTO protecting wall
+          height: rect.height,
+          peekDirs,
+          rectRef: rect
+        });
+      };
+
+      if (presetId === 'flank') {
+        // Long high central wall blocking direct sightline -> forces flank corridors
+        const midWall = this._addWall(490, 225, 220, 310, 'high');
+        attach(midWall, 'N', 0.25); attach(midWall, 'N', 0.75);
+        attach(midWall, 'S', 0.25); attach(midWall, 'S', 0.75);
+        attach(midWall, 'E', 0.3);  attach(midWall, 'E', 0.7);
+        attach(midWall, 'W', 0.5);
+
+        // Upper flank corridor covers
+        const topA = this._addWall(300, 82, 110, 42, 'low');
+        const topB = this._addWall(660, 82, 120, 42, 'low');
+        const topPillar = this._addWall(890, 120, 62, 100, 'high');
+        attach(topA, 'N', 0.5); attach(topA, 'E', 0.5);
+        attach(topB, 'E', 0.5); attach(topB, 'S', 0.5);
+        attach(topPillar, 'W', 0.5); attach(topPillar, 'N', 0.5);
+
+        // Lower flank corridor covers
+        const botA = this._addWall(330, 620, 120, 44, 'low');
+        const botB = this._addWall(720, 610, 125, 44, 'low');
+        const botPillar = this._addWall(920, 490, 64, 110, 'high');
+        attach(botA, 'S', 0.5); attach(botA, 'E', 0.5);
+        attach(botB, 'N', 0.5); attach(botB, 'E', 0.5);
+        attach(botPillar, 'W', 0.5); attach(botPillar, 'S', 0.5);
+
+        // Player defensive cover & Enemy spawn cover
+        const pCov = this._addWall(235, 505, 44, 120, 'low');
+        attach(pCov, 'E', 0.5);
+        const eCov1 = this._addWall(1020, 220, 44, 115, 'low');
+        const eCov2 = this._addWall(970, 360, 50, 90, 'high');
+        attach(eCov1, 'E', 0.5); attach(eCov1, 'S', 0.5);
+        attach(eCov2, 'E', 0.5); attach(eCov2, 'N', 0.5);
+      } else {
+        // Standard / Suppress / Fallback tactical whitebox layout (24 cover nodes)
+        // Player side (bottom-left)
+        const pLow = this._addWall(240, 520, 48, 120, 'low');
+        const pWall = this._addWall(150, 320, 150, 44, 'high');
+        attach(pLow, 'E', 0.5); attach(pLow, 'N', 0.5);
+        attach(pWall, 'S', 0.5); attach(pWall, 'N', 0.5);
+
+        // Upper flank corridor
+        const uLow1 = this._addWall(370, 128, 110, 40, 'low');
+        const uHigh = this._addWall(615, 76, 56, 130, 'high');
+        const uLow2 = this._addWall(800, 145, 115, 40, 'low');
+        attach(uLow1, 'N', 0.5); attach(uLow1, 'E', 0.5);
+        attach(uHigh, 'E', 0.5); attach(uHigh, 'W', 0.5);
+        attach(uLow2, 'N', 0.5); attach(uLow2, 'E', 0.5);
+
+        // Central advancing lane
+        const cLow1 = this._addWall(400, 410, 96, 42, 'low');
+        const cHigh1 = this._addWall(525, 290, 58, 130, 'high');
+        const cLow2 = this._addWall(660, 365, 108, 42, 'low');
+        const cHigh2 = this._addWall(790, 290, 58, 120, 'high');
+        attach(cLow1, 'E', 0.5); attach(cLow1, 'N', 0.5);
+        attach(cHigh1, 'E', 0.5); attach(cHigh1, 'N', 0.5); attach(cHigh1, 'S', 0.5);
+        attach(cLow2, 'S', 0.5); attach(cLow2, 'N', 0.5);
+        attach(cHigh2, 'E', 0.5); attach(cHigh2, 'N', 0.5);
+
+        // Lower flank corridor
+        const bHigh = this._addWall(480, 560, 150, 48, 'high');
+        const bLow = this._addWall(735, 550, 115, 42, 'low');
+        const bWall = this._addWall(920, 485, 54, 120, 'high');
+        attach(bHigh, 'E', 0.5); attach(bHigh, 'N', 0.5);
+        attach(bLow, 'N', 0.5); attach(bLow, 'E', 0.5);
+        attach(bWall, 'E', 0.5); attach(bWall, 'N', 0.5);
+
+        // Enemy staging covers (top-right)
+        const sLow1 = this._addWall(960, 200, 46, 110, 'low');
+        const sHigh = this._addWall(1020, 315, 52, 95, 'high');
+        attach(sLow1, 'E', 0.5);
+        attach(sHigh, 'E', 0.5);
+      }
+
+      this._bakeNavGrid();
+    }
+
+    _addWall(x, y, w, h, height) {
+      const r = { x, y, w, h, height };
+      this.obstacles.push(r);
+      return r;
+    }
+
+    _bakeNavGrid() {
+      this.navBlocked.fill(0);
+      const pad = 14;
+      for (let gy = 0; gy < NAV_ROWS; gy++) {
+        for (let gx = 0; gx < NAV_COLS; gx++) {
+          const cx = gx * NAV_CELL + NAV_CELL * 0.5;
+          const cy = gy * NAV_CELL + NAV_CELL * 0.5;
+          for (let i = 0; i < this.obstacles.length; i++) {
+            if (Geom.pointInRect(cx, cy, this.obstacles[i], pad)) {
+              this.navBlocked[gy * NAV_COLS + gx] = 1;
+              break;
+            }
+          }
+        }
+      }
+    }
+
+    /** Returns true if line segment is unblocked by high walls (and optional smoke clouds). */
+    hasLOS(x1, y1, x2, y2, smokes = [], includeLow = false) {
+      for (let i = 0; i < this.obstacles.length; i++) {
+        const ob = this.obstacles[i];
+        if (!includeLow && ob.height !== 'high') continue;
+        if (Geom.segRectHit(x1, y1, x2, y2, ob) !== null) return false;
+      }
+      for (let i = 0; i < smokes.length; i++) {
+        const s = smokes[i];
+        if (s.active && Geom.segCircleHit(x1, y1, x2, y2, s.x, s.y, s.radius * 0.92) !== null) {
+          return false;
+        }
+      }
+      return true;
+    }
+
+    /** First wall hit along ray for bullet collisions. */
+    raycastBullet(x1, y1, x2, y2, ignoreLowCloseTo = null) {
+      let bestT = 1.01;
+      let hitOb = null;
+      for (let i = 0; i < this.obstacles.length; i++) {
+        const ob = this.obstacles[i];
+        if (ignoreLowCloseTo && ob.height === 'low') {
+          if (Geom.pointInRect(ignoreLowCloseTo.x, ignoreLowCloseTo.y, ob, 34)) continue;
+        }
+        const t = Geom.segRectHit(x1, y1, x2, y2, ob);
+        if (t !== null && t < bestT) {
+          bestT = t;
+          hitOb = ob;
+        }
+      }
+      return hitOb ? { t: bestT, x: x1 + (x2 - x1) * bestT, y: y1 + (y2 - y1) * bestT, ob: hitOb } : null;
+    }
+
+    resolveCircle(x, y, r) {
+      let cx = Geom.clamp(x, WALL_T + r, WORLD_W - WALL_T - r);
+      let cy = Geom.clamp(y, WALL_T + r, WORLD_H - WALL_T - r);
+      for (let iter = 0; iter < 2; iter++) {
+        for (let i = 0; i < this.obstacles.length; i++) {
+          const res = Geom.circleRectResolve(cx, cy, r, this.obstacles[i]);
+          if (res) { cx = res.x; cy = res.y; }
+        }
+      }
+      return { x: cx, y: cy };
+    }
+
+    findNodeById(id) {
+      return this.nodes.find(n => n.id === id) || null;
+    }
+
+    /** Lightweight 8-dir A* on 30x19 grid for reliable flank routing around walls. */
+    findPath(sx, sy, tx, ty) {
+      const toCell = (x, y) => ({
+        gx: Geom.clamp(Math.floor(x / NAV_CELL), 0, NAV_COLS - 1),
+        gy: Geom.clamp(Math.floor(y / NAV_CELL), 0, NAV_ROWS - 1)
+      });
+      const nearestFree = (gx, gy) => {
+        if (!this.navBlocked[gy * NAV_COLS + gx]) return { gx, gy };
+        for (let r = 1; r <= 3; r++) {
+          for (let dy = -r; dy <= r; dy++) {
+            for (let dx = -r; dx <= r; dx++) {
+              const nx = gx + dx, ny = gy + dy;
+              if (nx >= 0 && ny >= 0 && nx < NAV_COLS && ny < NAV_ROWS && !this.navBlocked[ny * NAV_COLS + nx]) {
+                return { gx: nx, gy: ny };
+              }
+            }
+          }
+        }
+        return { gx, gy };
+      };
+
+      const sc = nearestFree(...Object.values(toCell(sx, sy)));
+      const tc = nearestFree(...Object.values(toCell(tx, ty)));
+      const start = sc.gy * NAV_COLS + sc.gx;
+      const goal = tc.gy * NAV_COLS + tc.gx;
+      if (start === goal) return [{ x: tx, y: ty }];
+
+      const gScore = new Float32Array(NAV_COLS * NAV_ROWS).fill(1e9);
+      const fScore = new Float32Array(NAV_COLS * NAV_ROWS).fill(1e9);
+      const cameFrom = new Int32Array(NAV_COLS * NAV_ROWS).fill(-1);
+      const closed = new Uint8Array(NAV_COLS * NAV_ROWS);
+      const open = [start];
+      gScore[start] = 0;
+      fScore[start] = Math.hypot(tc.gx - sc.gx, tc.gy - sc.gy);
+
+      const dirs = [
+        [1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1],
+        [1, 1, 1.414], [-1, 1, 1.414], [1, -1, 1.414], [-1, -1, 1.414]
+      ];
+
+      let best = start;
+      let bestH = fScore[start];
+      let steps = 0;
+
+      while (open.length > 0 && steps++ < 420) {
+        let bi = 0;
+        for (let i = 1; i < open.length; i++) {
+          if (fScore[open[i]] < fScore[open[bi]]) bi = i;
+        }
+        const cur = open.splice(bi, 1)[0];
+        if (cur === goal) { best = cur; break; }
+        closed[cur] = 1;
+        const cx = cur % NAV_COLS, cy = Math.floor(cur / NAV_COLS);
+        const h = Math.hypot(tc.gx - cx, tc.gy - cy);
+        if (h < bestH) { bestH = h; best = cur; }
+
+        for (let d = 0; d < dirs.length; d++) {
+          const [dx, dy, cost] = dirs[d];
+          const nx = cx + dx, ny = cy + dy;
+          if (nx < 0 || ny < 0 || nx >= NAV_COLS || ny >= NAV_ROWS) continue;
+          const idx = ny * NAV_COLS + nx;
+          if (closed[idx] || this.navBlocked[idx]) continue;
+          // Prevent diagonal corner cutting
+          if (dx !== 0 && dy !== 0) {
+            if (this.navBlocked[cy * NAV_COLS + nx] || this.navBlocked[ny * NAV_COLS + cx]) continue;
+          }
+          const tent = gScore[cur] + cost;
+          if (tent < gScore[idx]) {
+            cameFrom[idx] = cur;
+            gScore[idx] = tent;
+            fScore[idx] = tent + Math.hypot(tc.gx - nx, tc.gy - ny);
+            if (!open.includes(idx)) open.push(idx);
+          }
+        }
+      }
+
+      const path = [];
+      let cur = best;
+      while (cur !== -1 && cur !== start) {
+        const gx = cur % NAV_COLS, gy = Math.floor(cur / NAV_COLS);
+        path.push({ x: gx * NAV_CELL + NAV_CELL * 0.5, y: gy * NAV_CELL + NAV_CELL * 0.5 });
+        cur = cameFrom[cur];
+      }
+      path.reverse();
+      path.push({ x: tx, y: ty });
+      return path;
+    }
+  }
+
+  class TacticalEvaluator {
+    constructor(coverSystem) {
+      this.coverSystem = coverSystem;
+    }
+
+    evaluateAll(agent, blackboard, smokes, modeOverride = null) {
+      const threat = blackboard.getThreatPos() || { x: 200, y: 580 };
+      const mode = modeOverride || blackboard.mode;
+      const curDist = Geom.dist(agent.x, agent.y, threat.x, threat.y);
+      const weights = {
+        advance: CONFIG.wAdvance,
+        flank: CONFIG.wFlank,
+        exposure: CONFIG.wExposure,
+        spacing: CONFIG.wSpacing
+      };
+
+      const teammates = [];
+      for (const [id, snap] of blackboard.agentStates.entries()) {
+        if (id !== agent.id && snap.alive) teammates.push(snap);
+      }
+
+      const scores = [];
+      let bestNode = null;
+      let bestScore = -1e9;
+
+      for (let i = 0; i < this.coverSystem.nodes.length; i++) {
+        const node = this.coverSystem.nodes[i];
+        const reserved = blackboard.isCoverReservedByOther(node.id, agent.id);
+        if (reserved) {
+          scores.push({ node, total: -999, reserved: true });
+          continue;
+        }
+
+        const nx = node.pos.x, ny = node.pos.y;
+        const dToThreat = Geom.dist(nx, ny, threat.x, threat.y);
+        const dirToThreat = Geom.norm(threat.x - nx, threat.y - ny);
+
+        // Directional cover validity: wall normal should face roughly toward threat
+        const protectDot = node.normal.x * dirToThreat.x + node.normal.y * dirToThreat.y;
+        const protectScore = protectDot > 0.15 ? 24 * protectDot : -38;
+
+        // 1. Advance / Fallback Gain
+        let advanceScore = 0;
+        if (mode === 'fallback') {
+          const retreatGain = dToThreat - curDist;
+          advanceScore = Geom.clamp(retreatGain * 0.16, -28, 45) + (dToThreat > 430 ? 22 : 0);
+        } else {
+          const idealMin = 175, idealMax = 355;
+          const progress = curDist - dToThreat;
+          let bandBonus = 0;
+          if (dToThreat >= idealMin && dToThreat <= idealMax) bandBonus = 28;
+          else if (dToThreat < idealMin) bandBonus = -(idealMin - dToThreat) * 0.18;
+          else bandBonus = -(dToThreat - idealMax) * 0.06;
+          advanceScore = Geom.clamp(progress * 0.14, -22, 34) + bandBonus;
+        }
+
+        // 2. Flank Angle (crossfire angle vs teammates' firing lines)
+        let flankScore = 0;
+        if (teammates.length > 0 && mode !== 'fallback') {
+          let maxAngle = 0;
+          let minAngle = Math.PI;
+          for (let j = 0; j < teammates.length; j++) {
+            const tm = teammates[j];
+            const tDir = Geom.norm(threat.x - tm.pos.x, threat.y - tm.pos.y);
+            const dot = Geom.clamp(dirToThreat.x * tDir.x + dirToThreat.y * tDir.y, -1, 1);
+            const ang = Math.acos(dot);
+            if (ang > maxAngle) maxAngle = ang;
+            if (ang < minAngle) minAngle = ang;
+          }
+          // Reward crossfire ~40°–115°, penalize stacked same-line (<18°)
+          const deg = (minAngle * 180) / Math.PI;
+          flankScore = Geom.clamp((deg - 15) * 0.55, -10, 40) + Math.min(maxAngle * 12, 16);
+        }
+
+        // 3. Exposure Risk along path agent.pos -> node.pos
+        const samples = 6;
+        let exposed = 0;
+        for (let s = 1; s <= samples; s++) {
+          const t = s / samples;
+          const sx = Geom.lerp(agent.x, nx, t);
+          const sy = Geom.lerp(agent.y, ny, t);
+          if (this.coverSystem.hasLOS(sx, sy, threat.x, threat.y, smokes, false)) {
+            exposed++;
+          }
+        }
+        const exposureRatio = exposed / samples;
+        const exposurePenalty = -exposureRatio * 36;
+
+        // 4. Anti-bunching (Spacing) penalty
+        let spacingPenalty = 0;
+        for (let j = 0; j < teammates.length; j++) {
+          const tm = teammates[j];
+          const dTm = Geom.dist(nx, ny, tm.pos.x, tm.pos.y);
+          if (dTm < 125) spacingPenalty -= (125 - dTm) * 0.55;
+          if (tm.targetCoverId) {
+            const resNode = this.coverSystem.findNodeById(tm.targetCoverId);
+            if (resNode) {
+              const dRes = Geom.dist(nx, ny, resNode.pos.x, resNode.pos.y);
+              if (dRes < 130) spacingPenalty -= (130 - dRes) * 0.45;
+            }
+          }
+        }
+
+        // Minor bonus for peekability (able to engage LKP from left/right/top peek point)
+        let canPeek = false;
+        for (const p of Object.values(node.peekDirs)) {
+          if (this.coverSystem.hasLOS(p.x, p.y, threat.x, threat.y, smokes, false)) {
+            canPeek = true;
+            break;
+          }
+        }
+        const peekBonus = canPeek ? 14 : -6;
+
+        const moveDist = Geom.dist(agent.x, agent.y, nx, ny);
+        const stayPenalty = moveDist < 26 && mode !== 'fallback' ? -4 : 0;
+
+        const total =
+          protectScore +
+          peekBonus +
+          stayPenalty +
+          advanceScore * weights.advance +
+          flankScore * weights.flank +
+          exposurePenalty * weights.exposure +
+          spacingPenalty * weights.spacing;
+
+        scores.push({
+          node,
+          total,
+          reserved: false,
+          advance: advanceScore * weights.advance,
+          flank: flankScore * weights.flank,
+          exposure: exposurePenalty * weights.exposure,
+          spacing: spacingPenalty * weights.spacing
+        });
+
+        if (total > bestScore) {
+          bestScore = total;
+          bestNode = node;
+        }
+      }
+
+      agent.lastEqsScores = scores;
+      return { bestNode, bestScore, scores };
+    }
+  }
+
+  // =========================================================================
+  // 7. PERCEPTION SYSTEM (Central/Peripheral Vision + Smoke + Audio + Empty Check)
+  // =========================================================================
+  class PerceptionSystem {
+    constructor(coverSystem, blackboard, barks) {
+      this.coverSystem = coverSystem;
+      this.blackboard = blackboard;
+      this.barks = barks;
+      this.soundWaves = []; // { x, y, r, maxR, life, maxLife, color, label }
+    }
+    reset() {
+      this.soundWaves.length = 0;
+    }
+    emitSound(simTime, agents, x, y, radius, reason, label) {
+      this.soundWaves.push({
+        x, y, r: 8, maxR: radius, life: 0, maxLife: 0.65,
+        color: reason === 'gunfire' ? '#f97316' : (reason === 'reload' ? '#38bdf8' : '#a3e635'),
+        label
+      });
+      let heardBy = null;
+      let bestDist = 1e9;
+      for (const ag of agents) {
+        if (!ag.alive) continue;
+        const d = Geom.dist(ag.x, ag.y, x, y);
+        if (d <= radius && d < bestDist) {
+          bestDist = d;
+          heardBy = ag;
+        }
+      }
+      if (heardBy) {
+        const errR = Geom.clamp(22 + bestDist * 0.11, 20, 72);
+        this.blackboard.updateLKPAudio(simTime, x, y, errR, reason, heardBy.id);
+        if (reason === 'reload') {
+          this.blackboard.reportPlayerReload(simTime, heardBy.id);
+        }
+      }
+    }
+    update(dt, simTime, agents, player, smokes) {
+      // Update sound waves
+      for (let i = this.soundWaves.length - 1; i >= 0; i--) {
+        const w = this.soundWaves[i];
+        w.life += dt;
+        const t = w.life / w.maxLife;
+        w.r = Geom.lerp(10, w.maxR, Math.min(1, t));
+        if (w.life >= w.maxLife) this.soundWaves.splice(i, 1);
+      }
+
+      let anyVisual = false;
+      for (const ag of agents) {
+        if (!ag.alive) {
+          ag.hasPlayerLOS = false;
+          ag.awareness = 0;
+          continue;
+        }
+
+        const dx = player.x - ag.x;
+        const dy = player.y - ag.y;
+        const dist = Math.hypot(dx, dy);
+        const angleToPlayer = Math.atan2(dy, dx);
+        const diff = Math.abs(Geom.angleDiff(ag.aimAngle, angleToPlayer));
+
+        const centralAngle = (22 * Math.PI) / 180;
+        const periphAngle = (62 * Math.PI) / 180;
+        const inCentral = diff <= centralAngle && dist <= 490;
+        const inPeriph = !inCentral && diff <= periphAngle && dist <= 360;
+
+        // Smoke & high walls always block LOS; crouching behind low cover blocks visual too
+        const includeLow = player.crouching && dist > 65;
+        let los = false;
+        if (inCentral || inPeriph) {
+          los = this.coverSystem.hasLOS(ag.x, ag.y, player.x, player.y, smokes, includeLow);
+        }
+        // Very close proximity 360° sense
+        if (!los && dist < 56 && this.coverSystem.hasLOS(ag.x, ag.y, player.x, player.y, smokes, false)) {
+          los = true;
+        }
+
+        ag.hasPlayerLOS = los;
+        ag.inCentralCone = los && inCentral;
+        if (los) {
+          const postureMult = player.crouching ? 0.58 : 1.0;
+          const rate = inCentral ? 2.4 : 0.72;
+          ag.awareness = Math.min(1.0, ag.awareness + rate * postureMult * dt);
+          if (ag.awareness >= 0.99) {
+            anyVisual = true;
+            this.blackboard.updateLKPVisual(simTime, player.x, player.y, ag.id);
+            if (player.reloading) {
+              this.blackboard.reportPlayerReload(simTime, ag.id);
+            }
+          }
+        } else {
+          ag.awareness = Math.max(0, ag.awareness - 0.32 * dt);
+        }
+
+        // LKP Search Confirmation Loop: close to LKP with clear LOS & no player seen
+        const lkp = this.blackboard.playerLKP;
+        if (lkp.pos && !lkp.confirmedEmpty && !los) {
+          const dLkp = Geom.dist(ag.x, ag.y, lkp.pos.x, lkp.pos.y);
+          if (dLkp < 145 && this.coverSystem.hasLOS(ag.x, ag.y, lkp.pos.x, lkp.pos.y, smokes, false)) {
+            if (simTime - lkp.time > 1.8) {
+              this.blackboard.markLKPEmpty(simTime, ag.id);
+              this.barks.say(simTime, ag, '目标丢失！', '#f87171', true);
+            }
+          }
+        }
+      }
+
+      this.blackboard.hasAnyVisualLOS = anyVisual;
+      this.blackboard.decay(dt, simTime);
+    }
+  }
+
+  // =========================================================================
+  // 8. WEAPON SYSTEM (Aim Convergence + Grace Shots + Distance Cadence + LOF)
+  // =========================================================================
+  class WeaponSystem {
+    constructor(coverSystem, audio, barks, log) {
+      this.coverSystem = coverSystem;
+      this.audio = audio;
+      this.barks = barks;
+      this.log = log;
+    }
+
+    checkLOF(shooter, targetX, targetY, agents) {
+      const muzzleX = shooter.x + Math.cos(shooter.aimAngle) * 16;
+      const muzzleY = shooter.y + Math.sin(shooter.aimAngle) * 16;
+      for (const other of agents) {
+        if (other.id === shooter.id || !other.alive) continue;
+        const hitT = Geom.segCircleHit(muzzleX, muzzleY, targetX, targetY, other.x, other.y, other.radius + 4);
+        if (hitT !== null) {
+          return { blocked: true, blocker: other };
+        }
+      }
+      return { blocked: false, blocker: null };
+    }
+
+    updateAim(dt, agent, targetPos, targetVelEst, simTime) {
+      const desired = Math.atan2(targetPos.y - agent.y, targetPos.x - agent.x);
+      const dist = Geom.dist(agent.x, agent.y, targetPos.x, targetPos.y);
+      const targetSpeed = targetVelEst ? Math.hypot(targetVelEst.x, targetVelEst.y) : 0;
+      const diff = Geom.angleDiff(agent.aimAngle, desired);
+
+      // Smooth convergence (slower when far or target moving fast; NEVER instant lock)
+      const distFactor = 1 + Geom.clamp((dist - 150) / 480, 0, 1.15);
+      const speedFactor = 1 + Geom.clamp(targetSpeed / 220, 0, 0.9);
+      const tau = Math.max(0.12, CONFIG.aimConverge * distFactor * speedFactor * 0.45);
+      const maxTurn = Math.PI * (2.6 / (tau + 0.35));
+      const step = Geom.clamp(diff * Math.min(1, dt / tau), -maxTurn * dt, maxTurn * dt);
+      agent.aimAngle = Geom.angleWrap(agent.aimAngle + step);
+      agent.aimErrorDeg = Math.abs(diff * 180 / Math.PI);
+    }
+
+    tryFire(simTime, agent, targetPos, agents, projectiles, isSuppressing = false, isBlindFire = false) {
+      if (agent.reloading || agent.ammo <= 0) {
+        if (!agent.reloading) this.startReload(simTime, agent);
+        return false;
+      }
+
+      const dist = Geom.dist(agent.x, agent.y, targetPos.x, targetPos.y);
+
+      // Distance-based cadence: far tap, mid 3-5 burst, close full-auto
+      let interval = 0.11;
+      if (dist > 340) {
+        interval = 0.42;
+      } else if (dist >= 170) {
+        if (agent.burstRemaining <= 0) {
+          agent.burstRemaining = 3 + Math.floor(Math.random() * 3); // 3-5 shots
+        }
+        interval = agent.burstRemaining > 1 ? 0.105 : 0.46;
+      } else {
+        interval = 0.095;
+      }
+      if (isSuppressing) interval *= 0.9;
+
+      if (simTime - agent.lastFireTime < interval) return false;
+
+      // Require reasonable aim convergence unless blind firing
+      if (!isBlindFire && agent.aimErrorDeg > (isSuppressing ? 24 : 15)) return false;
+
+      // Friendly Fire / LOF Check
+      const lof = this.checkLOF(agent, targetPos.x, targetPos.y, agents);
+      agent.lofBlockedBy = lof.blocked ? lof.blocker.id : null;
+      if (lof.blocked) {
+        if (simTime - agent.lastLofLogTime > 1.4) {
+          agent.lastLofLogTime = simTime;
+          this.log.add(simTime, 'lof', `LOF blocked by ${lof.blocker.id} -> ${agent.id} hold fire`);
+        }
+        this.barks.say(simTime, agent, '让开射界！', '#fb923c');
+        // Compute lateral sidestep perpendicular to aim
+        const perp = agent.aimAngle + (Math.random() < 0.5 ? Math.PI / 2 : -Math.PI / 2);
+        agent.sidestepTimer = 0.48;
+        agent.sidestepDir = { x: Math.cos(perp), y: Math.sin(perp) };
+        return false;
+      }
+
+      // Compute spread & grace shots
+      let spreadRad = (0.042 + (dist / 650) * 0.055) * CONFIG.spreadMult;
+      if (agent.suppressed || agent.suppression > 35) {
+        spreadRad *= 1 + (agent.suppression / 100) * 1.9;
+      }
+      if (isBlindFire) spreadRad *= 2.4;
+
+      let graceOffset = 0;
+      if (agent.graceShotsLeft > 0 && agent.hasPlayerLOS && !isBlindFire) {
+        agent.graceShotsLeft--;
+        // Deliberately miss slightly to either side as warning shot
+        const sign = Math.random() < 0.5 ? -1 : 1;
+        graceOffset = sign * (0.14 + Math.random() * 0.06);
+      }
+
+      const fireAngle = agent.aimAngle + graceOffset + (Math.random() - 0.5) * spreadRad * 2;
+      const mx = agent.x + Math.cos(agent.aimAngle) * 18;
+      const my = agent.y + Math.sin(agent.aimAngle) * 18;
+      const speed = 780;
+
+      projectiles.push({
+        x: mx, y: my,
+        px: mx, py: my,
+        vx: Math.cos(fireAngle) * speed,
+        vy: Math.sin(fireAngle) * speed,
+        fromPlayer: false,
+        ownerId: agent.id,
+        life: 0,
+        maxLife: 1.4,
+        damage: isBlindFire ? 6 : 11,
+        nearMissed: new Set()
+      });
+
+      agent.ammo--;
+      agent.lastFireTime = simTime;
+      agent.muzzleFlash = 0.07;
+      if (dist >= 170 && dist <= 340) agent.burstRemaining = Math.max(0, agent.burstRemaining - 1);
+      this.audio.playShot(false, 0.85);
+
+      if (agent.ammo <= 0) {
+        this.startReload(simTime, agent);
+      }
+      return true;
+    }
+
+    startReload(simTime, agent) {
+      if (agent.reloading) return;
+      agent.reloading = true;
+      agent.reloadTimer = 0;
+      agent.reloadDuration = 1.9;
+      agent.burstRemaining = 0;
+      this.barks.say(simTime, agent, '换弹中！', '#7dd3fc');
+      this.log.add(simTime, 'director', `${agent.id} empty -> reloading (1.9s)`);
+      this.audio.playReload();
+    }
+  }
+
+  // =========================================================================
+  // 9. SQUAD DIRECTOR (Token System + Bounding Overwatch + Morale/Fallback)
+  // =========================================================================
+  class SquadDirector {
+    constructor(blackboard, evaluator, coverSystem, barks, log) {
+      this.blackboard = blackboard;
+      this.evaluator = evaluator;
+      this.coverSystem = coverSystem;
+      this.barks = barks;
+      this.log = log;
+      this.lastTick = -99;
+      this.lastFallbackTriggered = false;
+    }
+
+    reset() {
+      this.lastTick = -99;
+      this.lastFallbackTriggered = false;
+    }
+
+    update(dt, simTime, agents, smokes, grenades) {
+      const alive = agents.filter(a => a.alive);
+      this.blackboard.aliveCount = alive.length;
+      this.blackboard.totalCount = agents.length;
+
+      // Sync agent snapshots
+      for (const a of agents) this.blackboard.syncAgentSnapshot(a);
+
+      // Update morale & casualty threshold fallback
+      const aliveRatio = alive.length / Math.max(1, agents.length);
+      if (alive.length > 0 && aliveRatio <= CONFIG.fallbackRatio) {
+        this.blackboard.morale = Math.max(12, this.blackboard.morale - dt * 26);
+        if (this.blackboard.mode !== 'fallback') {
+          this.blackboard.mode = 'fallback';
+          this.blackboard.phase = 'fallback';
+          this.blackboard.activeSuppressorId = null;
+          this.blackboard.activeMoverId = null;
+          this.log.add(simTime, 'morale', `Casualties >= ${Math.round((1 - CONFIG.fallbackRatio) * 100)}% (${alive.length}/${agents.length} alive) -> Fallback!`);
+          // Revoke aggressive tokens and pick fallback covers
+          for (const a of alive) {
+            a.hasMoveToken = false;
+            a.hasGrenadeToken = false;
+            a.role = 'fallback';
+            const evalRes = this.evaluator.evaluateAll(a, this.blackboard, smokes, 'fallback');
+            if (evalRes.bestNode) {
+              this.blackboard.reserveCover(evalRes.bestNode.id, a.id);
+              a.setTargetCover(evalRes.bestNode, this.coverSystem);
+            }
+          }
+          if (alive[0]) this.barks.say(simTime, alive[0], '人数劣势，后撤！', '#fca5a5', true);
+        }
+        return;
+      } else {
+        this.blackboard.morale = Math.min(100, this.blackboard.morale + dt * 4);
+        if (this.blackboard.mode === 'fallback') {
+          this.blackboard.mode = 'advance';
+          this.blackboard.phase = 'establish';
+        }
+      }
+
+      // Dynamic aggressionWeight
+      const playerReloadRecent = simTime - this.blackboard.playerLKP.detectedReloadAt < 2.6;
+      const outnumberBonus = alive.length >= 3 ? 0.25 : 0;
+      const moraleFactor = this.blackboard.morale / 100;
+      const targetAggr = Geom.clamp(
+        0.22 + outnumberBonus + (playerReloadRecent ? 0.45 : 0) + (this.blackboard.hasAnyVisualLOS ? 0.12 : 0) - (1 - moraleFactor) * 0.4,
+        0.1, 1.0
+      );
+      this.blackboard.aggressionWeight = Geom.lerp(this.blackboard.aggressionWeight, targetAggr, dt * 2.5);
+
+      if (simTime - this.lastTick < 0.18) return;
+      this.lastTick = simTime;
+
+      const threat = this.blackboard.getThreatPos();
+      if (!threat) {
+        this.blackboard.phase = 'search';
+        return;
+      }
+
+      // If LKP is confirmed empty, coordinate search spread
+      if (this.blackboard.playerLKP.confirmedEmpty) {
+        this.blackboard.phase = 'search';
+        this.blackboard.activeSuppressorId = null;
+        this.blackboard.activeMoverId = null;
+        return;
+      }
+
+      // Clean up invalid roles/tokens
+      let activeMoveTokens = 0;
+      for (const a of alive) {
+        if (a.hasMoveToken && (a.suppressed || a.reloading)) {
+          a.hasMoveToken = false;
+          this.log.add(simTime, 'supp', `${a.id} suppressed/reloading -> MoveToken revoked`);
+        }
+        if (a.hasMoveToken) activeMoveTokens++;
+      }
+
+      // Grenade token evaluation when aggression high & LKP reliable
+      const grenadeReady =
+        CONFIG.grenadeTokensMax > 0 &&
+        !this.blackboard.pendingGrenade &&
+        simTime - this.blackboard.lastGrenadeTime > 9.5 &&
+        this.blackboard.playerLKP.confidence > 0.6 &&
+        this.blackboard.aggressionWeight > 0.52;
+
+      if (grenadeReady) {
+        const thrower = alive.find(a =>
+          !a.suppressed && !a.reloading &&
+          Geom.dist(a.x, a.y, threat.x, threat.y) > 150 &&
+          Geom.dist(a.x, a.y, threat.x, threat.y) < 430
+        );
+        if (thrower) {
+          thrower.hasGrenadeToken = true;
+          this.blackboard.lastGrenadeTime = simTime;
+          this.blackboard.pendingGrenade = {
+            active: true,
+            targetPos: { x: threat.x, y: threat.y },
+            throwerId: thrower.id,
+            explodeAt: simTime + 2.1
+          };
+          grenades.push({
+            x: thrower.x, y: thrower.y,
+            sx: thrower.x, sy: thrower.y,
+            tx: threat.x, ty: threat.y,
+            t: 0, flightDur: 0.72,
+            fuseDur: 2.0, fuseElapsed: 0,
+            ownerId: thrower.id,
+            lastBeep: 0
+          });
+          this.barks.say(simTime, thrower, '手雷！', '#fbbf24', true);
+          this.log.add(simTime, 'grenade', `SquadDirector -> ${thrower.id} granted GrenadeToken (target ${Math.round(threat.x)},${Math.round(threat.y)})`);
+          thrower.hasGrenadeToken = false;
+        }
+      }
+
+      // ---------------------------------------------------------------------
+      // BOUNDING OVERWATCH 3-PHASE LOOP
+      // ---------------------------------------------------------------------
+      let suppressor = alive.find(a => a.id === this.blackboard.activeSuppressorId) || null;
+      let mover = alive.find(a => a.id === this.blackboard.activeMoverId) || null;
+
+      // Replace suppressor if downed / reloading / heavily suppressed
+      if (!suppressor || suppressor.reloading || suppressor.suppressed) {
+        if (suppressor && suppressor.reloading) {
+          this.log.add(simTime, 'director', `Suppressor ${suppressor.id} reloading -> seeking replacement`);
+        }
+        const candidates = alive
+          .filter(a => !a.reloading && !a.suppressed && !a.hasMoveToken)
+          .sort((a, b) => {
+            const la = this.coverSystem.hasLOS(a.x, a.y, threat.x, threat.y, smokes, false) ? 1 : 0;
+            const lb = this.coverSystem.hasLOS(b.x, b.y, threat.x, threat.y, smokes, false) ? 1 : 0;
+            if (la !== lb) return lb - la;
+            return b.ammo - a.ammo;
+          });
+        suppressor = candidates[0] || null;
+        this.blackboard.activeSuppressorId = suppressor ? suppressor.id : null;
+        if (suppressor) {
+          suppressor.role = 'suppress';
+          this.blackboard.phase = 'establish';
+          this.blackboard.phaseTimer = simTime;
+          this.log.add(simTime, 'director', `Establish Fire -> ${suppressor.id} assigned Suppressor`);
+          this.barks.say(simTime, suppressor, '压制住他！', '#fde68a');
+        }
+      }
+
+      // Phase 1: Establish Fire
+      if (this.blackboard.phase === 'establish') {
+        if (suppressor) {
+          suppressor.role = 'suppress';
+          const fireActive = (simTime - suppressor.lastFireTime < 1.25) || (simTime - this.blackboard.phaseTimer > 0.9);
+          if (fireActive && !suppressor.suppressed) {
+            this.blackboard.phase = 'advance';
+          }
+        }
+      }
+
+      // Phase 2: Cover Advance (Grant MoveToken up to moveTokensMax)
+      if (this.blackboard.phase === 'advance' || activeMoveTokens < CONFIG.moveTokensMax) {
+        const canGrant =
+          suppressor && !suppressor.suppressed && !suppressor.reloading &&
+          activeMoveTokens < CONFIG.moveTokensMax;
+
+        if (canGrant) {
+          const moverPool = alive
+            .filter(a => a.id !== suppressor.id && !a.hasMoveToken && !a.suppressed && !a.reloading)
+            .sort((a, b) => (a.swapCooldown || 0) - (b.swapCooldown || 0));
+
+          if (moverPool.length > 0) {
+            const picked = moverPool[0];
+            const evalRes = this.evaluator.evaluateAll(picked, this.blackboard, smokes, 'advance');
+            if (evalRes.bestNode) {
+              picked.hasMoveToken = true;
+              picked.arrivedSignal = false;
+              const sideCross = (picked.y - threat.y) * (suppressor.x - threat.x) - (picked.x - threat.x) * (suppressor.y - threat.y);
+              picked.role = Math.abs(sideCross) > 12000 ? 'flank' : 'move';
+              this.blackboard.reserveCover(evalRes.bestNode.id, picked.id);
+              picked.setTargetCover(evalRes.bestNode, this.coverSystem);
+              this.blackboard.activeMoverId = picked.id;
+              this.blackboard.phase = 'advance';
+              activeMoveTokens++;
+              const bark = picked.role === 'flank'
+                ? (picked.y < threat.y ? '包抄右侧！' : '包抄左侧！')
+                : '我上了，掩护我！';
+              this.barks.say(simTime, picked, bark, '#7dd3fc');
+              this.log.add(simTime, 'director', `SquadDirector -> ${picked.id} granted MoveToken -> ${evalRes.bestNode.id} (${picked.role})`);
+            }
+          }
+        }
+
+        // Check Phase 3: Swap Roles when mover arrives and signals ready!
+        if (mover && mover.arrivedSignal) {
+          mover.hasMoveToken = false;
+          mover.arrivedSignal = false;
+          const oldSup = suppressor;
+          this.blackboard.activeSuppressorId = mover.id;
+          this.blackboard.activeMoverId = null;
+          mover.role = 'suppress';
+          mover.swapCooldown = simTime + 1.2;
+          this.blackboard.phase = 'swap';
+          this.blackboard.phaseTimer = simTime;
+          this.barks.say(simTime, mover, '就位！', '#86efac', true);
+          this.log.add(simTime, 'director', `${mover.id} arrived -> Swap Roles (takes over Suppressor)`);
+
+          if (oldSup && oldSup.alive) {
+            oldSup.role = 'idle';
+            oldSup.swapCooldown = simTime + 1.6;
+            if (oldSup.ammo < oldSup.maxAmmo * 0.65) {
+              oldSup.requestReload = true;
+            }
+          }
+        }
+      }
+
+      if (this.blackboard.phase === 'swap' && simTime - this.blackboard.phaseTimer > 0.65) {
+        this.blackboard.phase = 'establish';
+        this.blackboard.phaseTimer = simTime;
+      }
+
+      // Ensure non-assigned alive agents have readable roles
+      for (const a of alive) {
+        if (a.reloading) a.role = 'reload';
+        else if (a.suppressed) a.role = 'suppressed';
+        else if (a.id === this.blackboard.activeSuppressorId) a.role = 'suppress';
+        else if (a.hasMoveToken) a.role = a.role === 'flank' ? 'flank' : 'move';
+        else a.role = 'overwatch';
+      }
+    }
+  }
+
+  // =========================================================================
+  // 10. AGENT AI (Utility Micro + Suppression + Corner Pie-ing + Tactics)
+  // =========================================================================
+  class AgentAI {
+    constructor(id, x, y, color) {
+      this.id = id;
+      this.x = x;
+      this.y = y;
+      this.vx = 0;
+      this.vy = 0;
+      this.radius = 14;
+      this.color = color;
+      this.alive = true;
+      this.hp = 100;
+      this.maxHp = 100;
+      this.ammo = CONFIG.magSize;
+      this.maxAmmo = CONFIG.magSize;
+      this.reloading = false;
+      this.reloadTimer = 0;
+      this.reloadDuration = 1.9;
+      this.requestReload = false;
+
+      this.aimAngle = Math.PI * 0.85;
+      this.aimErrorDeg = 0;
+      this.graceShotsLeft = CONFIG.graceShots;
+      this.burstRemaining = 0;
+      this.lastFireTime = -99;
+      this.muzzleFlash = 0;
+
+      // Suppression
+      this.suppression = 0;
+      this.suppressed = false;
+      this.lastBlindFire = -99;
+
+      // Role & Tokens
+      this.role = 'idle'; // suppress | move | flank | reload | suppressed | fallback | overwatch | idle
+      this.state = 'idle';
+      this.hasMoveToken = false;
+      this.hasGrenadeToken = false;
+      this.arrivedSignal = false;
+      this.swapCooldown = 0;
+
+      // Navigation & Cover
+      this.targetCoverId = null;
+      this.targetCoverPos = null;
+      this.path = [];
+      this.inCover = false;
+      this.stance = 'ads'; // 'sprint' | 'ads' | 'duck'
+      this.peekPoint = null;
+      this.lastEqsScores = [];
+
+      // Perception
+      this.awareness = 0;
+      this.hasPlayerLOS = false;
+      this.inCentralCone = false;
+
+      // LOF sidestep
+      this.lofBlockedBy = null;
+      this.lastLofLogTime = -99;
+      this.sidestepTimer = 0;
+      this.sidestepDir = { x: 0, y: 0 };
+
+      // Search wander
+      this.searchAngle = Math.random() * Math.PI * 2;
+      this.hitFlash = 0;
+    }
+
+    setTargetCover(node, coverSystem) {
+      if (!node) {
+        this.targetCoverId = null;
+        this.targetCoverPos = null;
+        this.path = [];
+        return;
+      }
+      this.targetCoverId = node.id;
+      this.targetCoverPos = { x: node.pos.x, y: node.pos.y };
+      this.path = coverSystem.findPath(this.x, this.y, node.pos.x, node.pos.y);
+      this.arrivedSignal = false;
+    }
+
+    addSuppression(amount, simTime, barks, log) {
+      if (!this.alive) return;
+      this.suppression = Math.min(100, this.suppression + amount);
+      if (!this.suppressed && this.suppression >= CONFIG.suppThreshold) {
+        this.suppressed = true;
+        if (this.hasMoveToken) {
+          this.hasMoveToken = false;
+          log.add(simTime, 'supp', `${this.id} suppression ${Math.round(this.suppression)} >= ${CONFIG.suppThreshold} -> duck & drop MoveToken`);
+        }
+        barks.say(simTime, this, '被压制！', '#d8b4fe');
+      }
+    }
+
+    update(dt, simTime, ctx) {
+      const { blackboard, coverSystem, evaluator, weaponSystem, agents, projectiles, smokes, barks, log } = ctx;
+      if (!this.alive) {
+        this.state = 'downed';
+        return;
+      }
+      if (this.muzzleFlash > 0) this.muzzleFlash = Math.max(0, this.muzzleFlash - dt);
+      if (this.hitFlash > 0) this.hitFlash = Math.max(0, this.hitFlash - dt);
+
+      // Update reload
+      if (this.reloading) {
+        this.reloadTimer += dt;
+        if (this.reloadTimer >= this.reloadDuration) {
+          this.reloading = false;
+          this.ammo = this.maxAmmo;
+          this.requestReload = false;
+        }
+      } else if (this.requestReload) {
+        this.requestReload = false;
+        weaponSystem.startReload(simTime, this);
+      }
+
+      // Suppression decay (faster when tucked behind cover)
+      const decayRate = CONFIG.suppDecay * (this.inCover ? 1.35 : 0.9);
+      this.suppression = Math.max(0, this.suppression - decayRate * dt);
+      if (this.suppressed && this.suppression < CONFIG.suppThreshold * 0.62) {
+        this.suppressed = false;
+      }
+
+      // Keep cover node reference fresh
+      const myCover = this.targetCoverId ? coverSystem.findNodeById(this.targetCoverId) : null;
+      this.inCover = myCover ? Geom.dist(this.x, this.y, myCover.pos.x, myCover.pos.y) < 32 : false;
+
+      // Utility-driven micro decision based on role, tokens, cover & suppression
+      const threat = blackboard.getThreatPos();
+
+      // If no target cover assigned yet, grab nearest good cover
+      if (!myCover && threat) {
+        const res = evaluator.evaluateAll(this, blackboard, smokes);
+        if (res.bestNode) {
+          blackboard.reserveCover(res.bestNode.id, this.id);
+          this.setTargetCover(res.bestNode, coverSystem);
+        }
+      }
+
+      // Lateral sidestep if LOF blocked
+      if (this.sidestepTimer > 0) {
+        this.sidestepTimer -= dt;
+        const speed = 72;
+        const next = coverSystem.resolveCircle(
+          this.x + this.sidestepDir.x * speed * dt,
+          this.y + this.sidestepDir.y * speed * dt,
+          this.radius
+        );
+        this.x = next.x;
+        this.y = next.y;
+      }
+
+      // Reset peek target
+      this.peekPoint = null;
+      const distToTarget = this.targetCoverPos ? Geom.dist(this.x, this.y, this.targetCoverPos.x, this.targetCoverPos.y) : 999;
+
+      // ---- Branch 1: Heavily Suppressed -> Duck behind cover, rare blind-fire ----
+      if (this.suppressed) {
+        this.state = 'suppressed';
+        this.stance = 'duck';
+        if (myCover && distToTarget > 12) {
+          this._followPath(dt, 118, coverSystem);
+        }
+        if (threat) {
+          weaponSystem.updateAim(dt, this, threat, null, simTime);
+          if (this.suppression > 80 && simTime - this.lastBlindFire > 1.8 && Math.random() < 0.04) {
+            this.lastBlindFire = simTime;
+            weaponSystem.tryFire(simTime, this, threat, agents, projectiles, true, true);
+          }
+        }
+        return;
+      }
+
+      // ---- Branch 2: Fallback mode -> Retreat to rear cover ----
+      if (blackboard.mode === 'fallback') {
+        this.state = 'fallback';
+        if (distToTarget > 14) {
+          this.stance = 'sprint';
+          this._followPath(dt, 138, coverSystem);
+        } else {
+          this.stance = 'ads';
+          if (threat) {
+            weaponSystem.updateAim(dt, this, threat, null, simTime);
+            if (this.hasPlayerLOS && !this.reloading) {
+              weaponSystem.tryFire(simTime, this, threat, agents, projectiles, true, false);
+            }
+          }
+        }
+        return;
+      }
+
+      // ---- Branch 3: Reloading -> Duck back in cover ----
+      if (this.reloading) {
+        this.state = 'reload';
+        this.stance = 'duck';
+        if (myCover && distToTarget > 10) {
+          this._followPath(dt, 95, coverSystem);
+        }
+        return;
+      }
+
+      // ---- Branch 4: Has MoveToken -> Sprint to target cover & signal arrived ----
+      if (this.hasMoveToken && this.targetCoverPos) {
+        this.state = this.role === 'flank' ? 'flank' : 'move';
+        if (distToTarget > 14) {
+          // Sprint between distant covers, slow ADS corner pie-ing when approaching
+          const nearGoal = distToTarget < 75;
+          this.stance = nearGoal ? 'ads' : 'sprint';
+          const moveSpeed = nearGoal ? 84 : 148;
+          this._followPath(dt, moveSpeed, coverSystem);
+
+          if (nearGoal && threat) {
+            weaponSystem.updateAim(dt, this, threat, null, simTime);
+          } else if (this.path.length > 0) {
+            const wp = this.path[0];
+            const moveDir = Math.atan2(wp.y - this.y, wp.x - this.x);
+            const diff = Geom.angleDiff(this.aimAngle, moveDir);
+            this.aimAngle = Geom.angleWrap(this.aimAngle + diff * Math.min(1, dt * 6));
+          }
+        } else {
+          this.arrivedSignal = true;
+          this.stance = 'ads';
+          if (threat) weaponSystem.updateAim(dt, this, threat, null, simTime);
+        }
+        return;
+      }
+
+      // ---- Branch 5: Search mode (LKP confirmed empty) -> Slow corner pie-ing ----
+      if (blackboard.phase === 'search' || (threat && blackboard.playerLKP.confirmedEmpty)) {
+        this.state = 'search';
+        this.stance = 'ads';
+        this.searchAngle += dt * 1.1;
+        this.aimAngle = Geom.angleWrap(this.aimAngle + Math.sin(this.searchAngle) * dt * 1.4);
+        if (threat) {
+          const d = Geom.dist(this.x, this.y, threat.x, threat.y);
+          if (d > 110 && this.path.length === 0) {
+            this.path = coverSystem.findPath(this.x, this.y, threat.x, threat.y);
+          }
+          if (this.path.length > 0 && d > 110) this._followPath(dt, 68, coverSystem);
+        }
+        return;
+      }
+
+      // ---- Branch 6: Suppressor / Overwatch -> Hold cover, peek & fire at LKP ----
+      if (myCover && distToTarget > 20) {
+        this.state = 'move';
+        this.stance = 'ads';
+        this._followPath(dt, 108, coverSystem);
+      } else if (threat) {
+        this.state = this.id === blackboard.activeSuppressorId ? 'suppress' : 'idle';
+        this.stance = 'ads';
+
+        // Pick best peek point if cover provides one with clear LOS
+        let bestPeek = null;
+        if (myCover) {
+          for (const p of Object.values(myCover.peekDirs)) {
+            if (coverSystem.hasLOS(p.x, p.y, threat.x, threat.y, smokes, false)) {
+              bestPeek = p;
+              break;
+            }
+          }
+        }
+        if (bestPeek && !this.hasPlayerLOS) {
+          this.peekPoint = bestPeek;
+          const dir = Geom.norm(bestPeek.x - this.x, bestPeek.y - this.y);
+          const d = Geom.dist(this.x, this.y, bestPeek.x, bestPeek.y);
+          if (d > 6) {
+            const next = coverSystem.resolveCircle(
+              this.x + dir.x * 74 * dt,
+              this.y + dir.y * 74 * dt,
+              this.radius
+            );
+            this.x = next.x;
+            this.y = next.y;
+          }
+        }
+
+        weaponSystem.updateAim(dt, this, threat, null, simTime);
+        const canSeeLKP = coverSystem.hasLOS(this.x, this.y, threat.x, threat.y, smokes, false);
+        const isSuppressor = this.id === blackboard.activeSuppressorId;
+        if (this.hasPlayerLOS || (isSuppressor && canSeeLKP && blackboard.playerLKP.confidence > 0.35)) {
+          weaponSystem.tryFire(simTime, this, threat, agents, projectiles, isSuppressor, false);
+        }
+      }
+    }
+
+    _followPath(dt, speed, coverSystem) {
+      if (!this.path || this.path.length === 0) return;
+      const wp = this.path[0];
+      const d = Geom.dist(this.x, this.y, wp.x, wp.y);
+      if (d < 16) {
+        this.path.shift();
+        if (this.path.length === 0) return;
+      }
+      const nextWp = this.path[0];
+      const dir = Geom.norm(nextWp.x - this.x, nextWp.y - this.y);
+      this.vx = dir.x * speed;
+      this.vy = dir.y * speed;
+      const resolved = coverSystem.resolveCircle(
+        this.x + this.vx * dt,
+        this.y + this.vy * dt,
+        this.radius
+      );
+      this.x = resolved.x;
+      this.y = resolved.y;
+    }
+  }
+
+  // =========================================================================
+  // 11. RENDERER (High-Contrast Dark Tactical Whitebox Canvas 2D)
+  // =========================================================================
+  class Renderer {
+    constructor(canvas) {
+      this.canvas = canvas;
+      this.ctx = canvas.getContext('2d');
+    }
+
+    render(state) {
+      const ctx = this.ctx;
+      const { coverSystem, blackboard, perception, barks, agents, player, projectiles, smokes, grenades, particles, simTime } = state;
+
+      ctx.clearRect(0, 0, WORLD_W, WORLD_H);
+
+      // 1. Whitebox tactical grid background
+      ctx.fillStyle = '#14181e';
+      ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+      ctx.lineWidth = 1;
+      for (let x = 0; x <= WORLD_W; x += 40) {
+        ctx.strokeStyle = x % 120 === 0 ? '#242d3a' : '#1b222c';
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, WORLD_H); ctx.stroke();
+      }
+      for (let y = 0; y <= WORLD_H; y += 40) {
+        ctx.strokeStyle = y % 120 === 0 ? '#242d3a' : '#1b222c';
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(WORLD_W, y); ctx.stroke();
+      }
+
+      // 2. Perception cones & sound waves (below obstacles/entities for clarity)
+      if (CONFIG.debug.perception) {
+        for (const w of perception.soundWaves) {
+          const alpha = (1 - w.life / w.maxLife) * 0.55;
+          ctx.save();
+          ctx.strokeStyle = w.color;
+          ctx.globalAlpha = alpha;
+          ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.arc(w.x, w.y, w.r, 0, Math.PI * 2); ctx.stroke();
+          ctx.restore();
+        }
+        for (const ag of agents) {
+          if (!ag.alive) continue;
+          // Peripheral cone
+          ctx.save();
+          ctx.beginPath();
+          ctx.moveTo(ag.x, ag.y);
+          ctx.arc(ag.x, ag.y, 360, ag.aimAngle - 62 * Math.PI / 180, ag.aimAngle + 62 * Math.PI / 180);
+          ctx.closePath();
+          ctx.fillStyle = 'rgba(251, 191, 36, 0.045)';
+          ctx.fill();
+          // Central cone
+          ctx.beginPath();
+          ctx.moveTo(ag.x, ag.y);
+          ctx.arc(ag.x, ag.y, 490, ag.aimAngle - 22 * Math.PI / 180, ag.aimAngle + 22 * Math.PI / 180);
+          ctx.closePath();
+          ctx.fillStyle = ag.hasPlayerLOS ? 'rgba(239, 68, 68, 0.12)' : 'rgba(56, 189, 248, 0.07)';
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+
+      // 3. Obstacles (High walls & Low striped crates)
+      for (const ob of coverSystem.obstacles) {
+        if (ob.height === 'high') {
+          ctx.fillStyle = '#28313e';
+          ctx.fillRect(ob.x, ob.y, ob.w, ob.h);
+          ctx.strokeStyle = '#526278';
+          ctx.lineWidth = 2.5;
+          ctx.strokeRect(ob.x + 1, ob.y + 1, ob.w - 2, ob.h - 2);
+          // subtle inner bevel
+          ctx.strokeStyle = 'rgba(148,163,184,0.12)';
+          ctx.lineWidth = 1;
+          ctx.strokeRect(ob.x + 6, ob.y + 6, Math.max(0, ob.w - 12), Math.max(0, ob.h - 12));
+        } else {
+          ctx.save();
+          ctx.fillStyle = '#433b28';
+          ctx.fillRect(ob.x, ob.y, ob.w, ob.h);
+          ctx.beginPath();
+          ctx.rect(ob.x, ob.y, ob.w, ob.h);
+          ctx.clip();
+          ctx.strokeStyle = '#6c5d37';
+          ctx.lineWidth = 4;
+          for (let d = -ob.h; d < ob.w + ob.h; d += 14) {
+            ctx.beginPath();
+            ctx.moveTo(ob.x + d, ob.y + ob.h);
+            ctx.lineTo(ob.x + d + ob.h, ob.y);
+            ctx.stroke();
+          }
+          ctx.restore();
+          ctx.strokeStyle = '#b49448';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(ob.x + 1, ob.y + 1, ob.w - 2, ob.h - 2);
+        }
+      }
+
+      // 4. Cover Nodes & Real-time EQS Heatmap Scores
+      if (CONFIG.debug.cover) {
+        const evalAgent = agents.find(a => a.alive && a.hasMoveToken) || agents.find(a => a.alive);
+        const scoreMap = new Map();
+        if (evalAgent && evalAgent.lastEqsScores) {
+          for (const s of evalAgent.lastEqsScores) scoreMap.set(s.node.id, s);
+        }
+        for (const node of coverSystem.nodes) {
+          const owner = blackboard.coverReservations.get(node.id);
+          const sc = scoreMap.get(node.id);
+          let fill = node.height === 'high' ? '#64748b' : '#b49448';
+          if (sc && !sc.reserved) {
+            const norm = Geom.clamp((sc.total + 30) / 110, 0, 1);
+            const r = Math.round(Geom.lerp(239, 34, norm));
+            const g = Math.round(Geom.lerp(68, 197, norm));
+            const b = Math.round(Geom.lerp(68, 94, norm));
+            fill = `rgb(${r},${g},${b})`;
+          }
+          ctx.beginPath();
+          ctx.arc(node.pos.x, node.pos.y, 7, 0, Math.PI * 2);
+          ctx.fillStyle = fill;
+          ctx.globalAlpha = owner ? 0.95 : 0.72;
+          ctx.fill();
+          ctx.globalAlpha = 1;
+          ctx.strokeStyle = owner ? '#38bdf8' : '#0f1318';
+          ctx.lineWidth = owner ? 2.2 : 1.5;
+          ctx.stroke();
+
+          // Normal tick pointing into cover wall
+          ctx.beginPath();
+          ctx.moveTo(node.pos.x, node.pos.y);
+          ctx.lineTo(node.pos.x + node.normal.x * 13, node.pos.y + node.normal.y * 13);
+          ctx.strokeStyle = '#e2e8f0';
+          ctx.lineWidth = 1.6;
+          ctx.stroke();
+
+          // EQS score label
+          if (sc && !sc.reserved) {
+            ctx.font = '600 9.5px monospace';
+            ctx.fillStyle = '#e2e8f0';
+            ctx.textAlign = 'center';
+            ctx.fillText(Math.round(sc.total), node.pos.x, node.pos.y - 11);
+          }
+          if (owner) {
+            ctx.font = '700 8.5px monospace';
+            ctx.fillStyle = '#7dd3fc';
+            ctx.textAlign = 'center';
+            ctx.fillText(`🔒${owner}`, node.pos.x, node.pos.y + 17);
+          }
+        }
+        // Dashed line from agents to their chosen cover
+        for (const ag of agents) {
+          if (!ag.alive || !ag.targetCoverPos) continue;
+          ctx.save();
+          ctx.setLineDash([5, 5]);
+          ctx.strokeStyle = ag.hasMoveToken ? '#38bdf8' : 'rgba(148,163,184,0.45)';
+          ctx.lineWidth = ag.hasMoveToken ? 2 : 1.2;
+          ctx.beginPath();
+          ctx.moveTo(ag.x, ag.y);
+          ctx.lineTo(ag.targetCoverPos.x, ag.targetCoverPos.y);
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+
+      // 5. Squad Coordination Links (Suppressor -> Mover)
+      if (CONFIG.debug.links) {
+        const sup = agents.find(a => a.alive && a.id === blackboard.activeSuppressorId);
+        const mov = agents.find(a => a.alive && a.id === blackboard.activeMoverId);
+        if (sup && mov) {
+          ctx.save();
+          ctx.setLineDash([7, 5]);
+          ctx.strokeStyle = 'rgba(56, 189, 248, 0.78)';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(sup.x, sup.y);
+          ctx.lineTo(mov.x, mov.y);
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+
+      // 6. Blackboard LKP Crosshair + Error Circle
+      if (CONFIG.debug.lkp && blackboard.playerLKP.pos) {
+        const lkp = blackboard.playerLKP;
+        const age = Math.max(0, simTime - lkp.time);
+        ctx.save();
+        if (lkp.errorRadius > 4) {
+          ctx.beginPath();
+          ctx.arc(lkp.pos.x, lkp.pos.y, lkp.errorRadius, 0, Math.PI * 2);
+          ctx.fillStyle = lkp.confirmedEmpty ? 'rgba(148,163,184,0.08)' : 'rgba(239,68,68,0.10)';
+          ctx.fill();
+          ctx.setLineDash([4, 4]);
+          ctx.strokeStyle = lkp.confirmedEmpty ? '#94a3b8' : 'rgba(248,113,113,0.75)';
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+        const col = lkp.confirmedEmpty ? '#94a3b8' : '#ef4444';
+        ctx.strokeStyle = col;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(lkp.pos.x - 10, lkp.pos.y); ctx.lineTo(lkp.pos.x + 10, lkp.pos.y);
+        ctx.moveTo(lkp.pos.x, lkp.pos.y - 10); ctx.lineTo(lkp.pos.x, lkp.pos.y + 10);
+        ctx.stroke();
+        ctx.font = '700 10px monospace';
+        ctx.fillStyle = col;
+        ctx.textAlign = 'left';
+        const tag = lkp.confirmedEmpty ? 'LKP [EMPTY]' : `LKP ${age.toFixed(1)}s`;
+        ctx.fillText(tag, lkp.pos.x + 12, lkp.pos.y - 6);
+        ctx.restore();
+      }
+
+      // 7. LOF Rays (Green/Gray clear, Red Thick blocked by teammate)
+      if (CONFIG.debug.lof) {
+        const threat = blackboard.getThreatPos();
+        if (threat) {
+          for (const ag of agents) {
+            if (!ag.alive || ag.stance === 'sprint') continue;
+            if (!ag.hasPlayerLOS && ag.id !== blackboard.activeSuppressorId) continue;
+            const blocked = Boolean(ag.lofBlockedBy);
+            ctx.save();
+            ctx.strokeStyle = blocked ? '#ef4444' : 'rgba(74, 222, 128, 0.38)';
+            ctx.lineWidth = blocked ? 3.2 : 1.2;
+            ctx.beginPath();
+            ctx.moveTo(ag.x, ag.y);
+            ctx.lineTo(threat.x, threat.y);
+            ctx.stroke();
+            ctx.restore();
+          }
+        }
+      }
+
+      // 8. Active Grenades & Danger Fuse Rings
+      for (const g of grenades) {
+        const p = Math.min(1, g.t / g.flightDur);
+        const arcH = Math.sin(p * Math.PI) * 34;
+        // Landing danger ring
+        const fusePct = Geom.clamp(g.fuseElapsed / g.fuseDur, 0, 1);
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(g.tx, g.ty, 95, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(239, 68, 68, ${0.08 + fusePct * 0.14})`;
+        ctx.fill();
+        ctx.strokeStyle = '#ef4444';
+        ctx.lineWidth = 1.8;
+        ctx.stroke();
+        // Countdown arc
+        ctx.beginPath();
+        ctx.arc(g.tx, g.ty, 22, -Math.PI / 2, -Math.PI / 2 + (1 - fusePct) * Math.PI * 2);
+        ctx.strokeStyle = '#fbbf24';
+        ctx.lineWidth = 3.5;
+        ctx.stroke();
+        // Grenade body
+        ctx.beginPath();
+        ctx.arc(g.x, g.y - arcH, 5.5, 0, Math.PI * 2);
+        ctx.fillStyle = '#fbbf24';
+        ctx.fill();
+        ctx.strokeStyle = '#0f1318';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // 9. Smoke Clouds
+      for (const s of smokes) {
+        if (!s.active) continue;
+        const fade = s.life > s.maxLife - 1.5 ? (s.maxLife - s.life) / 1.5 : 1;
+        ctx.save();
+        const grad = ctx.createRadialGradient(s.x, s.y, s.radius * 0.15, s.x, s.y, s.radius);
+        grad.addColorStop(0, `rgba(203, 213, 225, ${0.78 * fade})`);
+        grad.addColorStop(0.7, `rgba(148, 163, 184, ${0.58 * fade})`);
+        grad.addColorStop(1, `rgba(100, 116, 139, 0)`);
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, s.radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.setLineDash([4, 4]);
+        ctx.strokeStyle = `rgba(226,232,240,${0.45 * fade})`;
+        ctx.lineWidth = 1.2;
+        ctx.beginPath(); ctx.arc(s.x, s.y, s.radius * 0.9, 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+      }
+
+      // 10. Entities: Player & Enemy Squad
+      this._drawPlayer(ctx, player);
+      for (const ag of agents) {
+        this._drawAgent(ctx, ag, blackboard);
+      }
+
+      // 11. Projectiles (tracers)
+      for (const p of projectiles) {
+        ctx.save();
+        ctx.strokeStyle = p.fromPlayer ? '#38bdf8' : '#fbbf24';
+        ctx.lineWidth = p.fromPlayer ? 2.4 : 2.0;
+        ctx.beginPath();
+        ctx.moveTo(p.px, p.py);
+        ctx.lineTo(p.x, p.y);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // 12. Particles
+      for (const pt of particles) {
+        ctx.save();
+        ctx.globalAlpha = 1 - pt.life / pt.maxLife;
+        ctx.fillStyle = pt.color;
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // 13. Overhead tactical barks (anti-overlap vertical stacking)
+      const placed = [];
+      for (const b of barks.active) {
+        const alpha = b.life > b.maxLife - 0.4 ? (b.maxLife - b.life) / 0.4 : 1;
+        ctx.save();
+        ctx.font = '700 11px "Segoe UI", "PingFang SC", sans-serif';
+        const tw = ctx.measureText(b.text).width;
+        const bw = tw + 14, bh = 20;
+        let bx = Geom.clamp(b.x - bw / 2, 10, WORLD_W - bw - 10);
+        let by = b.y - 54;
+        for (const pr of placed) {
+          if (Math.abs(bx - pr.x) < bw * 0.85 && Math.abs(by - pr.y) < bh + 3) {
+            by = pr.y - bh - 4;
+          }
+        }
+        placed.push({ x: bx, y: by });
+
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
+        ctx.strokeStyle = b.color;
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.roundRect(bx, by, bw, bh, 4);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = b.color;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(b.text, bx + bw / 2, by + bh / 2 + 0.5);
+        ctx.restore();
+      }
+    }
+
+    _drawPlayer(ctx, p) {
+      ctx.save();
+      // Body
+      const rad = p.crouching ? 11.5 : 14;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, rad, 0, Math.PI * 2);
+      ctx.fillStyle = p.hitFlash > 0 ? '#fca5a5' : (CONFIG.godMode ? '#0ea5e9' : '#38bdf8');
+      ctx.fill();
+      ctx.strokeStyle = p.crouching ? '#bae6fd' : '#e0f2fe';
+      ctx.lineWidth = p.crouching ? 2.5 : 2;
+      ctx.stroke();
+
+      // Weapon barrel
+      const bx = p.x + Math.cos(p.aimAngle) * 21;
+      const by = p.y + Math.sin(p.aimAngle) * 21;
+      ctx.strokeStyle = '#e0f2fe';
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      ctx.moveTo(p.x + Math.cos(p.aimAngle) * 6, p.y + Math.sin(p.aimAngle) * 6);
+      ctx.lineTo(bx, by);
+      ctx.stroke();
+
+      if (p.muzzleFlash > 0) {
+        ctx.beginPath();
+        ctx.arc(bx, by, 7, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(253, 224, 71, 0.9)';
+        ctx.fill();
+      }
+
+      // Label
+      ctx.font = '700 10px monospace';
+      ctx.fillStyle = '#bae6fd';
+      ctx.textAlign = 'center';
+      ctx.fillText(p.crouching ? 'PLAYER [蹲]' : (p.reloading ? 'PLAYER [换弹]' : 'PLAYER'), p.x, p.y + rad + 13);
+      ctx.restore();
+    }
+
+    _drawAgent(ctx, ag, blackboard) {
+      ctx.save();
+      if (!ag.alive) {
+        // Downed X marker
+        ctx.strokeStyle = '#64748b';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(ag.x - 9, ag.y - 9); ctx.lineTo(ag.x + 9, ag.y + 9);
+        ctx.moveTo(ag.x + 9, ag.y - 9); ctx.lineTo(ag.x - 9, ag.y + 9);
+        ctx.stroke();
+        ctx.font = '700 9px monospace';
+        ctx.fillStyle = '#64748b';
+        ctx.textAlign = 'center';
+        ctx.fillText(`${ag.id} [倒地]`, ag.x, ag.y + 20);
+        ctx.restore();
+        return;
+      }
+
+      // Peek indicator ghost line
+      if (ag.peekPoint) {
+        ctx.strokeStyle = 'rgba(253, 230, 138, 0.4)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(ag.x, ag.y);
+        ctx.lineTo(ag.peekPoint.x, ag.peekPoint.y);
+        ctx.stroke();
+      }
+
+      // Body
+      const bodyR = ag.stance === 'duck' ? 11.5 : 14;
+      ctx.beginPath();
+      ctx.arc(ag.x, ag.y, bodyR, 0, Math.PI * 2);
+      ctx.fillStyle = ag.hitFlash > 0 ? '#ffffff' : (ag.suppressed ? '#a855f7' : ag.color);
+      ctx.fill();
+      ctx.strokeStyle = ag.hasMoveToken ? '#38bdf8' : (ag.id === blackboard.activeSuppressorId ? '#fbbf24' : '#0f1318');
+      ctx.lineWidth = ag.hasMoveToken || ag.id === blackboard.activeSuppressorId ? 2.8 : 2;
+      ctx.stroke();
+
+      // Gun barrel (lowered when sprinting)
+      const len = ag.stance === 'sprint' ? 11 : 21;
+      const bx = ag.x + Math.cos(ag.aimAngle) * len;
+      const by = ag.y + Math.sin(ag.aimAngle) * len;
+      ctx.strokeStyle = ag.stance === 'sprint' ? '#94a3b8' : '#f8fafc';
+      ctx.lineWidth = ag.stance === 'sprint' ? 2.2 : 3.2;
+      ctx.beginPath();
+      ctx.moveTo(ag.x + Math.cos(ag.aimAngle) * 5, ag.y + Math.sin(ag.aimAngle) * 5);
+      ctx.lineTo(bx, by);
+      ctx.stroke();
+
+      // Muzzle flash
+      if (ag.muzzleFlash > 0) {
+        ctx.beginPath();
+        ctx.arc(bx, by, 7, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(251, 191, 36, 0.95)';
+        ctx.fill();
+      }
+
+      // ID text inside body
+      ctx.font = '700 9.5px monospace';
+      ctx.fillStyle = '#0f1318';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(ag.id, ag.x, ag.y + 0.5);
+
+      // Role & Token Badge
+      const roleLabels = {
+        suppress: '压制', move: '机动', flank: '包抄',
+        reload: '换弹', suppressed: '受压', fallback: '后撤',
+        overwatch: '架枪', idle: '待命'
+      };
+      let badge = `[${roleLabels[ag.role] || ag.role}]`;
+      if (ag.hasMoveToken) badge += ' [M]';
+      if (ag.hasGrenadeToken) badge += ' [G]';
+
+      if (CONFIG.debug.links) {
+        ctx.font = '700 10px "Segoe UI", "PingFang SC", monospace';
+        ctx.fillStyle = ag.suppressed ? '#e9d5ff' : (ag.hasMoveToken ? '#7dd3fc' : (ag.role === 'suppress' ? '#fde68a' : '#cbd5e1'));
+        ctx.textAlign = 'center';
+        ctx.fillText(badge, ag.x, ag.y - 31);
+      }
+
+      // Mini Status Bars (HP, Ammo/Reload, Suppression)
+      if (CONFIG.debug.bars) {
+        const bw = 32, bx0 = ag.x - bw / 2;
+        const hpPct = ag.hp / ag.maxHp;
+        ctx.fillStyle = '#0f1318';
+        ctx.fillRect(bx0, ag.y - 25, bw, 4);
+        ctx.fillStyle = hpPct > 0.5 ? '#22c55e' : (hpPct > 0.25 ? '#f59e0b' : '#ef4444');
+        ctx.fillRect(bx0, ag.y - 25, bw * hpPct, 4);
+
+        // Ammo / Reload bar
+        const ammoPct = ag.reloading ? (ag.reloadTimer / ag.reloadDuration) : (ag.ammo / ag.maxAmmo);
+        ctx.fillStyle = '#0f1318';
+        ctx.fillRect(bx0, ag.y - 20, bw, 3);
+        ctx.fillStyle = ag.reloading ? '#38bdf8' : '#e2e8f0';
+        ctx.fillRect(bx0, ag.y - 20, bw * ammoPct, 3);
+
+        // Suppression meter bar
+        if (ag.suppression > 1) {
+          ctx.fillStyle = '#0f1318';
+          ctx.fillRect(bx0, ag.y + 17, bw, 3);
+          ctx.fillStyle = ag.suppression >= CONFIG.suppThreshold ? '#d946ef' : '#a78bfa';
+          ctx.fillRect(bx0, ag.y + 17, bw * (ag.suppression / 100), 3);
+        }
+      }
+
+      ctx.restore();
+    }
+  }
+
+  // =========================================================================
+  // 12. GAME / SIMULATION ORCHESTRATOR
+  // =========================================================================
+  const canvas = document.getElementById('game');
+  const log = new EventLog(document.getElementById('log-list'));
+  const audio = new AudioEngine();
+  const coverSystem = new CoverSystem();
+  const evaluator = new TacticalEvaluator(coverSystem);
+  const blackboard = new SharedBlackboard(log);
+  const barks = new BarkSystem(log);
+  const perception = new PerceptionSystem(coverSystem, blackboard, barks);
+  const weaponSystem = new WeaponSystem(coverSystem, audio, barks, log);
+  const director = new SquadDirector(blackboard, evaluator, coverSystem, barks, log);
+  const renderer = new Renderer(canvas);
+
+  let simTime = 0;
+  let agents = [];
+  let projectiles = [];
+  let smokes = [];
+  let grenades = [];
+  let particles = [];
+
+  const player = {
+    x: 165, y: 595,
+    vx: 0, vy: 0,
+    radius: 14,
+    hp: 100,
+    ammo: 30,
+    maxAmmo: 30,
+    reloading: false,
+    reloadTimer: 0,
+    reloadDuration: 1.5,
+    crouching: false,
+    aimAngle: -0.45,
+    lastFireTime: -99,
+    muzzleFlash: 0,
+    hitFlash: 0,
+    lastFootstepTime: -99,
+    smokeCooldown: 0
+  };
+
+  const keys = new Set();
+  const mouse = { x: 600, y: 380, down: false };
+
+  function spawnParticles(x, y, color, count = 6, speed = 110) {
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const sp = speed * (0.4 + Math.random() * 0.8);
+      particles.push({
+        x, y,
+        vx: Math.cos(a) * sp,
+        vy: Math.sin(a) * sp,
+        r: 1.8 + Math.random() * 2.2,
+        color,
+        life: 0,
+        maxLife: 0.25 + Math.random() * 0.25
+      });
+    }
+  }
+
+  function resetScenario(presetId = CONFIG.preset) {
+    CONFIG.preset = presetId;
+    simTime = 0;
+    projectiles = [];
+    smokes = [];
+    grenades = [];
+    particles = [];
+    blackboard.reset();
+    barks.reset();
+    perception.reset();
+    director.reset();
+    coverSystem.build(presetId);
+
+    // Player spawn
+    if (presetId === 'suppress') {
+      player.x = 200; player.y = 435;
+    } else if (presetId === 'flank') {
+      player.x = 185; player.y = 565;
+    } else {
+      player.x = 165; player.y = 595;
+    }
+    player.hp = 100;
+    player.ammo = 30;
+    player.reloading = false;
+    player.crouching = presetId === 'flank';
+    player.muzzleFlash = 0;
+    player.hitFlash = 0;
+    player.smokeCooldown = 0;
+
+    // 4-man Enemy Squad spawn (top-right staging zone)
+    const spawns = [
+      { id: 'E1', x: 930, y: 160, color: '#f97316' },
+      { id: 'E2', x: 1020, y: 195, color: '#ef4444' },
+      { id: 'E3', x: 1085, y: 295, color: '#eab308' },
+      { id: 'E4', x: 1000, y: 410, color: '#f43f5e' }
+    ];
+    agents = spawns.map(s => {
+      const a = new AgentAI(s.id, s.x, s.y, s.color);
+      a.maxAmmo = CONFIG.magSize;
+      a.ammo = CONFIG.magSize;
+      a.graceShotsLeft = CONFIG.graceShots;
+      return a;
+    });
+
+    // Seed initial rough audio/intel LKP so squad engages immediately in test presets
+    blackboard.updateLKPAudio(0, player.x, player.y, 48, 'intel', 'HQ');
+    log.clear();
+    log.add(0, 'system', `Loaded preset: ${presetId} | 4-man squad initialized (${coverSystem.nodes.length} cover nodes)`);
+
+    // Preset 4: immediately down 2 enemies to verify >50% casualty morale drop & fallback
+    if (presetId === 'fallback') {
+      agents[2].alive = false; agents[2].hp = 0;
+      agents[3].alive = false; agents[3].hp = 0;
+      blackboard.updateLKPVisual(0, player.x, player.y, 'E1');
+      log.add(0.1, 'morale', 'Preset 4: E3 & E4 downed -> triggering >50% casualty fallback!');
+    }
+
+    updatePresetButtons();
+    renderFrame();
+  }
+
+  function updatePlayer(dt) {
+    if (player.muzzleFlash > 0) player.muzzleFlash = Math.max(0, player.muzzleFlash - dt);
+    if (player.hitFlash > 0) player.hitFlash = Math.max(0, player.hitFlash - dt);
+    if (player.smokeCooldown > 0) player.smokeCooldown = Math.max(0, player.smokeCooldown - dt);
+
+    player.aimAngle = Math.atan2(mouse.y - player.y, mouse.x - player.x);
+
+    if (player.reloading) {
+      player.reloadTimer += dt;
+      if (player.reloadTimer >= player.reloadDuration) {
+        player.reloading = false;
+        player.ammo = player.maxAmmo;
+      }
+    }
+
+    let ix = 0, iy = 0;
+    if (keys.has('KeyW')) iy -= 1;
+    if (keys.has('KeyS')) iy += 1;
+    if (keys.has('KeyA')) ix -= 1;
+    if (keys.has('KeyD')) ix += 1;
+
+    const moving = ix !== 0 || iy !== 0;
+    const sprinting = moving && keys.has('ShiftLeft') && !player.crouching;
+    const speed = player.crouching ? 105 : (sprinting ? 235 : 165);
+
+    if (moving) {
+      const n = Geom.norm(ix, iy);
+      const res = coverSystem.resolveCircle(player.x + n.x * speed * dt, player.y + n.y * speed * dt, player.radius);
+      player.x = res.x;
+      player.y = res.y;
+      if (sprinting && simTime - player.lastFootstepTime > 0.48) {
+        player.lastFootstepTime = simTime;
+        perception.emitSound(simTime, agents, player.x, player.y, 260, 'footstep', '冲刺脚步');
+      }
+    }
+
+    // Player firing
+    if (mouse.down && !player.reloading) {
+      const infinite = CONFIG.preset === 'suppress';
+      if (player.ammo > 0 || infinite) {
+        if (simTime - player.lastFireTime >= 0.115) {
+          player.lastFireTime = simTime;
+          player.muzzleFlash = 0.06;
+          if (!infinite) player.ammo--;
+          const spread = (player.crouching ? 0.018 : (sprinting ? 0.055 : 0.028));
+          const ang = player.aimAngle + (Math.random() - 0.5) * spread * 2;
+          const mx = player.x + Math.cos(player.aimAngle) * 18;
+          const my = player.y + Math.sin(player.aimAngle) * 18;
+          projectiles.push({
+            x: mx, y: my, px: mx, py: my,
+            vx: Math.cos(ang) * 920, vy: Math.sin(ang) * 920,
+            fromPlayer: true, ownerId: 'PLAYER',
+            life: 0, maxLife: 1.4, damage: 28,
+            nearMissed: new Set()
+          });
+          audio.playShot(true, 1.0);
+          perception.emitSound(simTime, agents, player.x, player.y, 520, 'gunfire', '枪声');
+          if (!infinite && player.ammo <= 0) startPlayerReload();
+        }
+      }
+    }
+  }
+
+  function startPlayerReload() {
+    if (player.reloading || player.ammo === player.maxAmmo) return;
+    player.reloading = true;
+    player.reloadTimer = 0;
+    audio.playReload();
+    perception.emitSound(simTime, agents, player.x, player.y, 240, 'reload', '换弹');
+    log.add(simTime, 'system', 'Player reloading -> emits audio ripple');
+  }
+
+  function throwPlayerSmoke() {
+    if (player.smokeCooldown > 0) return;
+    player.smokeCooldown = 1.6;
+    const dist = Math.min(340, Geom.dist(player.x, player.y, mouse.x, mouse.y));
+    const tx = Geom.clamp(player.x + Math.cos(player.aimAngle) * dist, 40, WORLD_W - 40);
+    const ty = Geom.clamp(player.y + Math.sin(player.aimAngle) * dist, 40, WORLD_H - 40);
+    smokes.push({ x: tx, y: ty, radius: 92, life: 0, maxLife: 9.0, active: true });
+    audio.playSmoke();
+    log.add(simTime, 'system', `Smoke grenade deployed at (${Math.round(tx)}, ${Math.round(ty)}) -> LOS blocked!`);
+  }
+
+  function updateProjectiles(dt) {
+    for (let i = projectiles.length - 1; i >= 0; i--) {
+      const p = projectiles[i];
+      p.life += dt;
+      p.px = p.x; p.py = p.y;
+      const nx = p.x + p.vx * dt;
+      const ny = p.y + p.vy * dt;
+
+      const ignoreLowCloseTo = p.fromPlayer ? player : null;
+      const wallHit = coverSystem.raycastBullet(p.x, p.y, nx, ny, ignoreLowCloseTo);
+      const ex = wallHit ? wallHit.x : nx;
+      const ey = wallHit ? wallHit.y : ny;
+
+      let remove = false;
+      if (p.fromPlayer) {
+        for (const ag of agents) {
+          if (!ag.alive) continue;
+          // Direct hit
+          if (Geom.segCircleHit(p.x, p.y, ex, ey, ag.x, ag.y, ag.radius + 2) !== null) {
+            ag.hp -= p.damage;
+            ag.hitFlash = 0.09;
+            ag.addSuppression(CONFIG.suppGain * 1.4, simTime, barks, log);
+            spawnParticles(ag.x, ag.y, '#f87171', 7, 130);
+            if (ag.hp <= 0) {
+              ag.hp = 0;
+              ag.alive = false;
+              blackboard.releaseAgentCover(ag.id);
+              log.add(simTime, 'morale', `${ag.id} downed! (${agents.filter(a => a.alive).length}/${agents.length} alive)`);
+            }
+            remove = true;
+            break;
+          }
+          // Near-miss suppression check
+          if (!p.nearMissed.has(ag.id)) {
+            const dNear = Geom.pointSegDist(ag.x, ag.y, p.x, p.y, ex, ey);
+            if (dNear <= 46) {
+              p.nearMissed.add(ag.id);
+              ag.addSuppression(CONFIG.suppGain, simTime, barks, log);
+              audio.playWhiz();
+            }
+          }
+        }
+      } else {
+        // Enemy bullet hits player
+        if (Geom.segCircleHit(p.x, p.y, ex, ey, player.x, player.y, player.radius + 1) !== null) {
+          player.hitFlash = 0.08;
+          if (!CONFIG.godMode) {
+            player.hp = Math.max(0, player.hp - p.damage);
+          }
+          spawnParticles(player.x, player.y, '#38bdf8', 5, 110);
+          remove = true;
+        }
+      }
+
+      if (!remove && wallHit) {
+        spawnParticles(wallHit.x, wallHit.y, wallHit.ob.height === 'low' ? '#fbbf24' : '#94a3b8', 4, 90);
+        remove = true;
+      }
+
+      p.x = nx; p.y = ny;
+      if (remove || p.life >= p.maxLife || p.x < 0 || p.y < 0 || p.x > WORLD_W || p.y > WORLD_H) {
+        projectiles.splice(i, 1);
+      }
+    }
+  }
+
+  function updateGrenades(dt) {
+    for (let i = grenades.length - 1; i >= 0; i--) {
+      const g = grenades[i];
+      g.t += dt;
+      g.fuseElapsed += dt;
+      const p = Math.min(1, g.t / g.flightDur);
+      g.x = Geom.lerp(g.sx, g.tx, p);
+      g.y = Geom.lerp(g.sy, g.ty, p);
+
+      const beepInterval = g.fuseElapsed > g.fuseDur * 0.65 ? 0.16 : 0.36;
+      if (simTime - g.lastBeep >= beepInterval) {
+        g.lastBeep = simTime;
+        audio.playBeep(g.fuseElapsed > g.fuseDur * 0.65 ? 1650 : 1150);
+      }
+
+      if (g.fuseElapsed >= g.fuseDur) {
+        audio.playExplosion();
+        spawnParticles(g.tx, g.ty, '#fb923c', 22, 240);
+        spawnParticles(g.tx, g.ty, '#fef08a', 12, 160);
+        if (Geom.dist(player.x, player.y, g.tx, g.ty) <= 95 && !CONFIG.godMode) {
+          player.hp = Math.max(0, player.hp - 55);
+          player.hitFlash = 0.18;
+        }
+        blackboard.pendingGrenade = null;
+        grenades.splice(i, 1);
+        log.add(simTime, 'grenade', `Grenade detonated at (${Math.round(g.tx)}, ${Math.round(g.ty)})`);
+      }
+    }
+  }
+
+  function updateSmokes(dt) {
+    for (let i = smokes.length - 1; i >= 0; i--) {
+      const s = smokes[i];
+      s.life += dt;
+      if (s.life >= s.maxLife) {
+        s.active = false;
+        smokes.splice(i, 1);
+      }
+    }
+  }
+
+  function updateParticles(dt) {
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const pt = particles[i];
+      pt.life += dt;
+      pt.x += pt.vx * dt;
+      pt.y += pt.vy * dt;
+      pt.vx *= 0.92;
+      pt.vy *= 0.92;
+      if (pt.life >= pt.maxLife) particles.splice(i, 1);
+    }
+  }
+
+  function stepSimulation(rawDt) {
+    const dt = Math.min(0.05, rawDt);
+    simTime += dt;
+
+    updatePlayer(dt);
+    perception.update(dt, simTime, agents, player, smokes);
+    director.update(dt, simTime, agents, smokes, grenades);
+
+    const agentCtx = { blackboard, coverSystem, evaluator, weaponSystem, agents, projectiles, smokes, barks, log };
+    for (const ag of agents) {
+      ag.update(dt, simTime, agentCtx);
+    }
+
+    updateProjectiles(dt);
+    updateGrenades(dt);
+    updateSmokes(dt);
+    updateParticles(dt);
+    barks.update(dt, agents);
+  }
+
+  function updateHUD() {
+    document.getElementById('hud-alive').textContent = `${blackboard.aliveCount}/${blackboard.totalCount}`;
+    document.getElementById('hud-morale').textContent = Math.round(blackboard.morale);
+    document.getElementById('hud-aggr').textContent = blackboard.aggressionWeight.toFixed(2);
+    const phaseEl = document.getElementById('hud-phase');
+    phaseEl.textContent = blackboard.phase.toUpperCase();
+    phaseEl.className = 'phase-tag' + (blackboard.phase === 'fallback' ? ' fallback' : '');
+
+    document.getElementById('bb-los').textContent = blackboard.hasAnyVisualLOS ? '目视锁定' : '无目视 (仅LKP)';
+    document.getElementById('bb-conf').textContent = `${Math.round(blackboard.playerLKP.confidence * 100)}%`;
+    document.getElementById('bb-empty').textContent = blackboard.playerLKP.confirmedEmpty ? '是' : '否';
+    const mHeld = agents.filter(a => a.alive && a.hasMoveToken).length;
+    const gHeld = blackboard.pendingGrenade ? 1 : 0;
+    document.getElementById('bb-mtok').textContent = `${mHeld} / ${CONFIG.moveTokensMax}`;
+    document.getElementById('bb-gtok').textContent = `${gHeld} / ${CONFIG.grenadeTokensMax}`;
+    document.getElementById('bb-mode').textContent = blackboard.mode;
+
+    const ammoStr = CONFIG.preset === 'suppress' ? '∞' : `${player.ammo}/${player.maxAmmo}`;
+    document.getElementById('hud-player-info').textContent =
+      `HP ${Math.round(player.hp)} | AMMO ${ammoStr} | ${player.crouching ? '蹲姿' : '站姿'}${player.reloading ? ' (换弹)' : ''}`;
+  }
+
+  function renderFrame() {
+    renderer.render({
+      coverSystem, blackboard, perception, barks, agents, player, projectiles, smokes, grenades, particles, simTime
+    });
+    updateHUD();
+  }
+
+  // Responsive canvas fitting inside #canvas-holder
+  function resizeCanvas() {
+    const holder = document.getElementById('canvas-holder');
+    const pad = 12;
+    const availW = Math.max(200, holder.clientWidth - pad);
+    const availH = Math.max(150, holder.clientHeight - pad);
+    const scale = Math.min(availW / WORLD_W, availH / WORLD_H);
+    canvas.style.width = `${Math.floor(WORLD_W * scale)}px`;
+    canvas.style.height = `${Math.floor(WORLD_H * scale)}px`;
+  }
+  window.addEventListener('resize', resizeCanvas);
+
+  // Convert client mouse coords to logical canvas coords
+  function updateMouse(e) {
+    const rect = canvas.getBoundingClientRect();
+    mouse.x = ((e.clientX - rect.left) / rect.width) * WORLD_W;
+    mouse.y = ((e.clientY - rect.top) / rect.height) * WORLD_H;
+  }
+
+  // Input listeners
+  canvas.addEventListener('mousemove', updateMouse);
+  canvas.addEventListener('mousedown', (e) => {
+    if (e.button === 0) {
+      audio.unlock();
+      updateMouse(e);
+      mouse.down = true;
+    }
+  });
+  window.addEventListener('mouseup', (e) => { if (e.button === 0) mouse.down = false; });
+
+  window.addEventListener('keydown', (e) => {
+    if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) {
+      e.preventDefault();
+    }
+    audio.unlock();
+    keys.add(e.code);
+    if (e.code === 'KeyC' && !e.repeat) player.crouching = !player.crouching;
+    if (e.code === 'KeyR' && !e.repeat) startPlayerReload();
+    if (e.code === 'KeyQ' && !e.repeat) throwPlayerSmoke();
+    if (e.code === 'Space' && !e.repeat) togglePause();
+  });
+  window.addEventListener('keyup', (e) => keys.delete(e.code));
+
+  // UI Wiring
+  function togglePause() {
+    CONFIG.paused = !CONFIG.paused;
+    document.getElementById('btn-pause').textContent = CONFIG.paused ? '恢复' : '暂停';
+    document.getElementById('btn-pause').classList.toggle('warn', CONFIG.paused);
+    document.getElementById('btn-pause').classList.toggle('active', CONFIG.paused);
+    document.getElementById('pause-banner').classList.toggle('show', CONFIG.paused);
+  }
+
+  function updatePresetButtons() {
+    document.querySelectorAll('#preset-buttons button').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.preset === CONFIG.preset);
+    });
+  }
+
+  document.querySelectorAll('#preset-buttons button').forEach(btn => {
+    btn.addEventListener('click', () => resetScenario(btn.dataset.preset));
+  });
+
+  document.querySelectorAll('#speed-buttons button').forEach(btn => {
+    btn.addEventListener('click', () => {
+      CONFIG.timeScale = parseFloat(btn.dataset.speed);
+      document.querySelectorAll('#speed-buttons button').forEach(b => b.classList.toggle('active', b === btn));
+    });
+  });
+
+  document.getElementById('btn-god').addEventListener('click', (e) => {
+    CONFIG.godMode = !CONFIG.godMode;
+    e.target.textContent = CONFIG.godMode ? '无敌 ON' : '无敌 OFF';
+    e.target.classList.toggle('active', CONFIG.godMode);
+  });
+
+  document.getElementById('btn-pause').addEventListener('click', togglePause);
+  document.getElementById('btn-step').addEventListener('click', () => {
+    if (!CONFIG.paused) togglePause();
+    stepSimulation(1 / 60);
+    renderFrame();
+  });
+  document.getElementById('btn-reset').addEventListener('click', () => resetScenario(CONFIG.preset));
+  document.getElementById('btn-clear-log').addEventListener('click', () => log.clear());
+
+  document.getElementById('btn-audio').addEventListener('click', (e) => {
+    CONFIG.audioEnabled = !CONFIG.audioEnabled;
+    e.target.textContent = CONFIG.audioEnabled ? '音效 ON' : '音效 OFF';
+    e.target.classList.toggle('active', CONFIG.audioEnabled);
+  });
+
+  document.getElementById('btn-toggle-panel').addEventListener('click', (e) => {
+    const sb = document.getElementById('sidebar');
+    sb.classList.toggle('collapsed');
+    e.target.classList.toggle('active', !sb.classList.contains('collapsed'));
+    setTimeout(resizeCanvas, 180);
+  });
+
+  // Debug checkboxes
+  const dbgMap = {
+    'dbg-cover': 'cover', 'dbg-lkp': 'lkp', 'dbg-links': 'links',
+    'dbg-perception': 'perception', 'dbg-lof': 'lof', 'dbg-bars': 'bars'
+  };
+  for (const [id, key] of Object.entries(dbgMap)) {
+    document.getElementById(id).addEventListener('change', (e) => {
+      CONFIG.debug[key] = e.target.checked;
+    });
+  }
+
+  // Real-time sliders
+  const sliders = [
+    ['moveTokens', 'moveTokensMax', 0],
+    ['grenadeTokens', 'grenadeTokensMax', 0],
+    ['fallbackRatio', 'fallbackRatio', 2],
+    ['wAdvance', 'wAdvance', 2],
+    ['wFlank', 'wFlank', 2],
+    ['wExposure', 'wExposure', 2],
+    ['wSpacing', 'wSpacing', 2],
+    ['suppGain', 'suppGain', 0],
+    ['suppThreshold', 'suppThreshold', 0],
+    ['suppDecay', 'suppDecay', 0],
+    ['aimConverge', 'aimConverge', 2],
+    ['graceShots', 'graceShots', 0],
+    ['spreadMult', 'spreadMult', 2],
+    ['magSize', 'magSize', 0],
+  ];
+  for (const [uiId, cfgKey, decimals] of sliders) {
+    const el = document.getElementById(`sld-${uiId}`);
+    const valEl = document.getElementById(`val-${uiId}`);
+    el.addEventListener('input', () => {
+      const v = parseFloat(el.value);
+      CONFIG[cfgKey] = v;
+      valEl.textContent = v.toFixed(decimals);
+      if (cfgKey === 'magSize') {
+        for (const a of agents) {
+          a.maxAmmo = v;
+          a.ammo = Math.min(a.ammo, v);
+        }
+      }
+      if (cfgKey === 'graceShots') {
+        for (const a of agents) a.graceShotsLeft = v;
+      }
+    });
+  }
+
+  // Main loop
+  let lastFrame = performance.now();
+  function loop(now) {
+    const rawDt = Math.min(0.05, (now - lastFrame) / 1000);
+    lastFrame = now;
+    if (!CONFIG.paused) {
+      stepSimulation(rawDt * CONFIG.timeScale);
+    }
+    renderFrame();
+    requestAnimationFrame(loop);
+  }
+
+  resetScenario('standard');
+  resizeCanvas();
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

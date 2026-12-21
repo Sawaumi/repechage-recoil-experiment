@@ -87,7 +87,7 @@ export function pose(d,a,dt){
   const travel=v(a.vx,0,a.vz).applyQuaternion(yaw.clone().invert()).normalize();
   const dip=Math.sin(Math.PI*a.reload/1.65);
   const gunQ=rot(-a.pitch+.55*run+.62*dip+.65*squat-.09*a.kick+.13*a.flinch,0,-.5*dip-.19*run);
-  const butt=torso.clone().add(v(.121,-.085+.28*sight+.11*run,.012+.035*(1-sight)-.035*a.kick));
+  const butt=torso.clone().add(v(.121,-.085+.355*sight+.11*run,.012+.035*(1-sight)-.035*a.kick));
   const socket=(x,y,z)=>v(x,y,z).applyQuaternion(gunQ).add(butt);
   const {gun,mag}=a;
   mag.position.set(-.05*dip,-.117-.135*dip,.352-.034*dip);

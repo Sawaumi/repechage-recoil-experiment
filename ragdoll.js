@@ -32,12 +32,26 @@ export function initRagdoll(world, steel) {
   cannonGroundBody.quaternion.setFromEuler(-Math.PI / 2, 0, 0);
   cannonWorld.addBody(cannonGroundBody);
 
+  const coverBodies = [];
+  let coverBodiesActive = true;
   for (const {x,z,w,h,d} of blocks) {
-    cannonWorld.addBody(new CANNON.Body({
+    const body = new CANNON.Body({
       mass:0, position:new CANNON.Vec3(x,h/2,z),
       shape:new CANNON.Box(new CANNON.Vec3(w/2,h/2,d/2)),
       collisionFilterGroup:1, collisionFilterMask:2
-    }));
+    });
+    cannonWorld.addBody(body);
+    coverBodies.push(body);
+  }
+
+  function setArenaCoversEnabled(enabled) {
+    const on = !!enabled;
+    if (on === coverBodiesActive) return;
+    coverBodiesActive = on;
+    for (const b of coverBodies) {
+      if (on) cannonWorld.addBody(b);
+      else cannonWorld.removeBody(b);
+    }
   }
 
   // ==== SECTION: 持枪动作与物理接管 ====
@@ -2101,7 +2115,7 @@ export function initRagdoll(world, steel) {
   return {
     dummyBarsLayer, dummies, getDummyMaxStats, bindDummyHoles,
     getDummyArmorLevel, applyDummyHitboxVisuals, applyDummyScale,
-    setArmorChoice, resetAllDummies, dummyFallProfiles, releaseChannels,
+    setArmorChoice, resetAllDummies, setArenaCoversEnabled, dummyFallProfiles, releaseChannels,
     dropRifle, setDriven, applyDummyHit, updateDummies
   };
 }

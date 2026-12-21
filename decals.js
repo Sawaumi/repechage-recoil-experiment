@@ -352,8 +352,8 @@ export function initDecals(ragdoll, world) {
       glow.mesh.visible = false;
     }
 
-    // 命中静态/移动靶标时附着到靶标网格，使移动靶弹孔（及余晖圆点）跟随移动
-    if (!plate && ud?.isTarget) {
+    // 命中静态/移动靶标或掩体时附着到目标网格，使弹孔跟随移动或随掩体隐藏
+    if (!plate && (ud?.isTarget || ud?.isCover)) {
       hitObj.updateMatrixWorld(true);
       m.updateMatrixWorld(true);
       hitObj.attach(m);

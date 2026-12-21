@@ -230,11 +230,17 @@ body[data-dummy-hud="legacy"] .dummy-legacy-local { display: block; width: 100%;
   color: #9fd0ff; white-space: pre; pointer-events: none;
 }
 
-#armor-open, #armor-panel button {
+#bottom-actions {
+  position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 22;
+  display: flex; align-items: center; gap: 10px;
+}
+#mode-toggle, #armor-open, #armor-panel button {
   cursor:pointer; background:#112538; color:#e5f1fa; border:1px solid #34516b;
   border-radius:6px; padding:10px 12px; font:14px/1.55 system-ui; white-space:pre-line;
 }
-#armor-open { position:fixed; left:50%; bottom:18px; transform:translateX(-50%); z-index:22; }
+#mode-toggle.is-dummy {
+  background:#15383c; color:#8ff6df; border-color:#54d6bf;
+}
 #armor-panel { width:min(680px,90vw); margin:auto; padding:20px; color:#e5f1fa;
   background:#091723; border:1px solid #34516b; border-radius:12px; overflow:auto; }
 #armor-panel::backdrop { background:#030a1299; }
@@ -243,7 +249,7 @@ body[data-dummy-hud="legacy"] .dummy-legacy-local { display: block; width: 100%;
 .armor-list { display:grid; gap:8px; grid-template-columns:repeat(3,minmax(0,1fr)); }
 #armor-panel p { color:#a8bed0; font-size:13px; margin:16px 0; }
 #armor-panel button[aria-pressed=true] { background:#124340; color:#8ff6df; border-color:#54d6bf; }
-#armor-panel button:hover, #armor-open:hover { border-color:#fff; }
+#mode-toggle:hover, #armor-panel button:hover, #armor-open:hover { border-color:#fff; }
 @media(max-width:640px) { .armor-list { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 
 /* ---------- 交付模式 ---------- */
@@ -421,6 +427,7 @@ body.delivery-mode .lil-gui.root {
 
 /* ==== SECTION: 实战生命与来火方位 ==== */
 #combat, #incoming, #combat-message {position:fixed;pointer-events:none;z-index:13}
+#combat[hidden] {display:none}
 #combat {left:16px;top:16px;display:flex;align-items:center;gap:9px;padding:10px 15px;background:#0a141edb;border-left:3px solid #7de0cf;font:600 12px system-ui;color:#bbe0e6;letter-spacing:.07em}
 #combat strong,#combat b {font:700 21px ui-monospace,monospace;color:white}
 #combat em {font-style:normal;color:#7de0cf}
@@ -428,3 +435,5 @@ body.delivery-mode .lil-gui.root {
 #incoming {inset:0;opacity:0;background:radial-gradient(ellipse,transparent 45%,#c42a13a8);transition:opacity .08s}
 #incoming::before {content:"";position:absolute;left:50%;top:50%;width:165px;height:165px;border-radius:50%;background:conic-gradient(from -24deg,transparent,#ff5e3c 24deg,transparent 48deg);mask:radial-gradient(closest-side,transparent 90%,black 92%);transform:translate(-50%,-50%) rotate(var(--bearing,0rad))}
 #combat-message {top:35%;left:50%;transform:translateX(-50%);background:#160d11df;padding:14px 28px;color:white;border-top:2px solid #ff754d;letter-spacing:.12em}
+#squad-map {position:fixed;left:16px;bottom:16px;width:260px;pointer-events:none;z-index:13;background:#0a141edb;border:1px solid #ffffff22}
+#squad-map[hidden] {display:none}

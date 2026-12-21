@@ -231,22 +231,22 @@ const DEFAULT_CONFIG = {
     shotEnabled: true, // 枪声总开关
     shotVolume: 1, // 枪声总音量倍率 0-1
     mainShotEnabled: true, // 主枪声层开关
-    mainShotVolume: 0.35, // 主枪声层音量倍率 0-2
-    mainShotLowShelfDb: 5.5, // 主枪声低频架式增益 (dB)
+    mainShotVolume: 0.65, // 主枪声层音量倍率 0-2
+    mainShotLowShelfDb: 3.5, // 主枪声低频架式增益 (dB)
     mainShotDelayMs: 0, // 主枪声层延迟 (ms)
     tailEnabled: true, // 自然空间尾音层开关
-    tailVolume: 0.7, // 自然尾音层音量倍率 0-2
-    tailDelayMs: 14, // 自然尾音层延迟 (ms)
+    tailVolume: 0.85, // 自然尾音层音量倍率 0-2
+    tailDelayMs: 0, // 自然尾音层延迟 (ms)
     subPunchEnabled: true, // 低频胸腔冲击层开关
-    subPunchVolume: 0.3, // 低频冲击层音量倍率 0-2
+    subPunchVolume: 0.6, // 低频冲击层音量倍率 0-2
     subPunchDelayMs: 45, // 低频冲击层延迟 (ms)
     boltFoleyEnabled: true, // 枪机运转 Foley 层开关
-    boltFoleyVolume: 1, // 枪机 Foley 音量倍率 0-2
+    boltFoleyVolume: 0.9, // 枪机 Foley 音量倍率 0-2
     boltFoleyDelayMs: 14, // 枪机 Foley 延迟 (ms)
-    hitEnabled: false, // 普通命中音开关
-    hitVolume: 0.45, // 普通命中音音量倍率 0-1.5
-    headshotEnabled: false, // 爆头音开关
-    headshotVolume: 1, // 爆头音音量倍率 0-1.5
+    hitEnabled: true, // 普通命中音开关
+    hitVolume: 0.3, // 普通命中音音量倍率 0-1.5
+    headshotEnabled: true, // 爆头音开关
+    headshotVolume: 0.5, // 爆头音音量倍率 0-1.5
     surfaceImpactEnabled: true, // 表面材质弹着音开关
     surfaceImpactVolume: 1, // 材质弹着总音量倍率 0-2
     impactMetalVolume: 0.8, // 钢靶金属弹着总音量 0-2
@@ -260,17 +260,17 @@ const DEFAULT_CONFIG = {
     impactConcreteVol1: 0.95, // 混凝土音效 #1 音量 0-2
     impactConcreteVol2: 0.8, // 混凝土音效 #2 音量 0-2
     impactConcreteVol3: 0, // 混凝土音效 #3 音量 0-2
-    ricochetVolume: 0.5, // 大角度跳弹音效音量 0-2
+    ricochetVolume: 0.55, // 大角度跳弹音效音量 0-2
     impactDistanceDelay: true, // 弹着声速延迟开关
     hitComboPitch: true, // 连中音高递增开关
     killConfirmEnabled: false, // 击杀确认音开关
-    killConfirmVolume: 0.9, // 击杀确认音量 0-1.5
+    killConfirmVolume: 0.6, // 击杀确认音量 0-1.5
     stunSoundEnabled: true, // 假人击晕音开关
-    stunSoundVolume: 0.85, // 假人击晕音量 0-1.5
+    stunSoundVolume: 0.75, // 假人击晕音量 0-1.5
     armorSoundEnabled: true, // 护甲命中音开关
-    armorSoundVolume: 0.85, // 护甲命中音量 0-1.5
+    armorSoundVolume: 0.25, // 护甲命中音量 0-1.5
     armorBreakSoundEnabled: true, // 破甲音开关
-    armorBreakSoundVolume: 0.85, // 破甲音量 0-1.5
+    armorBreakSoundVolume: 0.5, // 破甲音量 0-1.5
     hitDuckingEnabled: true, // 命中时枪声微避让开关
     hitDuckingAmount: 0.26 // 命中枪声微避让深度 0-0.6
   },
@@ -363,17 +363,17 @@ const DEFAULT_CONFIG = {
     dummyShowBars: true, // 显示假人头顶双血条
     dummyShowHitboxes: false, // 显示略大于肢体的胶囊碰撞箱线框（调试用）
     dummyScale: 1, // 假人整体尺寸倍率 (0.5-2.0)
-    dummyMaxHp: 240, // 核心生命
+    dummyMaxHp: 160, // 核心生命
     dummyHeadHp: 50,
     dummyHeadOverkillThreshold: 0, // 头部碎裂起始过量伤害 (HP)
     dummyHeadOverkillRange: 15, // 碎裂概率从 0 到 100% 所需的额外伤害 (HP)
     dummyNeckHp: 35,
-    dummyTorsoHp: 180, // 上躯干破坏阈值
-    dummyPelvisHp: 160, // 下躯干破坏阈值
+    dummyTorsoHp: 110, // 上躯干破坏阈值
+    dummyPelvisHp: 100, // 下躯干破坏阈值
     dummyArmHp: 110,
-    dummyHandHp: 50,
-    dummyLegHp: 140,
-    dummyFootHp: 70,
+    dummyHandHp: 60,
+    dummyLegHp: 90,
+    dummyFootHp: 60,
     dummyVitalTransfer: 1,
     dummyBodyTransfer: 1,
     dummyArmTransfer: 0.3,
@@ -400,79 +400,79 @@ const DEFAULT_CONFIG = {
         "visor": 30,
         "mask": 30,
         "neck": 30,
-        "upperBody": 45,
-        "lowerBody": 45,
-        "upperArm": 35,
-        "elbow": 25,
-        "lowerArm": 30,
-        "glove": 55,
-        "upperLeg": 35,
-        "knee": 20,
-        "lowerLeg": 45,
-        "boot": 35
+        "upperBody": 130,
+        "lowerBody": 120,
+        "upperArm": 20,
+        "elbow": 15,
+        "lowerArm": 20,
+        "glove": 30,
+        "upperLeg": 25,
+        "knee": 10,
+        "lowerLeg": 30,
+        "boot": 20
       },
       "lv2": {
         "helmet": 65,
-        "visor": 85,
+        "visor": 80,
         "mask": 50,
         "neck": 50,
-        "upperBody": 100,
-        "lowerBody": 95,
-        "upperArm": 65,
-        "elbow": 60,
-        "lowerArm": 60,
-        "glove": 80,
-        "upperLeg": 75,
-        "knee": 60,
-        "lowerLeg": 70,
-        "boot": 60
-      },
-      "lv3": {
-        "helmet": 100,
-        "visor": 100,
-        "mask": 95,
-        "neck": 100,
-        "upperBody": 145,
-        "lowerBody": 145,
-        "upperArm": 85,
-        "elbow": 50,
-        "lowerArm": 65,
-        "glove": 80,
-        "upperLeg": 70,
+        "upperBody": 140,
+        "lowerBody": 130,
+        "upperArm": 40,
+        "elbow": 40,
+        "lowerArm": 40,
+        "glove": 55,
+        "upperLeg": 65,
         "knee": 50,
-        "lowerLeg": 70,
-        "boot": 65
-      },
-      "lv4": {
-        "helmet": 105,
-        "visor": 100,
-        "mask": 70,
-        "neck": 80,
-        "upperBody": 145,
-        "lowerBody": 140,
-        "upperArm": 70,
-        "elbow": 50,
-        "lowerArm": 75,
-        "glove": 85,
-        "upperLeg": 70,
-        "knee": 70,
-        "lowerLeg": 65,
+        "lowerLeg": 55,
         "boot": 50
       },
+      "lv3": {
+        "helmet": 155,
+        "visor": 100,
+        "mask": 95,
+        "neck": 95,
+        "upperBody": 175,
+        "lowerBody": 160,
+        "upperArm": 70,
+        "elbow": 40,
+        "lowerArm": 50,
+        "glove": 50,
+        "upperLeg": 55,
+        "knee": 35,
+        "lowerLeg": 45,
+        "boot": 40
+      },
+      "lv4": {
+        "helmet": 155,
+        "visor": 145,
+        "mask": 70,
+        "neck": 80,
+        "upperBody": 180,
+        "lowerBody": 165,
+        "upperArm": 55,
+        "elbow": 40,
+        "lowerArm": 60,
+        "glove": 70,
+        "upperLeg": 55,
+        "knee": 55,
+        "lowerLeg": 50,
+        "boot": 40
+      },
       "lv5": {
-        "helmet": 160,
-        "visor": 160,
-        "mask": 160,
-        "neck": 160,
-        "upperBody": 400,
-        "lowerBody": 340,
-        "upperArm": 280,
-        "elbow": 280,
-        "lowerArm": 280,
-        "glove": 280,
-        "upperLeg": 280,
-        "knee": 280,
-        "lowerLeg": 280,
+        "helmet": 230,
+        "visor": 180,
+        "mask": 200,
+        "neck": 355,
+        "upperBody": 480,
+        "lowerBody": 455,
+        "upperArm": 380,
+        "elbow": 290,
+        "lowerArm": 325,
+        "glove": 265,
+        "upperLeg": 375,
+        "knee": 290,
+        "lowerLeg": 340,
         "boot": 280
       }
     },
@@ -480,18 +480,18 @@ const DEFAULT_CONFIG = {
     dummyHitTravel: 0.22, // 单位速度对应的姿态位移 (m)
     dummyHitRecoveryMs: 850, // 受击位移回正时间 (ms)
     dummyPlateOnlyStamina: 0.25, // 仅中甲片的体力伤害倍率
-    dummyAngleFull: 20, // 最大倍率对应入射角（度）
-    dummyAngleGrazing: 80, // 最小倍率对应入射角（度）
+    dummyAngleFull: 5, // 最大倍率对应入射角（度）
+    dummyAngleGrazing: 60, // 最小倍率对应入射角（度）
     dummyAngleMax: 1.15, // 垂直入射体力和冲量倍率
-    dummyAngleMin: 0.35, // 掠射体力和冲量倍率
-    dummyPenAngleFull: 5, // 最大穿甲对应入射角（度）
-    dummyPenAngleGrazing: 60, // 最小穿甲对应入射角（度）
-    dummyPenMax: 1.8, // 垂直入射穿甲等级 (0-8)
-    dummyPenMin: 0, // 掠射穿甲等级 (0-8)
-    dummyArmorDmgAngleFull: 0, // 最大穿甲伤害对应入射角（度）
-    dummyArmorDmgAngleGrazing: 70, // 最小穿甲伤害对应入射角（度）
-    dummyArmorDmgMax: 25, // 垂直入射穿甲伤害
-    dummyArmorDmgMin: 5, // 掠射穿甲伤害
+    dummyAngleMin: 0.1, // 掠射体力和冲量倍率
+    dummyPenAngleFull: 2, // 最大穿甲对应入射角（度）
+    dummyPenAngleGrazing: 70, // 最小穿甲对应入射角（度）
+    dummyPenMax: 2, // 垂直入射穿甲等级 (0-8)
+    dummyPenMin: 0.8, // 掠射穿甲等级 (0-8)
+    dummyArmorDmgAngleFull: 5, // 最大穿甲伤害对应入射角（度）
+    dummyArmorDmgAngleGrazing: 80, // 最小穿甲伤害对应入射角（度）
+    dummyArmorDmgMax: 56, // 垂直入射穿甲伤害
+    dummyArmorDmgMin: 16, // 掠射穿甲伤害
     dummyImpulseScale: 0.9, // 全局受击冲量基准倍率
     dummyWholeBodyKnockbackMult: 0.95, // 整体冲量转化倍率（已接收冲量转化为全身位置击退）
     dummyImpHead: 1, // 头部冲量接收倍率
@@ -579,7 +579,7 @@ const DEFAULT_CONFIG = {
     dummyStaminaRegenRate: 125 // 体力恢复速率 (/s)
   },
   ui: {
-    deliveryMode: true, // 交付模式：隐藏调试 UI 与调参面板（仅保留本开关）
+    deliveryMode: false, // 交付模式：隐藏调试 UI 与调参面板（仅保留本开关）
     dummyHudStyle: "minimal", // 假人 UI 风格: 'minimal' | 'card' | 'legacy'
     panelSide: "left", // 调参面板位置: 'right' | 'left'
     debugCorner: "bottom-left" // Debug 信息位置: 'bottom-left' | 'bottom-right' | 'top-left' | 'top-right'
@@ -798,14 +798,15 @@ function buildFactoryPresets() {
         "audio": {
           "soundPack": "sonniss_hk416",
           "mainShotVolume": 1,
+          "mainShotLowShelfDb": 5.5,
           "tailVolume": 1,
-          "tailDelayMs": 0,
           "subPunchVolume": 1,
           "subPunchDelayMs": 0,
+          "boltFoleyVolume": 1,
           "boltFoleyDelayMs": 24,
-          "hitEnabled": true,
           "hitVolume": 1,
-          "headshotEnabled": true,
+          "headshotEnabled": false,
+          "headshotVolume": 1,
           "surfaceImpactVolume": 0.85,
           "impactMetalVolume": 1,
           "impactMetalRing": 0.65,
@@ -813,7 +814,11 @@ function buildFactoryPresets() {
           "impactConcreteVol1": 1,
           "impactConcreteVol2": 1,
           "impactConcreteVol3": 1,
-          "ricochetVolume": 1
+          "ricochetVolume": 1,
+          "killConfirmVolume": 0.9,
+          "stunSoundVolume": 0.85,
+          "armorSoundVolume": 0.85,
+          "armorBreakSoundVolume": 0.85
         },
         "impact": {
           "particleScale": 1,
@@ -888,6 +893,7 @@ function buildFactoryPresets() {
               "upperArm": 55,
               "elbow": 55,
               "lowerArm": 55,
+              "glove": 55,
               "upperLeg": 55,
               "knee": 55,
               "lowerLeg": 55,
@@ -938,15 +944,34 @@ function buildFactoryPresets() {
               "knee": 280,
               "lowerLeg": 280,
               "boot": 280
+            },
+            "lv5": {
+              "helmet": 160,
+              "visor": 160,
+              "mask": 160,
+              "neck": 160,
+              "upperBody": 400,
+              "lowerBody": 340,
+              "upperArm": 280,
+              "elbow": 280,
+              "lowerArm": 280,
+              "glove": 280,
+              "upperLeg": 280,
+              "knee": 280,
+              "lowerLeg": 280
             }
           },
           "dummyAngleFull": 0,
+          "dummyAngleGrazing": 80,
           "dummyAngleMax": 1,
           "dummyAngleMin": 0.25,
           "dummyPenAngleFull": 0,
           "dummyPenAngleGrazing": 80,
           "dummyPenMax": 1,
-          "dummyArmorDmgAngleGrazing": 80,
+          "dummyPenMin": 0,
+          "dummyArmorDmgAngleFull": 0,
+          "dummyArmorDmgMax": 25,
+          "dummyArmorDmgMin": 5,
           "dummyImpulseScale": 1,
           "dummyWholeBodyKnockbackMult": 0.35,
           "dummyImpHead": 1.35,
@@ -973,7 +998,7 @@ function buildFactoryPresets() {
           "dummyRiseMs": 1400,
           "dummyPredictTime": 0.32,
           "dummyStepMargin": 0.045,
-          "dummyStepLimit": 6,
+          "dummyStepLimit": 3,
           "dummyStableSpeed": 0.12,
           "dummyLiftLimit": 0.78,
           "dummyPelvisSpring": 320,
@@ -1012,6 +1037,7 @@ function buildFactoryPresets() {
           "dummyStaminaRegenRate": 65
         },
         "ui": {
+          "deliveryMode": true,
           "panelSide": "right"
         }
       }
@@ -1217,14 +1243,15 @@ function buildFactoryPresets() {
         "audio": {
           "soundPack": "sonniss_hk416",
           "mainShotVolume": 1,
+          "mainShotLowShelfDb": 5.5,
           "tailVolume": 1,
-          "tailDelayMs": 0,
           "subPunchVolume": 1,
           "subPunchDelayMs": 0,
+          "boltFoleyVolume": 1,
           "boltFoleyDelayMs": 24,
-          "hitEnabled": true,
           "hitVolume": 1,
-          "headshotEnabled": true,
+          "headshotEnabled": false,
+          "headshotVolume": 1,
           "surfaceImpactVolume": 0.85,
           "impactMetalVolume": 1,
           "impactMetalRing": 0.65,
@@ -1232,7 +1259,11 @@ function buildFactoryPresets() {
           "impactConcreteVol1": 1,
           "impactConcreteVol2": 1,
           "impactConcreteVol3": 1,
-          "ricochetVolume": 1
+          "ricochetVolume": 1,
+          "killConfirmVolume": 0.9,
+          "stunSoundVolume": 0.85,
+          "armorSoundVolume": 0.85,
+          "armorBreakSoundVolume": 0.85
         },
         "impact": {
           "particleScale": 1,
@@ -1307,6 +1338,7 @@ function buildFactoryPresets() {
               "upperArm": 55,
               "elbow": 55,
               "lowerArm": 55,
+              "glove": 55,
               "upperLeg": 55,
               "knee": 55,
               "lowerLeg": 55,
@@ -1357,15 +1389,34 @@ function buildFactoryPresets() {
               "knee": 280,
               "lowerLeg": 280,
               "boot": 280
+            },
+            "lv5": {
+              "helmet": 160,
+              "visor": 160,
+              "mask": 160,
+              "neck": 160,
+              "upperBody": 400,
+              "lowerBody": 340,
+              "upperArm": 280,
+              "elbow": 280,
+              "lowerArm": 280,
+              "glove": 280,
+              "upperLeg": 280,
+              "knee": 280,
+              "lowerLeg": 280
             }
           },
           "dummyAngleFull": 0,
+          "dummyAngleGrazing": 80,
           "dummyAngleMax": 1,
           "dummyAngleMin": 0.25,
           "dummyPenAngleFull": 0,
           "dummyPenAngleGrazing": 80,
           "dummyPenMax": 1,
-          "dummyArmorDmgAngleGrazing": 80,
+          "dummyPenMin": 0,
+          "dummyArmorDmgAngleFull": 0,
+          "dummyArmorDmgMax": 25,
+          "dummyArmorDmgMin": 5,
           "dummyImpulseScale": 1,
           "dummyWholeBodyKnockbackMult": 0.35,
           "dummyImpHead": 1.35,
@@ -1392,7 +1443,7 @@ function buildFactoryPresets() {
           "dummyRiseMs": 1400,
           "dummyPredictTime": 0.32,
           "dummyStepMargin": 0.045,
-          "dummyStepLimit": 6,
+          "dummyStepLimit": 3,
           "dummyStableSpeed": 0.12,
           "dummyLiftLimit": 0.78,
           "dummyPelvisSpring": 320,
@@ -1431,6 +1482,7 @@ function buildFactoryPresets() {
           "dummyStaminaRegenRate": 65
         },
         "ui": {
+          "deliveryMode": true,
           "panelSide": "right"
         }
       }
@@ -1631,14 +1683,15 @@ function buildFactoryPresets() {
         "audio": {
           "soundPack": "sonniss_hk416",
           "mainShotVolume": 1,
+          "mainShotLowShelfDb": 5.5,
           "tailVolume": 1,
-          "tailDelayMs": 0,
           "subPunchVolume": 1,
           "subPunchDelayMs": 0,
+          "boltFoleyVolume": 1,
           "boltFoleyDelayMs": 24,
-          "hitEnabled": true,
           "hitVolume": 1,
-          "headshotEnabled": true,
+          "headshotEnabled": false,
+          "headshotVolume": 1,
           "surfaceImpactVolume": 0.85,
           "impactMetalVolume": 1,
           "impactMetalRing": 0.65,
@@ -1646,7 +1699,11 @@ function buildFactoryPresets() {
           "impactConcreteVol1": 1,
           "impactConcreteVol2": 1,
           "impactConcreteVol3": 1,
-          "ricochetVolume": 1
+          "ricochetVolume": 1,
+          "killConfirmVolume": 0.9,
+          "stunSoundVolume": 0.85,
+          "armorSoundVolume": 0.85,
+          "armorBreakSoundVolume": 0.85
         },
         "impact": {
           "particleScale": 1,
@@ -1721,6 +1778,7 @@ function buildFactoryPresets() {
               "upperArm": 55,
               "elbow": 55,
               "lowerArm": 55,
+              "glove": 55,
               "upperLeg": 55,
               "knee": 55,
               "lowerLeg": 55,
@@ -1771,15 +1829,34 @@ function buildFactoryPresets() {
               "knee": 280,
               "lowerLeg": 280,
               "boot": 280
+            },
+            "lv5": {
+              "helmet": 160,
+              "visor": 160,
+              "mask": 160,
+              "neck": 160,
+              "upperBody": 400,
+              "lowerBody": 340,
+              "upperArm": 280,
+              "elbow": 280,
+              "lowerArm": 280,
+              "glove": 280,
+              "upperLeg": 280,
+              "knee": 280,
+              "lowerLeg": 280
             }
           },
           "dummyAngleFull": 0,
+          "dummyAngleGrazing": 80,
           "dummyAngleMax": 1,
           "dummyAngleMin": 0.25,
           "dummyPenAngleFull": 0,
           "dummyPenAngleGrazing": 80,
           "dummyPenMax": 1,
-          "dummyArmorDmgAngleGrazing": 80,
+          "dummyPenMin": 0,
+          "dummyArmorDmgAngleFull": 0,
+          "dummyArmorDmgMax": 25,
+          "dummyArmorDmgMin": 5,
           "dummyImpulseScale": 1,
           "dummyWholeBodyKnockbackMult": 0.35,
           "dummyImpHead": 1.35,
@@ -1806,7 +1883,7 @@ function buildFactoryPresets() {
           "dummyRiseMs": 1400,
           "dummyPredictTime": 0.32,
           "dummyStepMargin": 0.045,
-          "dummyStepLimit": 6,
+          "dummyStepLimit": 3,
           "dummyStableSpeed": 0.12,
           "dummyLiftLimit": 0.78,
           "dummyPelvisSpring": 320,
@@ -1845,6 +1922,7 @@ function buildFactoryPresets() {
           "dummyStaminaRegenRate": 65
         },
         "ui": {
+          "deliveryMode": true,
           "panelSide": "right"
         }
       }
@@ -2015,14 +2093,15 @@ function buildFactoryPresets() {
         "audio": {
           "soundPack": "sonniss_hk416",
           "mainShotVolume": 1,
+          "mainShotLowShelfDb": 5.5,
           "tailVolume": 1,
-          "tailDelayMs": 0,
           "subPunchVolume": 1,
           "subPunchDelayMs": 0,
+          "boltFoleyVolume": 1,
           "boltFoleyDelayMs": 24,
-          "hitEnabled": true,
           "hitVolume": 1,
-          "headshotEnabled": true,
+          "headshotEnabled": false,
+          "headshotVolume": 1,
           "surfaceImpactVolume": 0.85,
           "impactMetalVolume": 1,
           "impactMetalRing": 0.65,
@@ -2030,7 +2109,11 @@ function buildFactoryPresets() {
           "impactConcreteVol1": 1,
           "impactConcreteVol2": 1,
           "impactConcreteVol3": 1,
-          "ricochetVolume": 1
+          "ricochetVolume": 1,
+          "killConfirmVolume": 0.9,
+          "stunSoundVolume": 0.85,
+          "armorSoundVolume": 0.85,
+          "armorBreakSoundVolume": 0.85
         },
         "impact": {
           "particleScale": 1,
@@ -2105,6 +2188,7 @@ function buildFactoryPresets() {
               "upperArm": 55,
               "elbow": 55,
               "lowerArm": 55,
+              "glove": 55,
               "upperLeg": 55,
               "knee": 55,
               "lowerLeg": 55,
@@ -2155,15 +2239,34 @@ function buildFactoryPresets() {
               "knee": 280,
               "lowerLeg": 280,
               "boot": 280
+            },
+            "lv5": {
+              "helmet": 160,
+              "visor": 160,
+              "mask": 160,
+              "neck": 160,
+              "upperBody": 400,
+              "lowerBody": 340,
+              "upperArm": 280,
+              "elbow": 280,
+              "lowerArm": 280,
+              "glove": 280,
+              "upperLeg": 280,
+              "knee": 280,
+              "lowerLeg": 280
             }
           },
           "dummyAngleFull": 0,
+          "dummyAngleGrazing": 80,
           "dummyAngleMax": 1,
           "dummyAngleMin": 0.25,
           "dummyPenAngleFull": 0,
           "dummyPenAngleGrazing": 80,
           "dummyPenMax": 1,
-          "dummyArmorDmgAngleGrazing": 80,
+          "dummyPenMin": 0,
+          "dummyArmorDmgAngleFull": 0,
+          "dummyArmorDmgMax": 25,
+          "dummyArmorDmgMin": 5,
           "dummyImpulseScale": 1,
           "dummyWholeBodyKnockbackMult": 0.35,
           "dummyImpHead": 1.35,
@@ -2190,7 +2293,7 @@ function buildFactoryPresets() {
           "dummyRiseMs": 1400,
           "dummyPredictTime": 0.32,
           "dummyStepMargin": 0.045,
-          "dummyStepLimit": 6,
+          "dummyStepLimit": 3,
           "dummyStableSpeed": 0.12,
           "dummyLiftLimit": 0.78,
           "dummyPelvisSpring": 320,
@@ -2229,6 +2332,7 @@ function buildFactoryPresets() {
           "dummyStaminaRegenRate": 65
         },
         "ui": {
+          "deliveryMode": true,
           "panelSide": "right"
         }
       }
@@ -2429,14 +2533,15 @@ function buildFactoryPresets() {
         "audio": {
           "soundPack": "sonniss_hk416",
           "mainShotVolume": 1,
+          "mainShotLowShelfDb": 5.5,
           "tailVolume": 1,
-          "tailDelayMs": 0,
           "subPunchVolume": 1,
           "subPunchDelayMs": 0,
+          "boltFoleyVolume": 1,
           "boltFoleyDelayMs": 24,
-          "hitEnabled": true,
           "hitVolume": 1,
-          "headshotEnabled": true,
+          "headshotEnabled": false,
+          "headshotVolume": 1,
           "surfaceImpactVolume": 0.85,
           "impactMetalVolume": 1,
           "impactMetalRing": 0.65,
@@ -2444,7 +2549,11 @@ function buildFactoryPresets() {
           "impactConcreteVol1": 1,
           "impactConcreteVol2": 1,
           "impactConcreteVol3": 1,
-          "ricochetVolume": 1
+          "ricochetVolume": 1,
+          "killConfirmVolume": 0.9,
+          "stunSoundVolume": 0.85,
+          "armorSoundVolume": 0.85,
+          "armorBreakSoundVolume": 0.85
         },
         "impact": {
           "particleScale": 1,
@@ -2519,6 +2628,7 @@ function buildFactoryPresets() {
               "upperArm": 55,
               "elbow": 55,
               "lowerArm": 55,
+              "glove": 55,
               "upperLeg": 55,
               "knee": 55,
               "lowerLeg": 55,
@@ -2569,15 +2679,34 @@ function buildFactoryPresets() {
               "knee": 280,
               "lowerLeg": 280,
               "boot": 280
+            },
+            "lv5": {
+              "helmet": 160,
+              "visor": 160,
+              "mask": 160,
+              "neck": 160,
+              "upperBody": 400,
+              "lowerBody": 340,
+              "upperArm": 280,
+              "elbow": 280,
+              "lowerArm": 280,
+              "glove": 280,
+              "upperLeg": 280,
+              "knee": 280,
+              "lowerLeg": 280
             }
           },
           "dummyAngleFull": 0,
+          "dummyAngleGrazing": 80,
           "dummyAngleMax": 1,
           "dummyAngleMin": 0.25,
           "dummyPenAngleFull": 0,
           "dummyPenAngleGrazing": 80,
           "dummyPenMax": 1,
-          "dummyArmorDmgAngleGrazing": 80,
+          "dummyPenMin": 0,
+          "dummyArmorDmgAngleFull": 0,
+          "dummyArmorDmgMax": 25,
+          "dummyArmorDmgMin": 5,
           "dummyImpulseScale": 1,
           "dummyWholeBodyKnockbackMult": 0.35,
           "dummyImpHead": 1.35,
@@ -2604,7 +2733,7 @@ function buildFactoryPresets() {
           "dummyRiseMs": 1400,
           "dummyPredictTime": 0.32,
           "dummyStepMargin": 0.045,
-          "dummyStepLimit": 6,
+          "dummyStepLimit": 3,
           "dummyStableSpeed": 0.12,
           "dummyLiftLimit": 0.78,
           "dummyPelvisSpring": 320,
@@ -2643,6 +2772,7 @@ function buildFactoryPresets() {
           "dummyStaminaRegenRate": 65
         },
         "ui": {
+          "deliveryMode": true,
           "panelSide": "right"
         }
       }

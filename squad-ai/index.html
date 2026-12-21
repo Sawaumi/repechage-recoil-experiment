@@ -1,0 +1,1986 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Top-Down Squad AI Whitebox</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+</head>
+<body class="bg-transparent text-[var(--foreground)] antialiased p-0 m-0 select-none">
+  <div class="py-2 space-y-2 min-w-0">
+    <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 pb-2 border-b border-[var(--card-border)] text-xs">
+      <div class="flex items-center gap-3 flex-wrap min-w-0">
+        <span class="font-medium text-[var(--foreground)]">Squad AI Whitebox</span>
+        <span class="text-[var(--muted-foreground)] hidden sm:inline">WASD move · Mouse aim &amp; fire</span>
+        <label class="inline-flex items-center gap-1.5 text-[var(--muted-foreground)] cursor-pointer">
+          <input id="toggleDebug" type="checkbox" checked class="accent-[var(--primary)]" />
+          <span>AI Debug</span>
+        </label>
+        <label class="inline-flex items-center gap-1.5 text-[var(--muted-foreground)] cursor-pointer">
+          <input id="togglePause" type="checkbox" class="accent-[var(--primary)]" />
+          <span>Pause</span>
+        </label>
+        <label class="inline-flex items-center gap-1.5 text-[var(--muted-foreground)] cursor-pointer">
+          <input id="toggleGodMode" type="checkbox" class="accent-[var(--primary)]" />
+          <span>Inf HP</span>
+        </label>
+      </div>
+      <div class="flex items-center gap-2.5 shrink-0">
+        <span id="hudStats" class="font-mono tabular-nums text-[var(--muted-foreground)]">HP 100 · SQ 5/5 · CPT ON · PATROL</span>
+        <button id="btnTune" type="button" class="px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] hover:opacity-80 cursor-pointer">
+          Tune
+        </button>
+        <button id="btnReset" type="button" class="px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] hover:opacity-80 cursor-pointer">
+          Reset
+        </button>
+      </div>
+    </div>
+
+    <div class="relative w-full overflow-hidden rounded border border-[var(--card-border)] bg-[var(--card)]">
+      <canvas id="game" width="800" height="380" class="block w-full h-auto cursor-crosshair"></canvas>
+      <div id="tunePanel" class="hidden absolute top-2 right-2 w-60 rounded border border-[var(--border)] bg-[var(--card)]/95 p-2.5 text-xs space-y-2 shadow-sm">
+        <div class="flex items-center justify-between border-b border-[var(--card-border)] pb-1">
+          <span class="font-medium text-[var(--foreground)]">Squad AI Tuning</span>
+          <button id="btnCloseTune" type="button" class="text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer">✕</button>
+        </div>
+        <label class="block space-y-0.5">
+          <div class="flex justify-between font-mono text-[var(--muted-foreground)]"><span>Peek Delay</span><span id="valPeekDelay">0.45s</span></div>
+          <input id="slPeekDelay" type="range" min="0.2" max="2.0" step="0.05" value="0.45" class="w-full accent-[var(--primary)]" />
+        </label>
+        <label class="block space-y-0.5">
+          <div class="flex justify-between font-mono text-[var(--muted-foreground)]"><span>Peek Hold</span><span id="valPeekHold">2.2s</span></div>
+          <input id="slPeekHold" type="range" min="0.6" max="3.5" step="0.1" value="2.2" class="w-full accent-[var(--primary)]" />
+        </label>
+        <label class="block space-y-0.5">
+          <div class="flex justify-between font-mono text-[var(--muted-foreground)]"><span>Fire Cadence</span><span id="valFireRate">1.2x</span></div>
+          <input id="slFireRate" type="range" min="0.4" max="2.2" step="0.1" value="1.2" class="w-full accent-[var(--primary)]" />
+        </label>
+        <label class="block space-y-0.5">
+          <div class="flex justify-between font-mono text-[var(--muted-foreground)]"><span>Bound Time</span><span id="valBoundTime">4.2s</span></div>
+          <input id="slBoundTime" type="range" min="2.0" max="8.0" step="0.2" value="4.2" class="w-full accent-[var(--primary)]" />
+        </label>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      // ==== SECTION: UI & Live Tuning ====
+      const canvas = document.getElementById('game');
+      const ctx = canvas.getContext('2d');
+      const toggleDebug = document.getElementById('toggleDebug');
+      const togglePause = document.getElementById('togglePause');
+      const toggleGodMode = document.getElementById('toggleGodMode');
+      const btnReset = document.getElementById('btnReset');
+      const hudStats = document.getElementById('hudStats');
+      const btnTune = document.getElementById('btnTune');
+      const btnCloseTune = document.getElementById('btnCloseTune');
+      const tunePanel = document.getElementById('tunePanel');
+      const slPeekDelay = document.getElementById('slPeekDelay');
+      const slPeekHold = document.getElementById('slPeekHold');
+      const slFireRate = document.getElementById('slFireRate');
+      const slBoundTime = document.getElementById('slBoundTime');
+      const valPeekDelay = document.getElementById('valPeekDelay');
+      const valPeekHold = document.getElementById('valPeekHold');
+      const valFireRate = document.getElementById('valFireRate');
+      const valBoundTime = document.getElementById('valBoundTime');
+
+      const tune = { peekDelay: 0.45, peekHold: 2.2, fireRate: 1.2, boundTime: 4.2 };
+
+      function syncTuneUI() {
+        tune.peekDelay = Number(slPeekDelay.value);
+        tune.peekHold = Number(slPeekHold.value);
+        tune.fireRate = Number(slFireRate.value);
+        tune.boundTime = Number(slBoundTime.value);
+        valPeekDelay.textContent = `${tune.peekDelay.toFixed(2)}s`;
+        valPeekHold.textContent = `${tune.peekHold.toFixed(1)}s`;
+        valFireRate.textContent = `${tune.fireRate.toFixed(1)}x`;
+        valBoundTime.textContent = `${tune.boundTime.toFixed(1)}s`;
+      }
+      [slPeekDelay, slPeekHold, slFireRate, slBoundTime].forEach((el) => el.addEventListener('input', syncTuneUI));
+      btnTune.addEventListener('click', () => tunePanel.classList.toggle('hidden'));
+      btnCloseTune.addEventListener('click', () => tunePanel.classList.add('hidden'));
+      syncTuneUI();
+
+      // ==== SECTION: Arena Map & Cover Geometry ====
+      const W = 800;
+      const H = 380;
+      const WALL = 14;
+      const MAP_VISION_RANGE = 520;
+      const FOV_HALF_RAD = (140 * Math.PI / 180) * 0.5;
+
+      const obstacles = [
+        { x: 0, y: 0, w: W, h: WALL, kind: 'wall' },
+        { x: 0, y: H - WALL, w: W, h: WALL, kind: 'wall' },
+        { x: 0, y: 0, w: WALL, h: H, kind: 'wall' },
+        { x: W - WALL, y: 0, w: WALL, h: H, kind: 'wall' },
+        // Center cover
+        { x: 374, y: 152, w: 52, h: 76, kind: 'cover' },
+        // Left & right cover
+        { x: 176, y: 82, w: 34, h: 88, kind: 'cover' },
+        { x: 176, y: 222, w: 94, h: 30, kind: 'cover' },
+        { x: 590, y: 210, w: 34, h: 88, kind: 'cover' },
+        { x: 530, y: 126, w: 94, h: 30, kind: 'cover' },
+        // Lane blockers
+        { x: 344, y: 56, w: 112, h: 24, kind: 'cover' },
+        { x: 344, y: 300, w: 112, h: 24, kind: 'cover' }
+      ];
+
+      function clamp(v, min, max) {
+        return Math.max(min, Math.min(max, v));
+      }
+
+      // Occluded cover nodes (behind obstacles) & corner peek nodes (tagged with parent obsId)
+      const coverNodes = [];
+      const angleNodes = [];
+      let nextObsId = 0;
+      for (const o of obstacles) {
+        if (o.kind !== 'cover') continue;
+        const obsId = nextObsId++;
+        o.obsId = obsId;
+        const pad = 21;
+        coverNodes.push(
+          { x: o.x - pad, y: o.y + o.h * 0.5, obsId },
+          { x: o.x + o.w + pad, y: o.y + o.h * 0.5, obsId },
+          { x: o.x + o.w * 0.5, y: o.y - pad, obsId },
+          { x: o.x + o.w * 0.5, y: o.y + o.h + pad, obsId }
+        );
+        const cp = 17;
+        angleNodes.push(
+          { x: clamp(o.x - cp, WALL + 18, W - WALL - 18), y: clamp(o.y - cp, WALL + 18, H - WALL - 18), obsId },
+          { x: clamp(o.x + o.w + cp, WALL + 18, W - WALL - 18), y: clamp(o.y - cp, WALL + 18, H - WALL - 18), obsId },
+          { x: clamp(o.x - cp, WALL + 18, W - WALL - 18), y: clamp(o.y + o.h + cp, WALL + 18, H - WALL - 18), obsId },
+          { x: clamp(o.x + o.w + cp, WALL + 18, W - WALL - 18), y: clamp(o.y + o.h + cp, WALL + 18, H - WALL - 18), obsId }
+        );
+      }
+
+      // ==== SECTION: Roles, Input & Math Helpers ====
+      const ROLES = {
+        CPT: { label: 'CPT', r: 12, hp: 75, speed: 96, visionRange: MAP_VISION_RANGE, visionHalf: FOV_HALF_RAD, fireCd: 0.65, bulletSpeed: 350, damage: 11, magSize: 8, reloadTime: 1.8 },
+        SCT: { label: 'SCT', r: 10.5, hp: 55, speed: 122, visionRange: MAP_VISION_RANGE + 35, visionHalf: FOV_HALF_RAD, fireCd: 0.56, bulletSpeed: 365, damage: 9, magSize: 7, reloadTime: 1.5 },
+        RFL: { label: 'RFL', r: 11, hp: 65, speed: 106, visionRange: MAP_VISION_RANGE, visionHalf: FOV_HALF_RAD, fireCd: 0.60, bulletSpeed: 350, damage: 10, magSize: 8, reloadTime: 1.7 },
+        HVY: { label: 'HVY', r: 13.5, hp: 110, speed: 78, visionRange: MAP_VISION_RANGE, visionHalf: FOV_HALF_RAD, fireCd: 0.28, bulletSpeed: 320, damage: 7, magSize: 18, reloadTime: 2.6 }
+      };
+
+      function cssVar(name, fallback) {
+        const v = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+        return v || fallback;
+      }
+
+      function readPalette() {
+        const isLight = document.documentElement.classList.contains('light');
+        return {
+          bg: cssVar('--card', isLight ? '#f8fafc' : '#111827'),
+          grid: cssVar('--border', isLight ? 'rgba(15,23,42,0.07)' : 'rgba(255,255,255,0.06)'),
+          wall: isLight ? '#cbd5e1' : '#334155',
+          cover: isLight ? '#e2e8f0' : '#263042',
+          edge: cssVar('--border', isLight ? '#94a3b8' : '#475569'),
+          fg: cssVar('--foreground', isLight ? '#0f172a' : '#f1f5f9'),
+          muted: cssVar('--muted-foreground', isLight ? '#64748b' : '#94a3b8'),
+          primary: cssVar('--primary', '#3b82f6'),
+          danger: cssVar('--error', '#ef4444'),
+          warn: cssVar('--warning', '#f59e0b'),
+          ok: cssVar('--success', '#22c55e')
+        };
+      }
+
+      let palette = readPalette();
+      window.addEventListener('themechange', () => {
+        palette = readPalette();
+        draw();
+      });
+
+      const keys = new Set();
+      const mouse = { x: W * 0.65, y: H * 0.5, down: false, active: false };
+
+      window.addEventListener('keydown', (e) => {
+        const k = e.key.toLowerCase();
+        if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k)) {
+          if (document.activeElement === document.body || document.activeElement === canvas) e.preventDefault();
+        }
+        keys.add(k);
+      });
+      window.addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()));
+
+      function canvasCoords(e) {
+        const r = canvas.getBoundingClientRect();
+        return { x: (e.clientX - r.left) * (W / r.width), y: (e.clientY - r.top) * (H / r.height) };
+      }
+
+      canvas.addEventListener('mousemove', (e) => {
+        const p = canvasCoords(e);
+        mouse.x = p.x;
+        mouse.y = p.y;
+        mouse.active = true;
+      });
+      canvas.addEventListener('mousedown', (e) => {
+        if (e.button === 0) {
+          const p = canvasCoords(e);
+          mouse.x = p.x;
+          mouse.y = p.y;
+          mouse.down = true;
+        }
+      });
+      window.addEventListener('mouseup', (e) => {
+        if (e.button === 0) mouse.down = false;
+      });
+
+      function angleDiff(a, b) {
+        let d = a - b;
+        while (d > Math.PI) d -= Math.PI * 2;
+        while (d < -Math.PI) d += Math.PI * 2;
+        return d;
+      }
+
+      function lerpAngle(a, b, t) {
+        return a + angleDiff(b, a) * t;
+      }
+
+      function resolveCircleObstacles(ent) {
+        for (const o of obstacles) {
+          const cx = clamp(ent.x, o.x, o.x + o.w);
+          const cy = clamp(ent.y, o.y, o.y + o.h);
+          const dx = ent.x - cx;
+          const dy = ent.y - cy;
+          const d2 = dx * dx + dy * dy;
+          if (d2 < ent.r * ent.r) {
+            const d = Math.sqrt(d2);
+            if (d > 1e-5) {
+              const push = ent.r - d;
+              ent.x += (dx / d) * push;
+              ent.y += (dy / d) * push;
+            } else {
+              const left = Math.abs(ent.x - o.x);
+              const right = Math.abs(o.x + o.w - ent.x);
+              const top = Math.abs(ent.y - o.y);
+              const bottom = Math.abs(o.y + o.h - ent.y);
+              const m = Math.min(left, right, top, bottom);
+              if (m === left) ent.x = o.x - ent.r;
+              else if (m === right) ent.x = o.x + o.w + ent.r;
+              else if (m === top) ent.y = o.y - ent.r;
+              else ent.y = o.y + o.h + ent.r;
+            }
+          }
+        }
+      }
+
+      function segHitsRect(x1, y1, x2, y2, r) {
+        let t0 = 0, t1 = 1;
+        const dx = x2 - x1;
+        const dy = y2 - y1;
+        const checks = [
+          [-dx, x1 - r.x],
+          [dx, r.x + r.w - x1],
+          [-dy, y1 - r.y],
+          [dy, r.y + r.h - y1]
+        ];
+        for (const [p, q] of checks) {
+          if (Math.abs(p) < 1e-8) {
+            if (q < 0) return null;
+          } else {
+            const t = q / p;
+            if (p < 0) {
+              if (t > t1) return null;
+              if (t > t0) t0 = t;
+            } else {
+              if (t < t0) return null;
+              if (t < t1) t1 = t;
+            }
+          }
+        }
+        return t0;
+      }
+
+      function raycastObstacles(x1, y1, x2, y2) {
+        let bestT = 1;
+        let hit = false;
+        let hitObs = null;
+        for (const o of obstacles) {
+          const t = segHitsRect(x1, y1, x2, y2, o);
+          if (t !== null && t < bestT) {
+            bestT = t;
+            hit = true;
+            hitObs = o;
+          }
+        }
+        return { hit, t: bestT, x: x1 + (x2 - x1) * bestT, y: y1 + (y2 - y1) * bestT, obs: hitObs };
+      }
+
+      // ==== SECTION: Grid A* Pathfinding & Cover Selection ====
+      const NAV_CELL = 20;
+      const NAV_COLS = Math.ceil(W / NAV_CELL);
+      const NAV_ROWS = Math.ceil(H / NAV_CELL);
+      const NAV_PAD = 11;
+      const navBlocked = new Uint8Array(NAV_COLS * NAV_ROWS);
+
+      for (let r = 0; r < NAV_ROWS; r++) {
+        for (let c = 0; c < NAV_COLS; c++) {
+          const cx = c * NAV_CELL + NAV_CELL * 0.5;
+          const cy = r * NAV_CELL + NAV_CELL * 0.5;
+          let blocked = false;
+          for (const o of obstacles) {
+            if (cx >= o.x - NAV_PAD && cx <= o.x + o.w + NAV_PAD && cy >= o.y - NAV_PAD && cy <= o.y + o.h + NAV_PAD) {
+              blocked = true;
+              break;
+            }
+          }
+          navBlocked[r * NAV_COLS + c] = blocked ? 1 : 0;
+        }
+      }
+
+      function nearestWalkableCell(col, row) {
+        col = clamp(col, 0, NAV_COLS - 1);
+        row = clamp(row, 0, NAV_ROWS - 1);
+        if (!navBlocked[row * NAV_COLS + col]) return { c: col, r: row };
+        for (let rad = 1; rad <= 4; rad++) {
+          for (let dr = -rad; dr <= rad; dr++) {
+            for (let dc = -rad; dc <= rad; dc++) {
+              const nc = col + dc, nr = row + dr;
+              if (nc >= 0 && nc < NAV_COLS && nr >= 0 && nr < NAV_ROWS && !navBlocked[nr * NAV_COLS + nc]) {
+                return { c: nc, r: nr };
+              }
+            }
+          }
+        }
+        return { c: col, r: row };
+      }
+
+      const ASTAR_DIRS = [
+        [1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1],
+        [1, 1, 1.414], [1, -1, 1.414], [-1, 1, 1.414], [-1, -1, 1.414]
+      ];
+
+      function distPointToSegment(px, py, x1, y1, x2, y2) {
+        const vx = x2 - x1;
+        const vy = y2 - y1;
+        const len2 = vx * vx + vy * vy;
+        if (len2 < 1e-6) return Math.hypot(px - x1, py - y1);
+        const t = clamp(((px - x1) * vx + (py - y1) * vy) / len2, 0, 1);
+        return Math.hypot(px - (x1 + vx * t), py - (y1 + vy * t));
+      }
+
+      function hasAllyInLineOfFire(shooter, x1, y1, x2, y2, margin = 9) {
+        for (const ally of squad) {
+          if (ally === shooter || !ally.alive) continue;
+          if (distPointToSegment(ally.x, ally.y, x1, y1, x2, y2) < ally.r + margin) {
+            return true;
+          }
+        }
+        return false;
+      }
+
+      function resolveSoldierCollisions() {
+        for (let pass = 0; pass < 2; pass++) {
+          for (let i = 0; i < squad.length; i++) {
+            const a = squad[i];
+            if (!a.alive) continue;
+            for (let j = i + 1; j < squad.length; j++) {
+              const b = squad[j];
+              if (!b.alive) continue;
+              const dx = b.x - a.x;
+              const dy = b.y - a.y;
+              const d = Math.hypot(dx, dy);
+              const minDist = a.r + b.r + 4;
+              if (d < minDist) {
+                const nx = d > 1e-4 ? dx / d : 1;
+                const ny = d > 1e-4 ? dy / d : 0;
+                const push = (minDist - d) * 0.5;
+                a.x -= nx * push;
+                a.y -= ny * push;
+                b.x += nx * push;
+                b.y += ny * push;
+                resolveCircleObstacles(a);
+                resolveCircleObstacles(b);
+              }
+            }
+          }
+        }
+      }
+
+      function findPath(x1, y1, x2, y2, ignoreBot = null) {
+        const allyBlockingDirect = squad && squad.some((o) => o !== ignoreBot && o.alive && distPointToSegment(o.x, o.y, x1, y1, x2, y2) < o.r + 16);
+        if (!allyBlockingDirect && !raycastObstacles(x1, y1, x2, y2).hit) return [{ x: x2, y: y2 }];
+        const start = nearestWalkableCell(Math.floor(x1 / NAV_CELL), Math.floor(y1 / NAV_CELL));
+        const goal = nearestWalkableCell(Math.floor(x2 / NAV_CELL), Math.floor(y2 / NAV_CELL));
+        const sIdx = start.r * NAV_COLS + start.c;
+        const gIdx = goal.r * NAV_COLS + goal.c;
+        if (sIdx === gIdx) return [{ x: x2, y: y2 }];
+
+        const total = NAV_COLS * NAV_ROWS;
+        const gScore = new Float32Array(total).fill(Infinity);
+        const fScore = new Float32Array(total).fill(Infinity);
+        const cameFrom = new Int32Array(total).fill(-1);
+        const closed = new Uint8Array(total);
+        const inOpen = new Uint8Array(total);
+
+        gScore[sIdx] = 0;
+        fScore[sIdx] = Math.hypot(goal.c - start.c, goal.r - start.r);
+        const open = [sIdx];
+        inOpen[sIdx] = 1;
+
+        while (open.length > 0) {
+          let bestPos = 0;
+          for (let i = 1; i < open.length; i++) {
+            if (fScore[open[i]] < fScore[open[bestPos]]) bestPos = i;
+          }
+          const cur = open.splice(bestPos, 1)[0];
+          inOpen[cur] = 0;
+          if (cur === gIdx) {
+            const path = [];
+            let k = cur;
+            while (k !== -1 && k !== sIdx) {
+              const r = Math.floor(k / NAV_COLS);
+              const c = k % NAV_COLS;
+              path.push({ x: c * NAV_CELL + NAV_CELL * 0.5, y: r * NAV_CELL + NAV_CELL * 0.5 });
+              k = cameFrom[k];
+            }
+            path.reverse();
+            if (path.length) path[path.length - 1] = { x: x2, y: y2 };
+            return path;
+          }
+          closed[cur] = 1;
+          const cr = Math.floor(cur / NAV_COLS);
+          const cc = cur % NAV_COLS;
+
+          for (const [dc, dr, cost] of ASTAR_DIRS) {
+            const nc = cc + dc, nr = cr + dr;
+            if (nc < 0 || nc >= NAV_COLS || nr < 0 || nr >= NAV_ROWS) continue;
+            const nIdx = nr * NAV_COLS + nc;
+            if (closed[nIdx] || navBlocked[nIdx]) continue;
+            if (dc !== 0 && dr !== 0 && (navBlocked[cr * NAV_COLS + nc] || navBlocked[nr * NAV_COLS + cc])) continue;
+            // Gentle ally-aware pathfinding cost (steers around stationary allies without flipping whole routes)
+            let allyPenalty = 0;
+            if (squad) {
+              const wx = nc * NAV_CELL + NAV_CELL * 0.5;
+              const wy = nr * NAV_CELL + NAV_CELL * 0.5;
+              for (const o of squad) {
+                if (o === ignoreBot || !o.alive) continue;
+                if (Math.hypot(wx - o.x, wy - o.y) < 24) {
+                  allyPenalty += 2.2;
+                }
+              }
+            }
+            const tentative = gScore[cur] + cost + allyPenalty;
+            if (tentative < gScore[nIdx]) {
+              cameFrom[nIdx] = cur;
+              gScore[nIdx] = tentative;
+              fScore[nIdx] = tentative + Math.hypot(goal.c - nc, goal.r - nr);
+              if (!inOpen[nIdx]) {
+                open.push(nIdx);
+                inOpen[nIdx] = 1;
+              }
+            }
+          }
+        }
+        return [{ x: x2, y: y2 }];
+      }
+
+      function moveWithAvoidance(ent, tx, ty, speed, dt) {
+        if (Math.hypot(tx - ent.x, ty - ent.y) < 8) {
+          ent.vx = 0;
+          ent.vy = 0;
+          ent.path = [];
+          return true;
+        }
+        ent.pathCd = Math.max(0, (ent.pathCd || 0) - dt);
+        const goalMoved = !ent.pathGoal || Math.hypot(tx - ent.pathGoal.x, ty - ent.pathGoal.y) > 24;
+        if (!ent.path || ent.path.length === 0 || (goalMoved && ent.pathCd <= 0)) {
+          ent.path = findPath(ent.x, ent.y, tx, ty, ent);
+          ent.pathGoal = { x: tx, y: ty };
+          ent.pathCd = 0.35;
+        }
+        while (ent.path.length > 1 && Math.hypot(ent.path[0].x - ent.x, ent.path[0].y - ent.y) < 14) {
+          ent.path.shift();
+        }
+        const wp = ent.path[0] || { x: tx, y: ty };
+        const dx = wp.x - ent.x;
+        const dy = wp.y - ent.y;
+        const dist = Math.hypot(dx, dy) || 1;
+        let fx = dx / dist;
+        let fy = dy / dist;
+
+        // Lateral teammate separation steering (steers AROUND teammates instead of bouncing straight backward)
+        const dirX = dx / dist;
+        const dirY = dy / dist;
+        for (const other of squad) {
+          if (other === ent || !other.alive) continue;
+          const sx = ent.x - other.x;
+          const sy = ent.y - other.y;
+          const sd = Math.hypot(sx, sy);
+          if (sd > 0.01 && sd < 38) {
+            const w = (38 - sd) / 38;
+            let pushX = sx / sd;
+            let pushY = sy / sd;
+            // Remove backward component so separation always slides laterally past teammates
+            const backDot = pushX * dirX + pushY * dirY;
+            if (backDot < 0) {
+              pushX -= dirX * backDot;
+              pushY -= dirY * backDot;
+            }
+            fx += pushX * w * 1.0;
+            fy += pushY * w * 1.0;
+          }
+        }
+
+        const fl = Math.hypot(fx, fy) || 1;
+        ent.vx = (fx / fl) * speed;
+        ent.vy = (fy / fl) * speed;
+        ent.x += ent.vx * dt;
+        ent.y += ent.vy * dt;
+        resolveCircleObstacles(ent);
+        return false;
+      }
+
+      function hasNearbyCover(x, y, maxDist = 56) {
+        for (const o of obstacles) {
+          if (o.kind !== 'cover') continue;
+          const cx = clamp(x, o.x, o.x + o.w);
+          const cy = clamp(y, o.y, o.y + o.h);
+          if (Math.hypot(x - cx, y - cy) <= maxDist) return true;
+        }
+        return false;
+      }
+
+      function isSpotClaimed(bot, x, y, radius = 26) {
+        return squad.some((o) => {
+          if (o === bot || !o.alive) return false;
+          const pt = o.committedCover || o.coverTarget;
+          return pt && Math.hypot(pt.x - x, pt.y - y) < radius;
+        });
+      }
+
+      function isCoverValid(node, threatX, threatY) {
+        if (!node) return false;
+        if (Math.hypot(node.x - threatX, node.y - threatY) < 75) return false;
+        return raycastObstacles(node.x, node.y, threatX, threatY).hit;
+      }
+
+      function countCoverLayersBetween(x1, y1, x2, y2, ignoreObsId = -1) {
+        let count = 0;
+        for (const o of obstacles) {
+          if (o.kind !== 'cover' || o.obsId === ignoreObsId) continue;
+          if (segHitsRect(x1, y1, x2, y2, o) !== null) count++;
+        }
+        return count;
+      }
+
+      // Pick an occluded cover point behind an obstacle with depth awareness:
+      // - 'front': vanguard team seeks Layer-1 cover ("一墙之隔") with meaningful front-line gain (>= 65px)
+      // - 'rear': overwatch/flank-security team keeps >= 2 cover layers (or deeper buffer behind front team)
+      // - 'hold': nearest safe occluded cover behind an obstacle
+      function pickCoverPoint(bot, threatX, threatY, mode = 'hold') {
+        let best = null;
+        let bestScore = Infinity;
+        const anchor = bot.committedCover || bot;
+        const anchorDistThreat = Math.hypot(anchor.x - threatX, anchor.y - threatY);
+        const frontTeam = bounding.activeTeam;
+        const frontMembers = squad.filter((s) => s.team === frontTeam && s.alive);
+        const frontAvgDist = frontMembers.length
+          ? frontMembers.reduce((sum, s) => sum + Math.hypot(s.x - threatX, s.y - threatY), 0) / frontMembers.length
+          : 220;
+
+        // Split fireteam lanes relative to squad->threat axis so Team A (-1) and Team B (+1)
+        // advance along staggered crossfire lanes without blocking each other's line of fire
+        const aliveSquad = squad.filter((s) => s.alive);
+        const sqCx = aliveSquad.length ? aliveSquad.reduce((s, a) => s + a.x, 0) / aliveSquad.length : W * 0.7;
+        const sqCy = aliveSquad.length ? aliveSquad.reduce((s, a) => s + a.y, 0) / aliveSquad.length : H * 0.5;
+        const axX = sqCx - threatX;
+        const axY = sqCy - threatY;
+        const axLen = Math.hypot(axX, axY) || 1;
+        const teamLaneSign = bot.team === 'A' ? -1 : 1;
+
+        for (const n of coverNodes) {
+          if (!raycastObstacles(n.x, n.y, threatX, threatY).hit) continue;
+          const dThreat = Math.hypot(n.x - threatX, n.y - threatY);
+          if (dThreat < 95) continue;
+
+          const layers = countCoverLayersBetween(n.x, n.y, threatX, threatY);
+          if (mode === 'front') {
+            if (bot.committedCover && n.obsId === bot.committedCover.obsId) continue;
+            if (dThreat > anchorDistThreat - 65) continue;
+          }
+
+          const dBot = Math.hypot(n.x - bot.x, n.y - bot.y);
+          const blockedPath = raycastObstacles(bot.x, bot.y, n.x, n.y).hit;
+          // Signed lateral side of node relative to threat->squad axis
+          const crossSide = ((n.x - threatX) * axY - (n.y - threatY) * axX) / axLen;
+          const laneBias = Math.sign(crossSide) === teamLaneSign ? -85 : (Math.abs(crossSide) > 28 ? 85 : 0);
+          // Avoid cover nodes sitting directly inside an overwatching teammate's firing lane
+          const inAllyFireLane = squad.some((o) => o !== bot && o.alive && o.state === 'OVERWATCH'
+            && distPointToSegment(n.x, n.y, o.x, o.y, threatX, threatY) < 34);
+          let score = dBot + laneBias + (inAllyFireLane ? 150 : 0) + (isSpotClaimed(bot, n.x, n.y, 26) ? 160 : 0) + (blockedPath ? 45 : 0);
+
+          if (mode === 'front') {
+            // Prefer Layer-1 cover directly across one wall from the player
+            score += dThreat * 0.55 + (layers === 1 ? -90 : (layers - 1) * 75);
+          } else if (mode === 'rear') {
+            // Prefer Layer-2+ cover with one extra cover buffer behind the front team
+            const targetRearDist = Math.max(frontAvgDist + 95, 250);
+            score += Math.abs(dThreat - targetRearDist) * 0.6 + (layers >= 2 ? -110 : 120);
+          } else {
+            score += Math.abs(dThreat - 220) * 0.35;
+          }
+
+          if (score < bestScore) {
+            bestScore = score;
+            best = n;
+          }
+        }
+        return best;
+      }
+
+      function isPeekHeldByAlly(bot, x, y, radius = 30) {
+        return squad.some((o) => o !== bot && o.alive && o.heldPeek && Math.hypot(o.heldPeek.x - x, o.heldPeek.y - y) < radius);
+      }
+
+      // Pick or KEEP the locked base corner on the soldier's ALREADY COMMITTED cover obstacle.
+      // - Normal multi-layer cover: hugs the obstacle edge tightly (<= 22px from cover).
+      // - Single-wall separation (1 cover obstacle dividing bot and threat): TRUE CQB Slicing the Pie!
+      //   1) Pivot P = exact wall corner vertex of the obstacle.
+      //   2) Pull back to large radius R (~76px, corridor-clamped) for "近大远小" angle advantage.
+      //   3) Step along the circular arc centered on P from occluded side -> open side in ~12.5 deg slices.
+      //   4) Muzzle stays locked on the newly exposed edge past P (pieAimX/Y).
+      function pickAngleOnObstacle(bot, obsId, targetX, targetY, pieStep = 0, singleWallSplit = false) {
+        const obs = obstacles.find((o) => o.obsId === obsId);
+        let best = null;
+        if (bot.heldPeekBase && bot.heldPeekBase.obsId === obsId
+          && (bot.peekBaseLockTimer > 0 || !raycastObstacles(bot.heldPeekBase.x, bot.heldPeekBase.y, targetX, targetY).hit)) {
+          best = bot.heldPeekBase;
+        } else {
+          let bestScore = Infinity;
+          for (const n of angleNodes) {
+            if (n.obsId !== obsId) continue;
+            if (raycastObstacles(n.x, n.y, targetX, targetY).hit) continue;
+            const dBot = Math.hypot(n.x - bot.x, n.y - bot.y);
+            const allyHolding = isPeekHeldByAlly(bot, n.x, n.y, 30);
+            const score = dBot + (allyHolding ? 260 : 0);
+            if (score < bestScore) {
+              bestScore = score;
+              best = n;
+            }
+          }
+          bot.heldPeekBase = best;
+          if (best) bot.peekBaseLockTimer = 1.2;
+        }
+        if (!best || !obs) return best;
+
+        if (singleWallSplit) {
+          // Exact geometric wall corner vertex P (circle center for slicing the pie)
+          const pivotX = clamp(best.x, obs.x, obs.x + obs.w);
+          const pivotY = clamp(best.y, obs.y, obs.y + obs.h);
+          const ocx = obs.x + obs.w * 0.5;
+          const ocy = obs.y + obs.h * 0.5;
+          const angToThreat = Math.atan2(targetY - pivotY, targetX - pivotX);
+          const grazeAng = angToThreat + Math.PI;
+          const wallAng = Math.atan2(ocy - pivotY, ocx - pivotX);
+          // wallSide indicates which side of grazeAng is behind the wall (occluded)
+          const wallSide = Math.sign(angleDiff(wallAng, grazeAng)) || 1;
+          const startAng = grazeAng + wallSide * 0.42; // start ~24 deg behind cover
+          const arcAng = startAng - wallSide * (pieStep * 0.22); // ~12.6 deg per slice toward open room
+
+          // Large standoff radius (~76px), clamped cleanly to corridor clearance behind us
+          const desiredR = 76;
+          const probeStartX = pivotX + Math.cos(arcAng) * 14;
+          const probeStartY = pivotY + Math.sin(arcAng) * 14;
+          const probeEndX = pivotX + Math.cos(arcAng) * (desiredR + 14);
+          const probeEndY = pivotY + Math.sin(arcAng) * (desiredR + 14);
+          const backRay = raycastObstacles(probeStartX, probeStartY, probeEndX, probeEndY);
+          const maxR = backRay.hit ? Math.max(26, 14 + desiredR * backRay.t - 16) : desiredR;
+          const px = clamp(pivotX + Math.cos(arcAng) * maxR, WALL + 20, W - WALL - 20);
+          const py = clamp(pivotY + Math.sin(arcAng) * maxR, WALL + 20, H - WALL - 20);
+          // Aim right off the corner edge P into the newly exposed unknown slice
+          const edgeAng = Math.atan2(pivotY - py, pivotX - px) - wallSide * 0.08;
+          return {
+            x: px, y: py, obsId,
+            distantPie: true,
+            pivotX, pivotY, arcR: maxR, startAng, arcAng, wallSide,
+            pieAimX: pivotX + Math.cos(edgeAng) * 90,
+            pieAimY: pivotY + Math.sin(edgeAng) * 90
+          };
+        }
+
+        if (pieStep <= 0) return best;
+        // Multi-layer cover: hug the obstacle edge while widening cut angle along tangent (max 12px)
+        const toTarget = Math.atan2(targetY - best.y, targetX - best.x);
+        const ocx = obs.x + obs.w * 0.5;
+        const ocy = obs.y + obs.h * 0.5;
+        const sideSign = Math.sign((best.x - ocx) * (-Math.sin(toTarget)) + (best.y - ocy) * Math.cos(toTarget)) || 1;
+        const tanX = -Math.sin(toTarget) * sideSign;
+        const tanY = Math.cos(toTarget) * sideSign;
+        const stepDist = Math.min(12, pieStep * 3.5);
+        const px = clamp(best.x + tanX * stepDist, WALL + 18, W - WALL - 18);
+        const py = clamp(best.y + tanY * stepDist, WALL + 18, H - WALL - 18);
+        const cx = clamp(px, obs.x, obs.x + obs.w);
+        const cy = clamp(py, obs.y, obs.y + obs.h);
+        if (Math.hypot(px - cx, py - cy) <= 22 && !raycastObstacles(best.x, best.y, px, py).hit) {
+          return { x: px, y: py, obsId };
+        }
+        return best;
+      }
+
+      // Blackboard player-cover simulation: using the same obstacle/angleNodes geometry,
+      // predict which cover corner the hidden player is most likely to peek out from.
+      function predictPlayerPeekPoint(bot, beliefX, beliefY) {
+        const candidateObs = new Set();
+        const ray = raycastObstacles(bot.x, bot.y, beliefX, beliefY);
+        if (ray.hit && ray.obs && ray.obs.kind === 'cover') {
+          candidateObs.add(ray.obs.obsId);
+        }
+        for (const o of obstacles) {
+          if (o.kind !== 'cover') continue;
+          const cx = clamp(beliefX, o.x, o.x + o.w);
+          const cy = clamp(beliefY, o.y, o.y + o.h);
+          if (Math.hypot(beliefX - cx, beliefY - cy) <= 72) {
+            candidateObs.add(o.obsId);
+          }
+        }
+        if (candidateObs.size === 0) return null;
+
+        let best = null;
+        let bestScore = Infinity;
+        for (const n of angleNodes) {
+          if (!candidateObs.has(n.obsId)) continue;
+          const dBelief = Math.hypot(n.x - beliefX, n.y - beliefY);
+          if (dBelief > 135) continue;
+          // Soldier must have clean LOS to this predicted peek corner
+          if (raycastObstacles(bot.x, bot.y, n.x, n.y).hit) continue;
+          const dBot = Math.hypot(n.x - bot.x, n.y - bot.y);
+          const score = dBelief + dBot * 0.15;
+          if (score < bestScore) {
+            bestScore = score;
+            best = n;
+          }
+        }
+        return best;
+      }
+
+      // ==== SECTION: Squad State, Depth & Visual Elimination ====
+      let player, squad, bullets, signals, commLinks, simTime, lastTime;
+      let squadCombat = { active: false, lastContactTime: -99, lastPos: null };
+      let bounding = { activeTeam: 'A', phaseStart: 0, flankAlertTime: -99 };
+      // Shared visual-elimination table for coverNodes (clearedAt timestamp per node index)
+      const spotClearedAt = new Float64Array(coverNodes.length).fill(-99);
+
+      function resetEliminationNear(x, y, radius = 150) {
+        for (let i = 0; i < coverNodes.length; i++) {
+          if (Math.hypot(coverNodes[i].x - x, coverNodes[i].y - y) <= radius) {
+            spotClearedAt[i] = -99;
+          }
+        }
+      }
+
+      // Mark any candidate hiding coverNode currently inside a soldier's unobstructed FOV as cleared
+      function updateVisualElimination() {
+        if (!squadCombat.active) return;
+        const anySeesPlayer = squad.some((s) => s.alive && s.losDebug?.canSee);
+        if (anySeesPlayer) return;
+
+        for (const e of squad) {
+          if (!e.alive) continue;
+          for (let i = 0; i < coverNodes.length; i++) {
+            const n = coverNodes[i];
+            const d = Math.hypot(n.x - e.x, n.y - e.y);
+            if (d > e.cfg.visionRange) continue;
+            const ang = Math.atan2(n.y - e.y, n.x - e.x);
+            if (Math.abs(angleDiff(ang, e.aimAngle)) > e.cfg.visionHalf) continue;
+            if (!raycastObstacles(e.x, e.y, n.x, n.y).hit) {
+              spotClearedAt[i] = simTime;
+            }
+          }
+        }
+      }
+
+      function pickNextSuspectSpot(bot, refX, refY) {
+        let best = null;
+        let bestScore = Infinity;
+        for (let i = 0; i < coverNodes.length; i++) {
+          if (simTime - spotClearedAt[i] < 7.0) continue; // visually eliminated recently
+          const n = coverNodes[i];
+          const dRef = Math.hypot(n.x - refX, n.y - refY);
+          if (dRef > 270) continue;
+          const dBot = Math.hypot(n.x - bot.x, n.y - bot.y);
+          const score = dRef + dBot * 0.2;
+          if (score < bestScore) {
+            bestScore = score;
+            best = n;
+          }
+        }
+        return best;
+      }
+
+      function captainAlive() {
+        return squad.some((s) => s.role === 'CPT' && s.alive);
+      }
+
+      function markSquadContact(x, y) {
+        if (!squadCombat.active) {
+          bounding.activeTeam = 'A';
+          bounding.phaseStart = simTime;
+        }
+        if (!squadCombat.lastPos || Math.hypot(x - squadCombat.lastPos.x, y - squadCombat.lastPos.y) > 45) {
+          resetEliminationNear(x, y, 160);
+        }
+        squadCombat.active = true;
+        squadCombat.lastContactTime = simTime;
+        squadCombat.lastPos = { x, y };
+      }
+
+      function prepareTeamAdvance(team) {
+        for (const s of squad) {
+          if (s.team === team && s.alive) {
+            s.boundChecked = false;
+            s.setInCover = false;
+          }
+        }
+      }
+
+      function swapBoundingTeam() {
+        const prevTeam = bounding.activeTeam;
+        const nextTeam = prevTeam === 'A' ? 'B' : 'A';
+        const nextAlive = squad.some((s) => s.team === nextTeam && s.alive);
+        if (!nextAlive) {
+          bounding.phaseStart = simTime;
+          prepareTeamAdvance(prevTeam);
+          return;
+        }
+        const prevLead = squad.find((s) => s.team === prevTeam && s.alive);
+        if (prevLead) {
+          say(prevLead, `${prevTeam} SET! COVERING!`, 1.7);
+          emitSignal('SHOUT', prevLead, prevLead.x, prevLead.y, squadCombat.lastPos?.x ?? prevLead.x, squadCombat.lastPos?.y ?? prevLead.y, 'SET!');
+        }
+        bounding.activeTeam = nextTeam;
+        bounding.phaseStart = simTime;
+        const nextLead = squad.find((s) => s.team === nextTeam && s.alive);
+        if (nextLead) {
+          say(nextLead, `${nextTeam} BOUNDING!`, 1.7);
+          emitSignal('SHOUT', nextLead, nextLead.x, nextLead.y, squadCombat.lastPos?.x ?? nextLead.x, squadCombat.lastPos?.y ?? nextLead.y, 'MOVING!');
+        }
+        prepareTeamAdvance(nextTeam);
+      }
+
+      function updateBoundingOverwatch() {
+        if (!squadCombat.active) return;
+        const frontTeam = bounding.activeTeam;
+        const rearTeam = frontTeam === 'A' ? 'B' : 'A';
+        const frontMembers = squad.filter((s) => s.team === frontTeam && s.alive);
+        if (frontMembers.length === 0) {
+          swapBoundingTeam();
+          return;
+        }
+
+        // Detect player flanking the front team (front cover exposed or player pushing past front line)
+        if (squadCombat.lastPos) {
+          const frontFlanked = frontMembers.some((s) => s.committedCover && !isCoverValid(s.committedCover, squadCombat.lastPos.x, squadCombat.lastPos.y));
+          if (frontFlanked && simTime - bounding.flankAlertTime > 2.5) {
+            bounding.flankAlertTime = simTime;
+            for (const r of squad) {
+              if (r.team === rearTeam && r.alive) {
+                r.peekPhase = 'PEEK';
+                r.peekTimer = Math.max(r.peekTimer, 2.0);
+                r.fireCd = Math.min(r.fireCd, 0.12);
+                if (r.calloutCd <= 0) {
+                  r.calloutCd = 2.6;
+                  say(r, 'FLANK! COVERING FRONT!', 1.6);
+                }
+              }
+            }
+          }
+        }
+
+        const elapsed = simTime - bounding.phaseStart;
+        const allSet = frontMembers.every((s) => s.setInCover || s.reloadTimer > 0 || s.suppression >= 0.75 || s.stamina < 20);
+        // Only swap when front team actually needs relief or finishes a forward bound
+        if ((allSet && elapsed >= 2.2) || elapsed >= tune.boundTime) {
+          swapBoundingTeam();
+        }
+      }
+
+      function updateSquadCombatTimeout() {
+        if (!squadCombat.active || simTime - squadCombat.lastContactTime <= 18.0) return;
+        squadCombat.active = false;
+        squadCombat.lastPos = null;
+        let announced = false;
+        for (const s of squad) {
+          if (!s.alive) continue;
+          s.belief = null;
+          s.committedCover = null;
+          s.coverTarget = null;
+          s.predictedPeek = null;
+          s.setInCover = false;
+          s.boundChecked = false;
+          if (!announced) {
+            say(s, 'CLEAR', 1.3);
+            announced = true;
+          }
+        }
+      }
+
+      function makeSoldier(id, roleKey, waypoints, flankSign, team) {
+        const cfg = ROLES[roleKey];
+        const start = waypoints[0];
+        return {
+          id, role: roleKey, team, cfg,
+          x: start.x, y: start.y, r: cfg.r,
+          vx: 0, vy: 0,
+          hp: cfg.hp, maxHp: cfg.hp,
+          stamina: 100, maxStamina: 100,
+          mag: cfg.magSize, reloadTimer: 0,
+          suppression: 0,
+          state: 'PATROL', // PATROL | ADVANCE | OVERWATCH | COVER
+          waypoints, wpIndex: 1 % waypoints.length,
+          aimAngle: Math.PI,
+          scanPhase: Math.random() * Math.PI * 2,
+          flankSign,
+          fireCd: 0.35 + Math.random() * 0.35,
+          calloutCd: 0, relayCd: 0, sayTimer: 0, sayText: '',
+          repathCoverCd: 0,
+          peekPhase: 'COVER',
+          peekTimer: 0.35 + Math.random() * 0.45,
+          pieStep: 0,
+          pieTimer: 1.0,
+          lastThreatFireTime: -99,
+          openStrafeTimer: 0, openStrafeSign: flankSign,
+          path: [], pathGoal: null, pathCd: 0,
+          belief: null, // { x, y, time, source: 'SEEN'|'HEARD'|'SHOUT'|'RADIO', confidence }
+          committedCover: null, coverTarget: null, heldPeek: null, heldPeekBase: null, predictedPeek: null,
+          pieEngagedPos: null,
+          // Committed Tactical Intent (AAA HTN/GOAP-style plan lock + expected-event filtering)
+          intent: { type: 'PATROL', startedAt: 0, minCommitSec: 0, expectSighting: false },
+          setInCover: false, boundChecked: false, atCommittedObs: false,
+          coverExposedTimer: 0, coverLockTimer: 0, peekBaseLockTimer: 0, wasInCover: false,
+          lastSeenTime: -99, lastHitTime: -99,
+          hitFlash: 0, alive: true, respawnTimer: 0,
+          losDebug: null, spawnWaypoints: waypoints
+        };
+      }
+
+      function reset() {
+        simTime = 0;
+        bullets = [];
+        signals = [];
+        commLinks = [];
+        squadCombat = { active: false, lastContactTime: -99, lastPos: null };
+        bounding = { activeTeam: 'A', phaseStart: 0, flankAlertTime: -99 };
+        spotClearedAt.fill(-99);
+
+        player = {
+          x: 84, y: H * 0.5, r: 11.5,
+          vx: 0, vy: 0,
+          hp: 100, maxHp: 100,
+          aimAngle: 0, fireCd: 0, hitFlash: 0, respawnTimer: 0
+        };
+
+        squad = [
+          // Team A (Alpha): CPT + SCT + RFL-1
+          makeSoldier('CPT', 'CPT', [{ x: 676, y: 190 }, { x: 650, y: 112 }, { x: 650, y: 268 }], 1, 'A'),
+          makeSoldier('SCT', 'SCT', [{ x: 300, y: 98 }, { x: 472, y: 98 }, { x: 472, y: 170 }, { x: 300, y: 170 }], -1, 'A'),
+          makeSoldier('RFL-1', 'RFL', [{ x: 500, y: 74 }, { x: 626, y: 74 }, { x: 626, y: 110 }], -1, 'A'),
+          // Team B (Bravo): RFL-2 + HVY
+          makeSoldier('RFL-2', 'RFL', [{ x: 500, y: 312 }, { x: 636, y: 312 }, { x: 636, y: 266 }], 1, 'B'),
+          makeSoldier('HVY', 'HVY', [{ x: 512, y: 204 }, { x: 562, y: 204 }], 1, 'B')
+        ];
+        updateHud();
+      }
+
+      function updateHud() {
+        const alive = squad.filter((s) => s.alive).length;
+        const cpt = captainAlive() ? 'CPT ON' : 'NO RADIO';
+        const mode = !squadCombat.active
+          ? 'PATROL'
+          : (bounding.activeTeam === 'A' ? 'A:FRONT B:REAR' : 'A:REAR B:FRONT');
+        hudStats.textContent = `HP ${Math.max(0, Math.round(player.hp))} · SQ ${alive}/${squad.length} · ${cpt} · ${mode}`;
+      }
+
+      // ==== SECTION: Per-Agent Comms & Signals ====
+      function say(bot, text, duration = 1.7) {
+        bot.sayText = text;
+        bot.sayTimer = duration;
+      }
+
+      function emitSignal(type, source, x, y, targetX, targetY, text) {
+        const maxR = type === 'RADIO' ? 920 : (type === 'GUNSHOT' ? 320 : 260);
+        const speed = type === 'RADIO' ? 980 : (type === 'GUNSHOT' ? 560 : 390);
+        signals.push({
+          type, // 'GUNSHOT' | 'SHOUT' | 'RADIO'
+          x, y, targetX, targetY,
+          r: 8, maxR, speed, text,
+          delivered: new Set(source ? [source.id] : [])
+        });
+      }
+
+      function deliverSignal(sig, receiver) {
+        if (!receiver.alive) return;
+        const blocked = raycastObstacles(sig.x, sig.y, receiver.x, receiver.y).hit;
+        if ((sig.type === 'GUNSHOT' || sig.type === 'SHOUT') && blocked && sig.r > sig.maxR * 0.72) return;
+
+        commLinks.push({ type: sig.type, x1: sig.x, y1: sig.y, x2: receiver.x, y2: receiver.y, alpha: 0.7 });
+
+        const age = receiver.belief ? simTime - receiver.belief.time : Infinity;
+        const hasFreshVisual = receiver.belief && receiver.belief.source === 'SEEN' && age < 1.0;
+
+        if (sig.type === 'GUNSHOT') {
+          markSquadContact(sig.targetX, sig.targetY);
+          if (!hasFreshVisual) {
+            const jx = clamp(sig.targetX + (Math.random() - 0.5) * 80, WALL + 20, W - WALL - 20);
+            const jy = clamp(sig.targetY + (Math.random() - 0.5) * 80, WALL + 20, H - WALL - 20);
+            receiver.belief = { x: jx, y: jy, time: simTime, source: 'HEARD', confidence: 0.6 };
+            if (receiver.calloutCd <= 0) {
+              receiver.calloutCd = 3.2;
+              say(receiver, 'HEARD SHOTS!');
+              emitSignal('SHOUT', receiver, receiver.x, receiver.y, jx, jy, 'HEARD SHOTS!');
+            }
+          }
+        } else if (sig.type === 'SHOUT' || sig.type === 'RADIO') {
+          markSquadContact(sig.targetX, sig.targetY);
+          if (!hasFreshVisual) {
+            receiver.belief = { x: sig.targetX, y: sig.targetY, time: simTime, source: sig.type, confidence: sig.type === 'RADIO' ? 0.85 : 0.72 };
+            if (receiver.role === 'CPT' && sig.type === 'SHOUT' && receiver.relayCd <= 0) {
+              receiver.relayCd = 2.6;
+              say(receiver, 'RELAYING!', 1.5);
+              emitSignal('RADIO', receiver, receiver.x, receiver.y, sig.targetX, sig.targetY, 'CONTACT!');
+            } else if (receiver.sayTimer <= 0) {
+              say(receiver, 'COPY!', 1.2);
+            }
+          }
+        }
+      }
+
+      function updateSignals(dt) {
+        for (let i = signals.length - 1; i >= 0; i--) {
+          const s = signals[i];
+          s.r += s.speed * dt;
+          for (const member of squad) {
+            if (!member.alive || s.delivered.has(member.id)) continue;
+            if (Math.hypot(member.x - s.x, member.y - s.y) <= s.r) {
+              s.delivered.add(member.id);
+              deliverSignal(s, member);
+            }
+          }
+          if (s.r >= s.maxR) signals.splice(i, 1);
+        }
+        for (let i = commLinks.length - 1; i >= 0; i--) {
+          commLinks[i].alpha -= dt * 0.95;
+          if (commLinks[i].alpha <= 0) commLinks.splice(i, 1);
+        }
+      }
+
+      // ==== SECTION: Combat & 4-State Soldier FSM ====
+      function spawnBullet(owner, x, y, angle, speed, damage) {
+        bullets.push({
+          owner, x, y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          r: 3, damage, life: 1.9,
+          suppressedSet: new Set()
+        });
+      }
+
+      function updatePlayer(dt) {
+        if (player.respawnTimer > 0) {
+          player.respawnTimer -= dt;
+          if (player.respawnTimer <= 0) {
+            player.x = 84;
+            player.y = H * 0.5;
+            player.hp = player.maxHp;
+            updateHud();
+          }
+          return;
+        }
+
+        const ix = (keys.has('d') || keys.has('arrowright') ? 1 : 0) - (keys.has('a') || keys.has('arrowleft') ? 1 : 0);
+        const iy = (keys.has('s') || keys.has('arrowdown') ? 1 : 0) - (keys.has('w') || keys.has('arrowup') ? 1 : 0);
+        const speed = 215;
+
+        if (mouse.active) {
+          player.aimAngle = Math.atan2(mouse.y - player.y, mouse.x - player.x);
+        }
+        if (ix !== 0 || iy !== 0) {
+          const len = Math.hypot(ix, iy);
+          player.vx = (ix / len) * speed;
+          player.vy = (iy / len) * speed;
+        } else {
+          player.vx = 0;
+          player.vy = 0;
+        }
+        player.x += player.vx * dt;
+        player.y += player.vy * dt;
+        resolveCircleObstacles(player);
+
+        player.fireCd = Math.max(0, player.fireCd - dt);
+        player.hitFlash = Math.max(0, player.hitFlash - dt);
+
+        if (mouse.down && player.fireCd <= 0) {
+          const mx = player.x + Math.cos(player.aimAngle) * (player.r + 5);
+          const my = player.y + Math.sin(player.aimAngle) * (player.r + 5);
+          spawnBullet('player', mx, my, player.aimAngle, 560, 20);
+          emitSignal('GUNSHOT', null, mx, my, player.x, player.y, 'GUNSHOT');
+          player.fireCd = 0.14;
+        }
+      }
+
+      function tryFireSoldier(e, aimX, aimY, spread, allowSuppressive = false) {
+        if (e.reloadTimer > 0 || e.fireCd > 0) return;
+        if (e.mag <= 0) {
+          e.reloadTimer = e.cfg.reloadTime;
+          say(e, 'RELOADING!', 1.5);
+          return;
+        }
+        const aimAng = Math.atan2(aimY - e.y, aimX - e.x);
+        const mx = e.x + Math.cos(aimAng) * (e.r + 5);
+        const my = e.y + Math.sin(aimAng) * (e.r + 5);
+        const wallCheck = raycastObstacles(mx, my, aimX, aimY);
+        if (wallCheck.hit) {
+          const hitDist = Math.hypot(wallCheck.x - mx, wallCheck.y - my);
+          if (!allowSuppressive || hitDist < 120) return;
+        }
+        // Friendly-fire discipline: NEVER shoot or suppress through a teammate's line of fire
+        const endX = wallCheck.hit ? wallCheck.x : aimX;
+        const endY = wallCheck.hit ? wallCheck.y : aimY;
+        if (hasAllyInLineOfFire(e, mx, my, endX, endY, 9)) return;
+        e.mag -= 1;
+        e.stamina = Math.max(0, e.stamina - (e.role === 'HVY' ? 2.0 : 4.0));
+        const ang = aimAng + (Math.random() - 0.5) * spread;
+        spawnBullet('enemy', mx, my, ang, e.cfg.bulletSpeed, e.cfg.damage);
+        e.fireCd = e.cfg.fireCd / Math.max(0.25, tune.fireRate);
+
+        // Coordinated follow-up: when one team fires, shorten the other team's cover delay
+        for (const ally of squad) {
+          if (ally !== e && ally.alive && ally.team !== e.team && ally.peekPhase === 'COVER') {
+            ally.peekTimer = Math.min(ally.peekTimer, 0.28);
+          }
+        }
+        if (e.mag <= 0) {
+          e.reloadTimer = e.cfg.reloadTime;
+          say(e, 'RELOADING!', 1.5);
+        }
+      }
+
+      function applySoldierDamage(e, damage, shotFromAng) {
+        e.hp -= damage;
+        e.hitFlash = 0.12;
+        e.lastHitTime = simTime;
+        e.lastThreatFireTime = simTime;
+        e.pieStep = 0;
+        e.pieEngagedPos = null;
+        e.suppression = Math.min(1, e.suppression + 0.22);
+        e.belief = { x: player.x, y: player.y, time: simTime, source: 'HEARD', confidence: 0.95 };
+        e.aimAngle = lerpAngle(e.aimAngle, shotFromAng, 0.55);
+
+        if (e.hp <= 0) {
+          e.alive = false;
+          e.respawnTimer = 4.4;
+          emitSignal('SHOUT', e, e.x, e.y, player.x, player.y, e.role === 'CPT' ? 'CPT DOWN!' : 'MAN DOWN!');
+          updateHud();
+        } else if (e.calloutCd <= 0) {
+          e.calloutCd = 2.4;
+          say(e, 'TAKING FIRE!', 1.4);
+          emitSignal(e.role === 'CPT' ? 'RADIO' : 'SHOUT', e, e.x, e.y, player.x, player.y, 'TAKING FIRE!');
+        }
+      }
+
+      // Purposeful suppression check — ONLY suppress when a rear teammate is retreating (COVER) or injured (hp <= 45%)
+      // and this soldier is in front of them to shield their withdrawal.
+      function hasSuppressionPurpose(bot, threatX, threatY) {
+        const botDist = Math.hypot(bot.x - threatX, bot.y - threatY);
+        for (const a of squad) {
+          if (a === bot || !a.alive) continue;
+          const allyDist = Math.hypot(a.x - threatX, a.y - threatY);
+          const rearRetreatingOrHurt = (a.state === 'COVER' || a.hp <= a.maxHp * 0.45) && botDist < allyDist - 15;
+          if (rearRetreatingOrHurt) return true;
+        }
+        return false;
+      }
+
+      function updateSoldier(e, dt) {
+        if (!e.alive) {
+          e.respawnTimer -= dt;
+          if (e.respawnTimer <= 0) {
+            Object.assign(e, makeSoldier(e.id, e.role, e.spawnWaypoints, e.flankSign, e.team));
+            updateHud();
+          }
+          return;
+        }
+
+        e.hitFlash = Math.max(0, e.hitFlash - dt);
+        e.fireCd = Math.max(0, e.fireCd - dt);
+        e.calloutCd = Math.max(0, e.calloutCd - dt);
+        e.relayCd = Math.max(0, e.relayCd - dt);
+        e.sayTimer = Math.max(0, e.sayTimer - dt);
+        e.repathCoverCd = Math.max(0, e.repathCoverCd - dt);
+        e.coverLockTimer = Math.max(0, e.coverLockTimer - dt);
+        e.peekBaseLockTimer = Math.max(0, e.peekBaseLockTimer - dt);
+        e.suppression = Math.max(0, e.suppression - dt * 0.38);
+
+        // Stamina pacing: drains on sprint, contested peeking, and firing; recovers when resting or holding uncontested
+        const underReturnFire = (simTime - e.lastThreatFireTime < 2.2) || e.suppression >= 0.35;
+        const isMoving = Math.hypot(e.vx, e.vy) > 12;
+        if (isMoving && (e.state === 'ADVANCE' || e.state === 'COVER')) {
+          e.stamina = Math.max(0, e.stamina - 22 * dt);
+        } else if (e.state === 'OVERWATCH' && e.peekPhase === 'PEEK' && underReturnFire) {
+          e.stamina = Math.max(0, e.stamina - 8 * dt);
+        } else if (!isMoving) {
+          e.stamina = Math.min(e.maxStamina, e.stamina + (e.peekPhase === 'PEEK' ? 8 : 24) * dt);
+        } else {
+          e.stamina = Math.min(e.maxStamina, e.stamina + (e.state === 'PATROL' ? 16 : 6) * dt);
+        }
+
+        if (e.reloadTimer > 0) {
+          e.reloadTimer -= dt;
+          if (e.reloadTimer <= 0) {
+            e.mag = e.cfg.magSize;
+            say(e, 'LOADED!', 1.0);
+          }
+        }
+
+        // Individual perception (140 deg FOV)
+        const dx = player.x - e.x;
+        const dy = player.y - e.y;
+        const dist = Math.hypot(dx, dy);
+        const toPlayerAngle = Math.atan2(dy, dx);
+        const inCone = dist <= e.cfg.visionRange && (Math.abs(angleDiff(toPlayerAngle, e.aimAngle)) <= e.cfg.visionHalf || dist < 64);
+        const ray = player.respawnTimer <= 0 ? raycastObstacles(e.x, e.y, player.x, player.y) : { hit: true };
+        const canSee = player.respawnTimer <= 0 && inCone && !ray.hit;
+        e.losDebug = { toX: player.x, toY: player.y, hit: ray.hit, hitX: ray.x, hitY: ray.y, canSee, inCone };
+
+        if (canSee) {
+          e.lastSeenTime = simTime;
+          markSquadContact(player.x, player.y);
+          const hadNoRecent = !e.belief || (simTime - e.belief.time) > 2.2 || e.belief.source !== 'SEEN';
+          e.belief = { x: player.x, y: player.y, time: simTime, source: 'SEEN', confidence: 1 };
+          if (hadNoRecent && e.calloutCd <= 0) {
+            e.calloutCd = 3.0;
+            if (e.role === 'CPT') {
+              say(e, 'CONTACT! RADIO!', 1.8);
+              emitSignal('RADIO', e, e.x, e.y, player.x, player.y, 'CONTACT!');
+            } else {
+              say(e, 'CONTACT!', 1.6);
+              emitSignal('SHOUT', e, e.x, e.y, player.x, player.y, 'CONTACT!');
+            }
+          }
+        }
+        // Visual-memory grace (0.4s): prevents 1-frame LOS corner flickers from resetting pie/intent
+        const hasRecentVisual = canSee || (simTime - e.lastSeenTime < 0.4);
+        if (!hasRecentVisual) e.pieEngagedPos = null;
+
+        // Radio fallback sync when CPT is alive (only sync genuinely newer contacts so SEARCH isn't overwritten)
+        if (!canSee && squadCombat.active && squadCombat.lastPos && captainAlive()) {
+          const ageSq = simTime - squadCombat.lastContactTime;
+          if (!e.belief || simTime - e.belief.time > 8.0) {
+            e.belief = { x: squadCombat.lastPos.x, y: squadCombat.lastPos.y, time: simTime - 2.0, source: 'RADIO', confidence: 0.55 };
+          } else if (ageSq < 2.5 && squadCombat.lastContactTime > e.belief.time
+            && Math.hypot(squadCombat.lastPos.x - e.belief.x, squadCombat.lastPos.y - e.belief.y) > 65) {
+            e.belief = { x: squadCombat.lastPos.x, y: squadCombat.lastPos.y, time: squadCombat.lastContactTime, source: 'RADIO', confidence: 0.78 };
+          }
+        }
+
+        // Visual elimination: if soldier can directly see their believed position and player isn't there,
+        // eliminate that stale belief immediately and shift focus to the next uncleared suspect cover spot.
+        if (!canSee && e.belief && simTime - e.belief.time > 0.25) {
+          const bDist = Math.hypot(e.belief.x - e.x, e.belief.y - e.y);
+          const bAng = Math.atan2(e.belief.y - e.y, e.belief.x - e.x);
+          const seesEmptyBelief = bDist <= e.cfg.visionRange
+            && Math.abs(angleDiff(bAng, e.aimAngle)) <= e.cfg.visionHalf
+            && !raycastObstacles(e.x, e.y, e.belief.x, e.belief.y).hit;
+          if (seesEmptyBelief) {
+            const nextSuspect = pickNextSuspectSpot(e, squadCombat.lastPos?.x ?? e.belief.x, squadCombat.lastPos?.y ?? e.belief.y);
+            if (nextSuspect) {
+              e.belief = { x: nextSuspect.x, y: nextSuspect.y, time: simTime, source: 'SEARCH', confidence: 0.55 };
+            }
+          }
+        }
+
+        // Debounced cover validity: do NOT abandon committedCover mid-sprint on 1 frame of HEARD/SEARCH noise!
+        let coverStillValid = !!e.committedCover;
+        if (e.committedCover && e.belief) {
+          const validNow = isCoverValid(e.committedCover, e.belief.x, e.belief.y);
+          if (validNow) {
+            e.coverExposedTimer = 0;
+          } else if (e.belief.source === 'SEEN' || e.belief.source === 'RADIO' || e.belief.source === 'SHOUT') {
+            e.coverExposedTimer += dt;
+            if (e.coverExposedTimer >= 0.5) coverStillValid = false;
+          }
+        } else {
+          coverStillValid = false;
+        }
+
+        // 2x2 Cover-Advantage Confirmation when in direct visual contact (with 42px/54px hysteresis + distant pie support):
+        const botInCover = hasNearbyCover(e.x, e.y, e.wasInCover ? 54 : 42) || !!(e.heldPeek && e.heldPeek.distantPie) || !!e.pieEngagedPos;
+        e.wasInCover = botInCover;
+        const playerInCover = hasNearbyCover(player.x, player.y, 44);
+        const matchup = !canSee ? 'NONE'
+          : (botInCover && !playerInCover ? 'ADVANTAGE'
+            : (!botInCover && playerInCover ? 'DISADVANTAGE'
+              : (botInCover && playerInCover ? 'EVEN' : 'OPEN_DUEL')));
+        e.hipFireRetreat = matchup === 'OPEN_DUEL';
+
+        // Committed Tactical Intent & Expected-Event Filtering:
+        // Offensive intents (BOUND_ADVANCE, PIE_CLEAR) set expectSighting=true so spotting the player
+        // is an EXPECTED outcome (updates upper-body aim/fire) and NEVER aborts the lower-body movement!
+        const isBoundingTeam = e.team === bounding.activeTeam;
+        const teammateNeedsCover = e.belief ? hasSuppressionPurpose(e, e.belief.x, e.belief.y) : false;
+        const holdAdvantageAngle = matchup === 'ADVANTAGE' || matchup === 'EVEN';
+        const activeBoundSprint = e.intent.type === 'BOUND_ADVANCE' && e.committedCover
+          && Math.hypot(e.x - e.committedCover.x, e.y - e.committedCover.y) > 18;
+        const takingHitsExposed = (simTime - e.lastHitTime < 0.8) && !botInCover;
+        const hardInterrupt = e.reloadTimer > 0 || e.suppression >= 0.85 || takingHitsExposed
+          || (!e.intent.expectSighting && (matchup === 'DISADVANTAGE' || matchup === 'OPEN_DUEL'))
+          || (e.state === 'COVER' && (e.suppression >= 0.45 || e.coverLockTimer > 0));
+        const closeEngage = canSee && dist <= 165;
+
+        const prevState = e.state;
+        if (!e.belief) {
+          e.state = 'PATROL';
+          e.intent = { type: 'PATROL', startedAt: simTime, minCommitSec: 0, expectSighting: false };
+        } else if (hardInterrupt) {
+          e.state = 'COVER';
+          if (e.intent.type !== 'RETREAT_COVER') {
+            e.intent = { type: 'RETREAT_COVER', startedAt: simTime, minCommitSec: 0.7, expectSighting: false };
+          }
+        } else if (activeBoundSprint) {
+          // Honor committed BOUND_ADVANCE all the way to committedCover — even if team swaps or player appears!
+          e.state = 'ADVANCE';
+        } else if (holdAdvantageAngle) {
+          e.state = 'OVERWATCH';
+          if (e.intent.type !== 'HOLD_ANGLE' && e.intent.type !== 'PIE_CLEAR') {
+            e.intent = { type: 'HOLD_ANGLE', startedAt: simTime, minCommitSec: 0.8, expectSighting: true };
+          }
+        } else if (isBoundingTeam && !closeEngage) {
+          e.state = 'ADVANCE';
+          if (e.intent.type !== 'BOUND_ADVANCE') {
+            e.intent = { type: 'BOUND_ADVANCE', startedAt: simTime, minCommitSec: 1.4, expectSighting: true };
+          }
+        } else {
+          e.state = 'OVERWATCH';
+          if (e.intent.type !== 'HOLD_ANGLE' && e.intent.type !== 'PIE_CLEAR') {
+            e.intent = { type: 'HOLD_ANGLE', startedAt: simTime, minCommitSec: 0.8, expectSighting: true };
+          }
+        }
+
+        if (prevState !== e.state) {
+          if (e.state === 'COVER') {
+            e.coverLockTimer = 0.65;
+            e.pieEngagedPos = null;
+            if (e.suppression >= 0.85 && e.calloutCd <= 0) {
+              e.calloutCd = 2.4;
+              say(e, 'PINNED! COVER!', 1.4);
+            }
+          } else if (e.state === 'ADVANCE') {
+            e.boundChecked = false;
+            e.pieEngagedPos = null;
+          }
+        }
+        e.predictedPeek = null;
+
+        // Execute state
+        if (e.state === 'PATROL') {
+          e.heldPeek = null;
+          e.heldPeekBase = null;
+          const wp = e.waypoints[e.wpIndex];
+          const reached = moveWithAvoidance(e, wp.x, wp.y, e.cfg.speed * 0.65, dt);
+          if (reached) e.wpIndex = (e.wpIndex + 1) % e.waypoints.length;
+          if (Math.hypot(e.vx, e.vy) > 1) {
+            e.scanPhase += dt * 1.4;
+            const travelAng = Math.atan2(e.vy, e.vx) + Math.sin(e.scanPhase) * 0.45;
+            e.aimAngle = lerpAngle(e.aimAngle, travelAng, Math.min(1, dt * 5));
+          }
+        } else if (e.state === 'COVER' && e.belief) {
+          e.heldPeek = null;
+          e.heldPeekBase = null;
+          // Keep committed cover if still valid; only pick a new cover if missing or confirmed exposed
+          if (!coverStillValid) {
+            e.committedCover = pickCoverPoint(e, e.belief.x, e.belief.y, 'hold');
+            e.coverExposedTimer = 0;
+          }
+          e.coverTarget = e.committedCover;
+          if (e.coverTarget && Math.hypot(e.x - e.coverTarget.x, e.y - e.coverTarget.y) > 14) {
+            moveWithAvoidance(e, e.coverTarget.x, e.coverTarget.y, e.cfg.speed * (e.hipFireRetreat ? 0.95 : 1.15), dt);
+          } else {
+            e.vx = 0;
+            e.vy = 0;
+          }
+          e.aimAngle = lerpAngle(e.aimAngle, Math.atan2(e.belief.y - e.y, e.belief.x - e.x), Math.min(1, dt * 8));
+          // Open-ground mutual exposure: hip-fire while retreating back into cover
+          if (e.hipFireRetreat && canSee) {
+            tryFireSoldier(e, player.x + player.vx * 0.12, player.y + player.vy * 0.12, 0.22, false);
+          }
+        } else if (e.state === 'ADVANCE' && e.belief) {
+          // Front team seeks Layer-1 cover ("一墙之隔") with meaningful front-line gain (>= 65px)
+          if (!e.boundChecked && (e.stamina >= 32 || !underReturnFire)) {
+            const nextCover = pickCoverPoint(e, e.belief.x, e.belief.y, 'front');
+            if (nextCover) {
+              e.committedCover = nextCover;
+              e.heldPeek = null;
+              e.heldPeekBase = null;
+              e.atCommittedObs = false;
+              e.coverExposedTimer = 0;
+              e.pieStep = 0;
+              e.setInCover = false;
+            } else if (!coverStillValid) {
+              e.committedCover = pickCoverPoint(e, e.belief.x, e.belief.y, 'hold');
+              e.atCommittedObs = false;
+              e.coverExposedTimer = 0;
+            }
+            e.boundChecked = true;
+          } else if (!coverStillValid) {
+            e.committedCover = pickCoverPoint(e, e.belief.x, e.belief.y, 'hold');
+            e.heldPeek = null;
+            e.heldPeekBase = null;
+            e.atCommittedObs = false;
+            e.coverExposedTimer = 0;
+          }
+
+          // Once set at forward cover and uncontested, hold the corner/pie-arc (freeze at pieEngagedPos if player appears!)
+          let moveGoal = e.committedCover;
+          if (e.setInCover && !underReturnFire && e.committedCover) {
+            const singleWall = countCoverLayersBetween(e.committedCover.x, e.committedCover.y, e.belief.x, e.belief.y) === 1;
+            if (singleWall && hasRecentVisual) {
+              if (!e.pieEngagedPos) e.pieEngagedPos = { x: e.x, y: e.y, obsId: e.committedCover.obsId, distantPie: true };
+              e.heldPeek = e.pieEngagedPos;
+              moveGoal = e.pieEngagedPos;
+            } else {
+              const peekSpot = pickAngleOnObstacle(e, e.committedCover.obsId, e.belief.x, e.belief.y, e.pieStep, singleWall);
+              if (peekSpot) {
+                e.heldPeek = peekSpot;
+                moveGoal = peekSpot;
+              }
+            }
+          }
+          e.coverTarget = moveGoal;
+          if (e.coverTarget) {
+            if (Math.hypot(e.x - e.coverTarget.x, e.y - e.coverTarget.y) < 16) {
+              e.vx = 0;
+              e.vy = 0;
+              e.setInCover = true;
+            } else {
+              moveWithAvoidance(e, e.coverTarget.x, e.coverTarget.y, e.cfg.speed * 1.18, dt);
+            }
+          } else {
+            e.vx = 0;
+            e.vy = 0;
+            e.setInCover = true;
+          }
+          // Upper-body combat decoupled from lower-body bound: if player appears mid-bound, return fire on the move
+          // without aborting the bound to committedCover!
+          e.aimAngle = lerpAngle(e.aimAngle, Math.atan2((canSee ? player.y : e.belief.y) - e.y, (canSee ? player.x : e.belief.x) - e.x), Math.min(1, dt * 10));
+          if (canSee) {
+            tryFireSoldier(e, player.x + player.vx * 0.14, player.y + player.vy * 0.14, e.setInCover ? 0.1 : 0.2, false);
+          }
+        } else if (e.state === 'OVERWATCH' && e.belief) {
+          // Depth-aware cover commitment: rear team prefers Layer-2+ cover; never abandon valid committedCover
+          const coverMode = e.team !== bounding.activeTeam ? 'rear' : 'hold';
+          if (!coverStillValid) {
+            e.committedCover = pickCoverPoint(e, e.belief.x, e.belief.y, coverMode);
+            e.heldPeek = null;
+            e.heldPeekBase = null;
+            e.atCommittedObs = false;
+            e.coverExposedTimer = 0;
+            e.pieStep = 0;
+          }
+
+          // Advantageous cover matchup (bot in cover, player exposed): hold angle & punish without ducking!
+          // Otherwise only enter COVER <-> PEEK cycle when actually under return fire.
+          e.peekTimer -= dt;
+          if (underReturnFire && matchup !== 'ADVANTAGE') {
+            if (e.peekPhase === 'PEEK' && (e.peekTimer <= 0 || e.stamina <= 10)) {
+              e.peekPhase = 'COVER';
+              const mult = teammateNeedsCover ? 0.85 : 1.0;
+              e.peekTimer = tune.peekDelay * mult * (0.85 + Math.random() * 0.3);
+            } else if (e.peekPhase === 'COVER' && e.peekTimer <= 0 && e.stamina >= 28) {
+              e.peekPhase = 'PEEK';
+              const mult = teammateNeedsCover ? 1.15 : 1.0;
+              e.peekTimer = tune.peekHold * mult * (0.85 + Math.random() * 0.3);
+              if (!canSee) e.pieStep = Math.min(4, e.pieStep + 1);
+            }
+          } else {
+            // Uncontested: stay out on the corner, never duck back, and step-pause-confirm each pie slice
+            if (e.peekPhase !== 'PEEK') {
+              e.peekPhase = 'PEEK';
+              e.pieTimer = 0.32;
+            }
+            if (!canSee && e.setInCover) {
+              e.pieTimer -= dt;
+              if (e.pieTimer <= 0) {
+                e.pieStep = Math.min(5, e.pieStep + 1);
+                e.pieTimer = 0.35;
+              }
+            }
+          }
+
+          const tx = canSee ? player.x + player.vx * 0.18 : e.belief.x;
+          const ty = canSee ? player.y + player.vy * 0.18 : e.belief.y;
+          const predictedPeek = !canSee ? predictPlayerPeekPoint(e, e.belief.x, e.belief.y) : null;
+          e.predictedPeek = predictedPeek;
+          const aimX = canSee ? tx : (predictedPeek ? predictedPeek.x : tx);
+          const aimY = canSee ? ty : (predictedPeek ? predictedPeek.y : ty);
+
+          // Reach committedCover once (latch atCommittedObs=true), then stay on its corner/pie-arc without snapping back
+          let desiredPos = e.committedCover;
+          if (e.committedCover && Math.hypot(e.x - e.committedCover.x, e.y - e.committedCover.y) <= 44) {
+            e.atCommittedObs = true;
+          }
+          if (e.peekPhase === 'PEEK' && e.committedCover && e.atCommittedObs) {
+            const singleWall = countCoverLayersBetween(e.committedCover.x, e.committedCover.y, e.belief.x, e.belief.y) === 1;
+            if (singleWall && hasRecentVisual) {
+              // EXPECTED SIGHTING during CQB Pieing: freeze at the exact standoff spot where we spotted the player!
+              // Never snap back 60px to the wall corner just because canSee turned true.
+              if (!e.pieEngagedPos) e.pieEngagedPos = { x: e.x, y: e.y, obsId: e.committedCover.obsId, distantPie: true };
+              e.heldPeek = e.pieEngagedPos;
+              desiredPos = e.pieEngagedPos;
+            } else {
+              if (singleWall) {
+                e.intent = { type: 'PIE_CLEAR', startedAt: e.intent.startedAt, minCommitSec: 0.9, expectSighting: true };
+              }
+              const peekSpot = pickAngleOnObstacle(e, e.committedCover.obsId, aimX, aimY, e.pieStep, singleWall);
+              if (peekSpot) {
+                e.heldPeek = peekSpot;
+                desiredPos = peekSpot;
+              }
+            }
+          } else {
+            e.heldPeek = null;
+          }
+          e.coverTarget = desiredPos;
+
+          const blockedNow = raycastObstacles(e.x, e.y, tx, ty).hit;
+          if (e.coverTarget && Math.hypot(e.x - e.coverTarget.x, e.y - e.coverTarget.y) > 12) {
+            e.setInCover = false;
+            moveWithAvoidance(e, e.coverTarget.x, e.coverTarget.y, e.cfg.speed * 0.95, dt);
+          } else if (!e.committedCover && !hasNearbyCover(e.x, e.y, 58) && !blockedNow) {
+            e.openStrafeTimer -= dt;
+            if (e.openStrafeTimer <= 0) {
+              e.openStrafeSign *= -1;
+              e.openStrafeTimer = 1.2 + Math.random() * 0.6;
+            }
+            const toThreat = Math.atan2(ty - e.y, tx - e.x);
+            const strafeAng = toThreat + Math.PI * 0.5 * e.openStrafeSign;
+            const goalX = clamp(e.x + Math.cos(strafeAng) * 54, WALL + 24, W - WALL - 24);
+            const goalY = clamp(e.y + Math.sin(strafeAng) * 54, WALL + 24, H - WALL - 24);
+            moveWithAvoidance(e, goalX, goalY, e.cfg.speed * 0.9, dt);
+            e.peekPhase = 'PEEK';
+          } else {
+            e.vx = 0;
+            e.vy = 0;
+            e.setInCover = true;
+          }
+
+          // When slicing the pie around a single dividing corner, lock muzzle to the newly exposed edge past pivot P
+          const hasPieEdge = !canSee && e.heldPeek && e.heldPeek.distantPie;
+          const lookX = hasPieEdge ? e.heldPeek.pieAimX : aimX;
+          const lookY = hasPieEdge ? e.heldPeek.pieAimY : aimY;
+          const baseAim = Math.atan2(lookY - e.y, lookX - e.x);
+          const pieSweep = (!canSee && !hasPieEdge && e.peekPhase === 'PEEK') ? Math.sin(e.pieStep * 1.25) * 0.45 : 0;
+          e.aimAngle = lerpAngle(e.aimAngle, baseAim + pieSweep, Math.min(1, dt * 12));
+          if (e.peekPhase === 'PEEK') {
+            if (canSee) {
+              tryFireSoldier(e, tx, ty, teammateNeedsCover ? 0.12 : 0.08, false);
+            } else if (teammateNeedsCover && e.mag >= 3 && predictedPeek) {
+              // Suppress ONLY the predicted cover corner where the player is likely to peek out
+              tryFireSoldier(e, predictedPeek.x, predictedPeek.y, 0.14, true);
+            }
+          }
+        }
+      }
+
+      function updateBullets(dt) {
+        for (let i = bullets.length - 1; i >= 0; i--) {
+          const b = bullets[i];
+          const nx = b.x + b.vx * dt;
+          const ny = b.y + b.vy * dt;
+          b.life -= dt;
+          if (b.life <= 0 || nx < 0 || nx > W || ny < 0 || ny > H || raycastObstacles(b.x, b.y, nx, ny).hit) {
+            bullets.splice(i, 1);
+            continue;
+          }
+          b.x = nx;
+          b.y = ny;
+
+          if (b.owner === 'player') {
+            let hit = false;
+            for (const e of squad) {
+              if (!e.alive) continue;
+              const d = Math.hypot(b.x - e.x, b.y - e.y);
+              if (d < 46 && !b.suppressedSet.has(e.id)) {
+                b.suppressedSet.add(e.id);
+                e.lastThreatFireTime = simTime;
+                e.suppression = Math.min(1, e.suppression + 0.12);
+                e.belief = { x: player.x, y: player.y, time: simTime, source: 'HEARD', confidence: 0.85 };
+              }
+              if (d <= e.r + b.r) {
+                applySoldierDamage(e, b.damage, Math.atan2(player.y - e.y, player.x - e.x));
+                hit = true;
+                break;
+              }
+            }
+            if (hit) bullets.splice(i, 1);
+          } else if (player.respawnTimer <= 0 && Math.hypot(b.x - player.x, b.y - player.y) <= player.r + b.r) {
+            if (!toggleGodMode.checked) {
+              player.hp -= b.damage;
+              if (player.hp <= 0) {
+                player.hp = 0;
+                player.respawnTimer = 1.4;
+              }
+            }
+            player.hitFlash = 0.12;
+            updateHud();
+            bullets.splice(i, 1);
+          }
+        }
+      }
+
+      // ==== SECTION: Rendering & Main Loop ====
+      function stateColor(state) {
+        if (state === 'OVERWATCH') return palette.danger;
+        if (state === 'ADVANCE') return palette.ok;
+        if (state === 'COVER') return palette.warn;
+        return palette.muted;
+      }
+
+      function signalColor(type) {
+        if (type === 'RADIO') return palette.ok;
+        if (type === 'SHOUT') return palette.warn;
+        return palette.primary;
+      }
+
+      function drawVisionCone(x, y, aimAngle, halfRad, range, color, fillAlpha, strokeAlpha) {
+        const steps = 32;
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        for (let i = 0; i <= steps; i++) {
+          const a = (aimAngle - halfRad) + (halfRad * 2) * (i / steps);
+          const hit = raycastObstacles(x, y, x + Math.cos(a) * range, y + Math.sin(a) * range);
+          ctx.lineTo(hit.x, hit.y);
+        }
+        ctx.closePath();
+        ctx.globalAlpha = fillAlpha;
+        ctx.fillStyle = color;
+        ctx.fill();
+        if (strokeAlpha > 0) {
+          ctx.globalAlpha = strokeAlpha;
+          ctx.strokeStyle = color;
+          ctx.lineWidth = 1;
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      function draw() {
+        const showDebug = toggleDebug.checked;
+        ctx.fillStyle = palette.bg;
+        ctx.fillRect(0, 0, W, H);
+
+        // Grid
+        ctx.strokeStyle = palette.grid;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        for (let x = 38; x < W; x += 38) { ctx.moveTo(x + 0.5, 0); ctx.lineTo(x + 0.5, H); }
+        for (let y = 38; y < H; y += 38) { ctx.moveTo(0, y + 0.5); ctx.lineTo(W, y + 0.5); }
+        ctx.stroke();
+
+        if (showDebug && player.respawnTimer <= 0) {
+          drawVisionCone(player.x, player.y, player.aimAngle, FOV_HALF_RAD, MAP_VISION_RANGE, palette.primary, 0.05, 0.22);
+        }
+
+        // Obstacles
+        for (const o of obstacles) {
+          ctx.fillStyle = o.kind === 'wall' ? palette.wall : palette.cover;
+          ctx.fillRect(o.x, o.y, o.w, o.h);
+          ctx.strokeStyle = palette.edge;
+          ctx.lineWidth = 1;
+          ctx.strokeRect(o.x + 0.5, o.y + 0.5, o.w - 1, o.h - 1);
+        }
+
+        // Visual elimination debug markers (green dot = visually cleared, amber diamond = uncleared suspect)
+        if (showDebug && squadCombat.active && squadCombat.lastPos) {
+          for (let i = 0; i < coverNodes.length; i++) {
+            const n = coverNodes[i];
+            if (Math.hypot(n.x - squadCombat.lastPos.x, n.y - squadCombat.lastPos.y) > 270) continue;
+            const cleared = simTime - spotClearedAt[i] < 7.0;
+            ctx.save();
+            ctx.globalAlpha = cleared ? 0.45 : 0.6;
+            ctx.strokeStyle = cleared ? palette.ok : palette.warn;
+            ctx.lineWidth = 1.2;
+            ctx.beginPath();
+            if (cleared) {
+              ctx.moveTo(n.x - 3, n.y - 3); ctx.lineTo(n.x + 3, n.y + 3);
+              ctx.moveTo(n.x + 3, n.y - 3); ctx.lineTo(n.x - 3, n.y + 3);
+            } else {
+              ctx.moveTo(n.x, n.y - 4); ctx.lineTo(n.x + 4, n.y);
+              ctx.lineTo(n.x, n.y + 4); ctx.lineTo(n.x - 4, n.y);
+              ctx.closePath();
+            }
+            ctx.stroke();
+            ctx.restore();
+          }
+        }
+
+        // Comms waves & links
+        if (showDebug) {
+          for (const s of signals) {
+            ctx.save();
+            ctx.strokeStyle = signalColor(s.type);
+            ctx.globalAlpha = Math.max(0.06, 0.45 * (1 - s.r / s.maxR));
+            ctx.lineWidth = s.type === 'RADIO' ? 2 : 1.4;
+            if (s.type !== 'RADIO') ctx.setLineDash([5, 4]);
+            ctx.beginPath();
+            ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.restore();
+          }
+          for (const l of commLinks) {
+            ctx.save();
+            ctx.strokeStyle = signalColor(l.type);
+            ctx.globalAlpha = Math.max(0, l.alpha);
+            ctx.lineWidth = l.type === 'RADIO' ? 1.8 : 1.2;
+            ctx.setLineDash(l.type === 'RADIO' ? [2, 3] : [4, 4]);
+            ctx.beginPath();
+            ctx.moveTo(l.x1, l.y1);
+            ctx.lineTo(l.x2, l.y2);
+            ctx.stroke();
+            ctx.restore();
+          }
+
+          for (const e of squad) {
+            if (!e.alive) continue;
+            const sc = stateColor(e.state);
+            drawVisionCone(e.x, e.y, e.aimAngle, e.cfg.visionHalf, e.cfg.visionRange, sc, 0.03, 0.16);
+            if (e.belief && !e.losDebug?.canSee) {
+              ctx.save();
+              ctx.strokeStyle = e.belief.source === 'RADIO' ? palette.ok : palette.warn;
+              ctx.globalAlpha = 0.65;
+              ctx.lineWidth = 1.2;
+              ctx.setLineDash([3, 2]);
+              ctx.beginPath();
+              ctx.arc(e.belief.x, e.belief.y, 6, 0, Math.PI * 2);
+              ctx.stroke();
+              ctx.restore();
+            }
+            if (e.heldPeek && e.heldPeek.distantPie) {
+              ctx.save();
+              ctx.strokeStyle = palette.primary;
+              ctx.globalAlpha = 0.45;
+              ctx.lineWidth = 1.1;
+              ctx.setLineDash([3, 3]);
+              const endAng = e.heldPeek.startAng - e.heldPeek.wallSide * (5 * 0.22);
+              ctx.beginPath();
+              ctx.arc(e.heldPeek.pivotX, e.heldPeek.pivotY, e.heldPeek.arcR, e.heldPeek.startAng, endAng, e.heldPeek.wallSide > 0);
+              ctx.stroke();
+              ctx.fillStyle = palette.primary;
+              ctx.beginPath();
+              ctx.arc(e.heldPeek.pivotX, e.heldPeek.pivotY, 2.5, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.restore();
+            }
+            if (e.predictedPeek) {
+              ctx.save();
+              ctx.strokeStyle = palette.warn;
+              ctx.globalAlpha = 0.7;
+              ctx.lineWidth = 1.1;
+              ctx.setLineDash([3, 3]);
+              ctx.beginPath();
+              ctx.moveTo(e.x, e.y);
+              ctx.lineTo(e.predictedPeek.x, e.predictedPeek.y);
+              ctx.stroke();
+              ctx.setLineDash([]);
+              ctx.beginPath();
+              ctx.arc(e.predictedPeek.x, e.predictedPeek.y, 4.5, 0, Math.PI * 2);
+              ctx.stroke();
+              ctx.restore();
+            }
+            if (e.path && e.path.length) {
+              ctx.save();
+              ctx.strokeStyle = sc;
+              ctx.globalAlpha = 0.5;
+              ctx.lineWidth = 1.25;
+              ctx.setLineDash([4, 3]);
+              ctx.beginPath();
+              ctx.moveTo(e.x, e.y);
+              for (const wp of e.path) ctx.lineTo(wp.x, wp.y);
+              ctx.stroke();
+              ctx.fillStyle = sc;
+              const end = e.path[e.path.length - 1];
+              ctx.beginPath();
+              ctx.arc(end.x, end.y, 3, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.restore();
+            }
+          }
+        }
+
+        // Squad soldiers
+        for (const e of squad) {
+          if (!e.alive) continue;
+          const sc = stateColor(e.state);
+
+          if (e.suppression > 0.25) {
+            ctx.save();
+            ctx.strokeStyle = palette.warn;
+            ctx.globalAlpha = Math.min(0.85, e.suppression);
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(e.x, e.y, e.r + 4, 0, Math.PI * 2 * e.suppression);
+            ctx.stroke();
+            ctx.restore();
+          }
+
+          ctx.fillStyle = e.hitFlash > 0 ? palette.fg : sc;
+          ctx.beginPath();
+          ctx.arc(e.x, e.y, e.r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = e.role === 'CPT' ? palette.ok : palette.fg;
+          ctx.lineWidth = e.role === 'CPT' ? 2.2 : 1.25;
+          ctx.stroke();
+
+          ctx.strokeStyle = palette.fg;
+          ctx.lineWidth = e.role === 'HVY' ? 4 : 2.8;
+          ctx.beginPath();
+          ctx.moveTo(e.x, e.y);
+          ctx.lineTo(e.x + Math.cos(e.aimAngle) * (e.r + (e.role === 'HVY' ? 9 : 6)), e.y + Math.sin(e.aimAngle) * (e.r + (e.role === 'HVY' ? 9 : 6)));
+          ctx.stroke();
+
+          // HP bar & stamina pacing bar
+          const bw = 24;
+          ctx.fillStyle = palette.edge;
+          ctx.fillRect(e.x - bw * 0.5, e.y - e.r - 10, bw, 3);
+          ctx.fillStyle = sc;
+          ctx.fillRect(e.x - bw * 0.5, e.y - e.r - 10, bw * Math.max(0, e.hp / e.maxHp), 3);
+          ctx.fillStyle = palette.edge;
+          ctx.fillRect(e.x - bw * 0.5, e.y - e.r - 6, bw, 2);
+          ctx.fillStyle = e.stamina < 30 ? palette.warn : palette.primary;
+          ctx.fillRect(e.x - bw * 0.5, e.y - e.r - 6, bw * Math.max(0, e.stamina / e.maxStamina), 2);
+
+          // Role label
+          ctx.font = 'bold 10px ui-monospace, SFMono-Regular, Menlo, monospace';
+          ctx.textAlign = 'center';
+          ctx.fillStyle = palette.bg;
+          ctx.fillText(e.cfg.label, e.x, e.y + 3.5);
+
+          // Callout or state badge
+          if (e.sayTimer > 0 && e.sayText) {
+            ctx.font = '12px ui-monospace, SFMono-Regular, Menlo, monospace';
+            const tw = ctx.measureText(e.sayText).width;
+            const bx = clamp(e.x - tw * 0.5 - 4, WALL + 2, W - WALL - tw - 10);
+            const by = Math.max(WALL + 2, e.y - e.r - 27);
+            ctx.fillStyle = palette.bg;
+            ctx.globalAlpha = Math.min(0.95, e.sayTimer);
+            ctx.fillRect(bx, by, tw + 8, 16);
+            ctx.strokeStyle = e.role === 'CPT' ? palette.ok : sc;
+            ctx.lineWidth = 1;
+            ctx.strokeRect(bx + 0.5, by + 0.5, tw + 7, 15);
+            ctx.fillStyle = palette.fg;
+            ctx.textAlign = 'left';
+            ctx.fillText(e.sayText, bx + 4, by + 12);
+            ctx.globalAlpha = 1;
+          } else if (showDebug) {
+            ctx.font = '12px ui-monospace, SFMono-Regular, Menlo, monospace';
+            ctx.textAlign = 'center';
+            ctx.fillStyle = sc;
+            const shortSt = e.reloadTimer > 0 ? 'RLD'
+              : (e.state === 'ADVANCE' ? 'ADV'
+                : (e.state === 'OVERWATCH' ? (e.peekPhase === 'PEEK' ? 'PEEK' : 'OW')
+                  : e.state));
+            ctx.fillText(`${e.team}·${shortSt}`, e.x, e.y - e.r - 12);
+          }
+        }
+
+        // Player
+        if (player.respawnTimer <= 0) {
+          const aimRay = raycastObstacles(
+            player.x, player.y,
+            player.x + Math.cos(player.aimAngle) * 140,
+            player.y + Math.sin(player.aimAngle) * 140
+          );
+          ctx.save();
+          ctx.strokeStyle = palette.primary;
+          ctx.globalAlpha = 0.35;
+          ctx.setLineDash([4, 4]);
+          ctx.beginPath();
+          ctx.moveTo(player.x, player.y);
+          ctx.lineTo(aimRay.x, aimRay.y);
+          ctx.stroke();
+          ctx.restore();
+
+          ctx.fillStyle = player.hitFlash > 0 ? palette.danger : palette.primary;
+          ctx.beginPath();
+          ctx.arc(player.x, player.y, player.r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = palette.fg;
+          ctx.lineWidth = 1.25;
+          ctx.stroke();
+
+          ctx.strokeStyle = palette.fg;
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.moveTo(player.x, player.y);
+          ctx.lineTo(player.x + Math.cos(player.aimAngle) * (player.r + 8), player.y + Math.sin(player.aimAngle) * (player.r + 8));
+          ctx.stroke();
+        } else {
+          ctx.font = '14px ui-monospace, SFMono-Regular, Menlo, monospace';
+          ctx.textAlign = 'center';
+          ctx.fillStyle = palette.muted;
+          ctx.fillText('RESPAWNING...', W / 2, H / 2);
+        }
+
+        // Bullets
+        for (const b of bullets) {
+          ctx.fillStyle = b.owner === 'player' ? palette.primary : palette.danger;
+          ctx.beginPath();
+          ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Reticle
+        if (mouse.active) {
+          ctx.save();
+          ctx.strokeStyle = palette.primary;
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.arc(mouse.x, mouse.y, 7, 0, Math.PI * 2);
+          ctx.moveTo(mouse.x - 11, mouse.y); ctx.lineTo(mouse.x - 4, mouse.y);
+          ctx.moveTo(mouse.x + 4, mouse.y); ctx.lineTo(mouse.x + 11, mouse.y);
+          ctx.moveTo(mouse.x, mouse.y - 11); ctx.lineTo(mouse.x, mouse.y - 4);
+          ctx.moveTo(mouse.x, mouse.y + 4); ctx.lineTo(mouse.x, mouse.y + 11);
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+
+      function tick(now) {
+        const dt = Math.min(0.033, (now - lastTime) / 1000 || 0.016);
+        lastTime = now;
+        if (!togglePause.checked) {
+          simTime += dt;
+          updatePlayer(dt);
+          updateSquadCombatTimeout();
+          for (const e of squad) updateSoldier(e, dt);
+          resolveSoldierCollisions();
+          updateVisualElimination();
+          updateSignals(dt);
+          updateBoundingOverwatch();
+          updateBullets(dt);
+          updateHud();
+        }
+        draw();
+        requestAnimationFrame(tick);
+      }
+
+      toggleGodMode.addEventListener('change', () => {
+        if (toggleGodMode.checked) {
+          player.hp = player.maxHp;
+          player.respawnTimer = 0;
+          updateHud();
+        }
+      });
+
+      btnReset.addEventListener('click', () => {
+        togglePause.checked = false;
+        reset();
+      });
+
+      reset();
+      lastTime = performance.now();
+      requestAnimationFrame(tick);
+    })();
+  </script>
+</body>
+</html>

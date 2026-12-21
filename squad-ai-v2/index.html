@@ -1,0 +1,1274 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Squad AI 2D 验收台 · 同步 3D 靶场与高低掩体</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --fg: #f1f5f9;
+      --muted: #94a3b8;
+      --card: #111827;
+      --card-2: #0f172a;
+      --border: #334155;
+      --primary: #3b82f6;
+      --cyan: #38bdf8;
+      --error: #ef4444;
+      --warn: #f59e0b;
+      --ok: #22c55e;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; height: 100%;
+      background: var(--bg); color: var(--fg);
+      font-family: "Segoe UI", system-ui, -apple-system, "Microsoft YaHei", sans-serif;
+      font-size: 12px;
+    }
+    body { display: flex; flex-direction: column; overflow: hidden; user-select: none; }
+
+    /* Top bar */
+    #topbar {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 6px 10px; padding: 6px 10px;
+      background: #0d1526; border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    .bar-group { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+    .title { font-weight: 700; color: var(--fg); white-space: nowrap; }
+    .hint { color: var(--muted); font-size: 11px; white-space: nowrap; }
+    label.chk { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); cursor: pointer; white-space: nowrap; }
+    label.chk input { accent-color: var(--primary); margin: 0; cursor: pointer; }
+    label.chk.crouch-on { color: var(--cyan); font-weight: 700; }
+    .btn {
+      appearance: none; padding: 3px 8px; border-radius: 4px;
+      border: 1px solid var(--border); background: var(--card); color: var(--fg);
+      font: inherit; font-size: 11px; cursor: pointer; white-space: nowrap;
+    }
+    .btn:hover { border-color: #64748b; }
+    .btn.active { background: var(--primary); border-color: var(--primary); color: #fff; }
+    .btn.amber { border-color: rgba(245, 158, 11, 0.55); background: rgba(245, 158, 11, 0.14); color: #fcd34d; }
+    .btn.amber:hover { background: rgba(245, 158, 11, 0.24); }
+    #speedGroup { display: inline-flex; gap: 2px; font-family: ui-monospace, monospace; }
+    #hudStats { font-family: ui-monospace, monospace; color: var(--muted); font-size: 11px; white-space: nowrap; }
+
+    /* Main workspace */
+    #main {
+      flex: 1; min-height: 0; display: flex; gap: 8px; padding: 8px; overflow: hidden;
+    }
+    #arenaWrap {
+      flex: 0 0 auto; display: flex; flex-direction: column; min-height: 0;
+      border: 1px solid var(--border); border-radius: 6px; background: var(--card);
+      overflow: hidden; position: relative;
+    }
+    #canvasBox {
+      flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center;
+      background: #080d18; padding: 4px; position: relative; overflow: hidden;
+    }
+    #game {
+      display: block; height: 100%; width: auto; max-width: 100%;
+      cursor: crosshair; border-radius: 2px;
+    }
+
+    /* Storyboard bar */
+    #storyboardBar {
+      display: none; flex-wrap: wrap; align-items: center; gap: 6px;
+      padding: 5px 8px; border-top: 1px solid rgba(245, 158, 11, 0.4);
+      background: rgba(69, 26, 3, 0.42); font-size: 11px; color: #fef3c7;
+    }
+    #storyboardBar.show { display: flex; }
+    #storyboardBar select, #storyboardBar input[type="text"] {
+      background: var(--card); color: var(--fg); border: 1px solid var(--border);
+      border-radius: 3px; padding: 2px 5px; font: inherit;
+    }
+    #sbNote { width: 120px; }
+    #sbStatus { color: #fcd34d; font-family: ui-monospace, monospace; }
+
+    /* Legend bar */
+    #legend {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 4px 9px;
+      padding: 5px 8px; border-top: 1px solid var(--border);
+      background: var(--card); font-size: 10.5px; color: var(--muted);
+      max-width: 560px;
+    }
+    .lg-item { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
+    .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; }
+    .sw-high {
+      display: inline-block; width: 14px; height: 10px; border-radius: 1px;
+      background: #1c2738; border: 1.5px solid #94a3b8;
+    }
+    .sw-low {
+      display: inline-block; width: 14px; height: 10px; border-radius: 1px;
+      background-color: #2e445c;
+      background-image: radial-gradient(rgba(165, 216, 255, 0.72) 1px, transparent 1px);
+      background-size: 4px 4px;
+      border: 1px dashed #38bdf8;
+    }
+    .sw-crouch {
+      display: inline-block; width: 10px; height: 10px; border-radius: 50%;
+      border: 1.5px dashed #38bdf8; background: rgba(56, 189, 248, 0.2);
+    }
+
+    /* Tune panel */
+    #tunePanel {
+      display: none; position: absolute; top: 8px; right: 8px; width: 220px;
+      background: rgba(15, 23, 42, 0.96); border: 1px solid #475569; border-radius: 6px;
+      padding: 10px; z-index: 20; box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+    }
+    #tunePanel.show { display: block; }
+    #tunePanel header {
+      display: flex; justify-content: space-between; align-items: center;
+      padding-bottom: 6px; margin-bottom: 8px; border-bottom: 1px solid var(--border); font-weight: 700;
+    }
+    .tune-row { display: block; margin-bottom: 7px; }
+    .tune-row div { display: flex; justify-content: space-between; font-family: ui-monospace, monospace; font-size: 11px; color: var(--muted); }
+    .tune-row input { width: 100%; accent-color: var(--primary); }
+
+    /* Right thought grid */
+    #thoughtPane {
+      flex: 1; min-width: 280px; min-height: 0; display: flex; flex-direction: column; gap: 6px;
+      overflow-y: auto;
+    }
+    #thoughtGrid {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+      gap: 6px; align-content: start;
+    }
+    .t-card {
+      display: flex; flex-direction: column; min-height: 155px; max-height: 225px;
+      border: 1px solid var(--border); border-radius: 5px; background: var(--card); overflow: hidden;
+    }
+    .t-head {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 4px 7px; background: rgba(0, 0, 0, 0.28); border-bottom: 1px solid var(--border);
+      font-weight: 700; font-size: 11px;
+    }
+    .t-badge { padding: 1px 6px; border-radius: 3px; font-size: 10px; color: #fff; }
+    .t-stance {
+      padding: 1px 5px; border-radius: 3px; font-size: 9.5px; margin-left: 4px;
+      border: 1px solid var(--border); color: var(--muted);
+    }
+    .t-stance.crouch { border-color: #38bdf8; color: #7dd3fc; background: rgba(56, 189, 248, 0.12); }
+    .t-mem {
+      padding: 4px 7px; border-bottom: 1px solid var(--border);
+      font-family: ui-monospace, monospace; font-size: 10px; line-height: 1.4; color: var(--muted);
+    }
+    .t-mem .hot { color: #fb7185; }
+    .t-mem .warm { color: #fcd34d; }
+    .t-mem .cold { color: #7dd3fc; }
+    .t-mem .hi { color: var(--fg); font-weight: 700; }
+    .t-list {
+      flex: 1; overflow-y: auto; padding: 4px 6px; display: flex; flex-direction: column; gap: 3px;
+      font-size: 10px; line-height: 1.35; user-select: text;
+    }
+    .t-entry {
+      background: rgba(0, 0, 0, 0.22); border-left: 2px solid var(--border);
+      padding: 2px 5px; border-radius: 2px;
+    }
+    .t-entry .tm { font-family: ui-monospace, monospace; font-size: 9px; opacity: 0.6; }
+    .t-entry .rs { color: var(--muted); }
+    .t-entry .cc { color: var(--fg); font-weight: 600; }
+
+    /* Help strip under topbar inside right pane */
+    #coverInfo {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px;
+      padding: 5px 8px; border: 1px solid var(--border); border-radius: 5px;
+      background: var(--card-2); font-size: 11px; color: var(--muted);
+    }
+    #coverInfo b { color: var(--fg); }
+
+    @media (max-width: 980px) {
+      body { overflow-y: auto; }
+      #main { flex-direction: column; overflow: visible; }
+      #canvasBox { height: 70vh; }
+      #legend { max-width: none; }
+    }
+  </style>
+</head>
+<body>
+  <div id="topbar">
+    <div class="bar-group">
+      <span class="title">Squad AI 2D 验收台（3D 同源）</span>
+      <span class="hint">WASD · LMB射击 · C/Ctrl蹲伏 · Q烟雾 · E闪光 · Space/P暂停</span>
+      <label class="chk" id="lblCrouch" title="锁定玩家蹲伏（也可按住 C 或 Ctrl 临时下蹲）">
+        <input id="togglePlayerCrouch" type="checkbox" />
+        <span>蹲伏(C)</span>
+      </label>
+      <label class="chk" title="开启：纯外部语音/电台传播">
+        <input id="toggleStrictComms" type="checkbox" checked />
+        <span>Strict Comms</span>
+      </label>
+      <label class="chk" title="极简调试：瞄准射线、目标标签与火组连线">
+        <input id="toggleLiteDebug" type="checkbox" checked />
+        <span>Lite Debug</span>
+      </label>
+      <label class="chk" title="完整调试：双层视野(高度感知)、信号波、切角弧与A*路径">
+        <input id="toggleDebug" type="checkbox" />
+        <span>Full Debug</span>
+      </label>
+      <label class="chk" title="温度场：蓝=低温安全 / 黄橙=暴露或警戒 / 红=直射火线；圆点=高掩体全安全，青圈=仅蹲伏矮掩体，红叉=暴露">
+        <input id="toggleCoverMap" type="checkbox" />
+        <span>Temp Map</span>
+      </label>
+      <label class="chk" title="显示联合视线前沿与漏风出口">
+        <input id="togglePredictPath" type="checkbox" checked />
+        <span>视线前沿</span>
+      </label>
+      <button id="btnStoryboard" type="button" class="btn amber">故事板</button>
+      <label class="chk"><input id="togglePause" type="checkbox" /><span>Pause</span></label>
+      <div id="speedGroup">
+        <button data-speed="0.25" type="button" class="btn">0.25x</button>
+        <button data-speed="0.5" type="button" class="btn">0.5x</button>
+        <button data-speed="1" type="button" class="btn active">1x</button>
+        <button data-speed="2" type="button" class="btn">2x</button>
+        <button data-speed="3" type="button" class="btn">3x</button>
+      </div>
+      <button id="btnStep" type="button" class="btn">Step</button>
+      <label class="chk"><input id="toggleGodMode" type="checkbox" /><span>Inf HP</span></label>
+    </div>
+    <div class="bar-group">
+      <span id="hudStats">HP 100 · 小队 5/5 · 巡逻</span>
+      <button id="btnTune" type="button" class="btn">Tune</button>
+      <button id="btnReset" type="button" class="btn">Reset</button>
+      <a href="../index.html" class="btn" style="text-decoration:none">打开 3D</a>
+    </div>
+  </div>
+
+  <div id="main">
+    <div id="arenaWrap">
+      <div id="canvasBox">
+        <canvas id="game"></canvas>
+      </div>
+
+      <div id="storyboardBar">
+        <span style="font-weight:700;color:#fcd34d">故事板:</span>
+        <select id="sbAgent">
+          <option value="CPT">CPT</option><option value="SCT">SCT</option><option value="RFL-1">RFL-1</option><option value="RFL-2">RFL-2</option><option value="HVY">HVY</option><option value="ALL">整体</option>
+        </select>
+        <select id="sbAction">
+          <option value="应站此架枪">应站此架枪</option>
+          <option value="应蹲此掩体">应蹲此掩体</option>
+          <option value="应退高掩体">应退高掩体</option>
+          <option value="应压制推进">应压制推进</option>
+          <option value="应快速推进">应快速推进</option>
+          <option value="不应站此/暴露">不应站此/暴露</option>
+        </select>
+        <input id="sbNote" type="text" placeholder="补充说明..." />
+        <button id="btnSbUndo" type="button" class="btn">撤销</button>
+        <button id="btnSbClear" type="button" class="btn">清空</button>
+        <button id="btnSbCopy" type="button" class="btn amber">复制故事板给AI</button>
+        <span id="sbStatus"></span>
+      </div>
+
+      <div id="legend">
+        <span class="lg-item"><span class="sw-high"></span>高掩体(2.7–3.2m 阻挡站/蹲)</span>
+        <span class="lg-item"><span class="sw-low"></span>矮掩体(1.48m 点状·站可越射·蹲可遮蔽)</span>
+        <span class="lg-item"><span class="sw-crouch"></span>蹲伏姿态</span>
+        <span class="lg-item"><span class="dot" style="background:#94a3b8"></span>巡逻</span>
+        <span class="lg-item"><span class="dot" style="background:#ef4444"></span>架枪</span>
+        <span class="lg-item"><span class="dot" style="background:#22c55e"></span>快推</span>
+        <span class="lg-item"><span class="dot" style="background:#f97316"></span>压推</span>
+        <span class="lg-item"><span class="dot" style="background:#6366f1"></span>待命</span>
+        <span class="lg-item"><span class="dot" style="background:#eab308"></span>掩体/换弹</span>
+        <span class="lg-item"><span class="dot" style="background:#a855f7"></span>切角</span>
+        <span class="lg-item"><span class="dot" style="background:#38bdf8"></span>致盲</span>
+      </div>
+
+      <div id="tunePanel">
+        <header>
+          <span>Squad AI Tuning</span>
+          <button id="btnCloseTune" type="button" class="btn">✕</button>
+        </header>
+        <label class="tune-row">
+          <div><span>React Delay</span><span id="valReactDelay">0.24s</span></div>
+          <input id="slReactDelay" type="range" min="0.05" max="0.8" step="0.02" value="0.24" />
+        </label>
+        <label class="tune-row">
+          <div><span>Fire Cadence</span><span id="valFireRate">1.1x</span></div>
+          <input id="slFireRate" type="range" min="0.4" max="2.2" step="0.1" value="1.1" />
+        </label>
+        <label class="tune-row">
+          <div><span>Inertia / Lease</span><span id="valLeaseSec">4.0s</span></div>
+          <input id="slLeaseSec" type="range" min="1.5" max="8.0" step="0.5" value="4.0" />
+        </label>
+        <label class="tune-row">
+          <div><span>Aggression</span><span id="valAggression">1.0x</span></div>
+          <input id="slAggression" type="range" min="0.5" max="1.6" step="0.1" value="1.0" />
+        </label>
+      </div>
+    </div>
+
+    <div id="thoughtPane">
+      <div id="coverInfo">
+        <span>场地：<b>48m × 63m</b>（3D <code>arena.js</code> 实况）· 共 <b>22</b> 个掩体（高墙 <b>8</b> / 矮墙 <b>14</b>）</span>
+        <span id="aiPerf">AI 0.00 ms</span>
+      </div>
+      <div id="thoughtGrid"></div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { blocks, bounds, SQUAD_ROSTER } from '../arena.js';
+    import { createSquadBrain } from '../squadBrain.js';
+
+    const canvas = document.getElementById('game');
+    const ctx = canvas.getContext('2d');
+    const togglePlayerCrouch = document.getElementById('togglePlayerCrouch');
+    const lblCrouch = document.getElementById('lblCrouch');
+    const toggleStrictComms = document.getElementById('toggleStrictComms');
+    const toggleLiteDebug = document.getElementById('toggleLiteDebug');
+    const toggleDebug = document.getElementById('toggleDebug');
+    const toggleCoverMap = document.getElementById('toggleCoverMap');
+    const togglePredictPath = document.getElementById('togglePredictPath');
+    const togglePause = document.getElementById('togglePause');
+    const toggleGodMode = document.getElementById('toggleGodMode');
+    const btnStep = document.getElementById('btnStep');
+    const btnTune = document.getElementById('btnTune');
+    const btnCloseTune = document.getElementById('btnCloseTune');
+    const btnReset = document.getElementById('btnReset');
+    const tunePanel = document.getElementById('tunePanel');
+    const hudStats = document.getElementById('hudStats');
+    const aiPerf = document.getElementById('aiPerf');
+    const thoughtGrid = document.getElementById('thoughtGrid');
+    const speedButtons = Array.from(document.querySelectorAll('#speedGroup button[data-speed]'));
+
+    const btnStoryboard = document.getElementById('btnStoryboard');
+    const storyboardBar = document.getElementById('storyboardBar');
+    const sbAgent = document.getElementById('sbAgent');
+    const sbAction = document.getElementById('sbAction');
+    const sbNote = document.getElementById('sbNote');
+    const btnSbUndo = document.getElementById('btnSbUndo');
+    const btnSbClear = document.getElementById('btnSbClear');
+    const btnSbCopy = document.getElementById('btnSbCopy');
+    const sbStatus = document.getElementById('sbStatus');
+
+    const slReactDelay = document.getElementById('slReactDelay');
+    const slFireRate = document.getElementById('slFireRate');
+    const slLeaseSec = document.getElementById('slLeaseSec');
+    const slAggression = document.getElementById('slAggression');
+    const valReactDelay = document.getElementById('valReactDelay');
+    const valFireRate = document.getElementById('valFireRate');
+    const valLeaseSec = document.getElementById('valLeaseSec');
+    const valAggression = document.getElementById('valAggression');
+
+    const spawns = SQUAD_ROSTER.map((r) => ({
+      id: r.id, role: r.role, team: r.team, flankSign: r.flankSign,
+      x: r.x, z: r.z,
+      waypoints: [[r.x, r.z], ...r.way]
+    }));
+
+    // Scale internal brain coordinates to match 3D combat.js (24 px/m)
+    const BRAIN_S = 24;
+    const thoughtCols = new Map();
+    let lastThoughtUiUpdate = -99;
+    let simSpeed = 1.0;
+    let storyboardMode = false;
+    let sbAnnotations = [];
+    let sbDrag = null;
+    let bullets = [];
+    let sparks = [];
+    let aiMsAvg = 0;
+
+    function addThoughtDom(bot, entry) {
+      const col = thoughtCols.get(bot.id);
+      if (!col) return;
+      const div = document.createElement('div');
+      div.className = 't-entry';
+      div.style.borderLeftColor = brain.stateColor(bot.jamTimer > 0 ? 'JAMMED' : bot.task.type);
+      div.innerHTML = `<span class="tm">[${entry.t.toFixed(1)}s]</span> <span class="rs">${entry.reason}</span> <span class="cc">→ ${entry.conclusion}</span>`;
+      col.listEl.appendChild(div);
+      while (col.listEl.children.length > 40) col.listEl.removeChild(col.listEl.firstChild);
+      col.listEl.scrollTop = col.listEl.scrollHeight;
+    }
+
+    const brain = createSquadBrain({
+      blocks,
+      bounds,
+      pxPerM: BRAIN_S,
+      spawns,
+      strictComms: toggleStrictComms.checked,
+      onThink: addThoughtDom,
+      onSoldierFire(e, ang, dmg, suppressive, ax, ay) {
+        const z0 = brain.getSoldierMuzzleH(e);
+        const targetZ = suppressive ? brain.HEIGHTS.PLAYER_STAND_TARGET_H : brain.getPlayerTargetH();
+        const dist = Math.max(20, Math.hypot(ax - e.x, ay - e.y));
+        const spd = e.cfg.bulletSpeed;
+        const flightT = dist / spd;
+        const mx = e.x + Math.cos(ang) * (e.r + 5);
+        const my = e.y + Math.sin(ang) * (e.r + 5);
+        bullets.push({
+          owner: 'enemy',
+          x: mx, y: my, z: z0,
+          vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd,
+          vz: (targetZ - z0) / Math.max(0.05, flightT),
+          damage: dmg, r: 3.2, life: 1.6,
+          suppressedSet: new Set()
+        });
+        return true;
+      }
+    });
+
+    const W = brain.W;
+    const H = brain.H;
+    const WALL = brain.WALL;
+    canvas.width = W;
+    canvas.height = H;
+    // Set CSS aspect cleanly
+    canvas.style.aspectRatio = `${W} / ${H}`;
+
+    const palette = {
+      bg: '#0c1322',
+      grid: 'rgba(148, 163, 184, 0.08)',
+      wall: '#1e293b',
+      highCover: '#1a2638',
+      highEdge: '#94a3b8',
+      lowCover: '#2c435b',
+      lowEdge: '#38bdf8',
+      fg: '#f1f5f9',
+      muted: '#94a3b8',
+      primary: '#3b82f6',
+      danger: '#ef4444',
+      warn: '#f59e0b',
+      ok: '#22c55e'
+    };
+
+    const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
+    const angleDiff = (a, b) => {
+      let d = a - b;
+      while (d > Math.PI) d -= Math.PI * 2;
+      while (d < -Math.PI) d += Math.PI * 2;
+      return d;
+    };
+
+    // Dot-grid stipple pattern for low covers (1.48m waist-high walls)
+    const lowPatCanvas = document.createElement('canvas');
+    lowPatCanvas.width = 10;
+    lowPatCanvas.height = 10;
+    const lpx = lowPatCanvas.getContext('2d');
+    lpx.fillStyle = palette.lowCover;
+    lpx.fillRect(0, 0, 10, 10);
+    lpx.fillStyle = 'rgba(125, 211, 252, 0.55)';
+    lpx.beginPath();
+    lpx.arc(2.5, 2.5, 1.3, 0, Math.PI * 2);
+    lpx.arc(7.5, 7.5, 1.3, 0, Math.PI * 2);
+    lpx.fill();
+    const lowCoverPattern = ctx.createPattern(lowPatCanvas, 'repeat');
+
+    // Static background cache (grid, 3D lane lines, distance lines, high/low covers)
+    const staticBgCanvas = document.createElement('canvas');
+    staticBgCanvas.width = W;
+    staticBgCanvas.height = H;
+    const bgCtx = staticBgCanvas.getContext('2d');
+
+    function renderStaticBg() {
+      bgCtx.fillStyle = palette.bg;
+      bgCtx.fillRect(0, 0, W, H);
+
+      // 2m world grid
+      bgCtx.strokeStyle = palette.grid;
+      bgCtx.lineWidth = 1;
+      bgCtx.beginPath();
+      for (let wx = bounds.left; wx <= bounds.right; wx += 2) {
+        const px = brain.toPx(wx, bounds.back).x;
+        bgCtx.moveTo(px + 0.5, WALL);
+        bgCtx.lineTo(px + 0.5, H - WALL);
+      }
+      for (let wz = bounds.back; wz <= bounds.front; wz += 2) {
+        const py = brain.toPx(bounds.left, wz).y;
+        bgCtx.moveTo(WALL, py + 0.5);
+        bgCtx.lineTo(W - WALL, py + 0.5);
+      }
+      bgCtx.stroke();
+
+      // 3D lane stripes (x = ±16m)
+      for (const lx of [-16, 16]) {
+        const px = brain.toPx(lx, 0).x;
+        bgCtx.strokeStyle = lx < 0 ? 'rgba(177, 118, 56, 0.6)' : 'rgba(56, 140, 150, 0.6)';
+        bgCtx.lineWidth = 2;
+        bgCtx.beginPath();
+        bgCtx.moveTo(px, WALL);
+        bgCtx.lineTo(px, H - WALL);
+        bgCtx.stroke();
+      }
+
+      // 3D distance markers (10m, 20m, 30m, 40m)
+      bgCtx.font = 'bold 13px ui-monospace, monospace';
+      bgCtx.textBaseline = 'bottom';
+      for (const dist of [10, 20, 30, 40]) {
+        const py = brain.toPx(0, -dist).y;
+        bgCtx.strokeStyle = 'rgba(63, 126, 166, 0.48)';
+        bgCtx.lineWidth = 1.5;
+        bgCtx.beginPath();
+        bgCtx.moveTo(WALL, py);
+        bgCtx.lineTo(W - WALL, py);
+        bgCtx.stroke();
+        bgCtx.fillStyle = 'rgba(170, 215, 245, 0.72)';
+        bgCtx.textAlign = 'left';
+        bgCtx.fillText(`${dist}m`, WALL + 6, py - 3);
+      }
+
+      // Obstacles: walls, high covers (solid), low covers (dotted stipple + dashed cyan border)
+      for (const o of brain.obstacles) {
+        if (o.kind === 'wall') {
+          bgCtx.fillStyle = palette.wall;
+          bgCtx.fillRect(o.x, o.y, o.w, o.h);
+          continue;
+        }
+        if (o.isHigh) {
+          bgCtx.fillStyle = palette.highCover;
+          bgCtx.fillRect(o.x, o.y, o.w, o.h);
+          // Subtle inner diagonal hatch for solid mass feel
+          bgCtx.save();
+          bgCtx.strokeStyle = 'rgba(148, 163, 184, 0.14)';
+          bgCtx.lineWidth = 2;
+          bgCtx.beginPath();
+          bgCtx.rect(o.x, o.y, o.w, o.h);
+          bgCtx.clip();
+          for (let d = -o.h; d < o.w + o.h; d += 12) {
+            bgCtx.moveTo(o.x + d, o.y);
+            bgCtx.lineTo(o.x + d - o.h, o.y + o.h);
+          }
+          bgCtx.stroke();
+          bgCtx.restore();
+          bgCtx.strokeStyle = palette.highEdge;
+          bgCtx.lineWidth = 2;
+          bgCtx.strokeRect(o.x + 1, o.y + 1, o.w - 2, o.h - 2);
+          bgCtx.font = 'bold 12px ui-monospace, monospace';
+          bgCtx.textAlign = 'center';
+          bgCtx.textBaseline = 'middle';
+          bgCtx.fillStyle = 'rgba(226, 232, 240, 0.9)';
+          bgCtx.fillText(`高 ${o.height.toFixed(1)}m`, o.x + o.w * 0.5, o.y + o.h * 0.5);
+        } else {
+          bgCtx.fillStyle = lowCoverPattern || palette.lowCover;
+          bgCtx.fillRect(o.x, o.y, o.w, o.h);
+          bgCtx.save();
+          bgCtx.strokeStyle = palette.lowEdge;
+          bgCtx.lineWidth = 2;
+          bgCtx.setLineDash([6, 4]);
+          bgCtx.strokeRect(o.x + 1, o.y + 1, o.w - 2, o.h - 2);
+          bgCtx.restore();
+          bgCtx.font = 'bold 11px ui-monospace, monospace';
+          bgCtx.textAlign = 'center';
+          bgCtx.textBaseline = 'middle';
+          bgCtx.fillStyle = 'rgba(186, 230, 253, 0.95)';
+          bgCtx.fillText(`矮 ${o.height.toFixed(2)}`, o.x + o.w * 0.5, o.y + o.h * 0.5);
+        }
+      }
+    }
+    renderStaticBg();
+
+    // Offscreen Temp Map cache
+    const tempMapCanvas = document.createElement('canvas');
+    tempMapCanvas.width = W;
+    tempMapCanvas.height = H;
+    const tempMapCtx = tempMapCanvas.getContext('2d');
+    const TEMP_BUCKETS = 16;
+    const TEMP_COLORS = Array.from({ length: TEMP_BUCKETS }, (_, b) => {
+      const T = (b + 0.5) / TEMP_BUCKETS;
+      if (T < 0.18) return `rgba(14, 165, 233, ${((0.18 - T) * 0.9 + 0.08).toFixed(2)})`;
+      if (T < 0.42) return `rgba(234, 179, 8, ${(0.14 + (T - 0.18) * 0.45).toFixed(2)})`;
+      if (T < 0.70) return `rgba(249, 115, 22, ${(0.24 + (T - 0.42) * 0.45).toFixed(2)})`;
+      return `rgba(239, 68, 68, ${(0.32 + (T - 0.70) * 0.55).toFixed(2)})`;
+    });
+    const _buckets = Array.from({ length: TEMP_BUCKETS }, () => []);
+    let lastTempRender = -99, lastTempPX = -999, lastTempPY = -999;
+
+    function renderTempMap(tx, ty, frontiers) {
+      tempMapCtx.clearRect(0, 0, W, H);
+      for (let b = 0; b < TEMP_BUCKETS; b++) _buckets[b].length = 0;
+      const nc = brain.NAV_CELL, cols = brain.NAV_COLS, rows = brain.NAV_ROWS;
+      for (let r = 0; r < rows; r++) {
+        const ro = r * cols;
+        for (let c = 0; c < cols; c++) {
+          const idx = ro + c;
+          if (brain.navBlocked[idx]) continue;
+          const b = Math.min(TEMP_BUCKETS - 1, (brain.tempGrid[idx] * TEMP_BUCKETS) | 0);
+          _buckets[b].push(c * nc + 0.5, r * nc + 0.5);
+        }
+      }
+      for (let b = 0; b < TEMP_BUCKETS; b++) {
+        const arr = _buckets[b];
+        if (!arr.length) continue;
+        tempMapCtx.fillStyle = TEMP_COLORS[b];
+        tempMapCtx.beginPath();
+        for (let i = 0; i < arr.length; i += 2) tempMapCtx.rect(arr[i], arr[i + 1], nc - 1, nc - 1);
+        tempMapCtx.fill();
+      }
+      // Cover node safety: solid green = high safe, cyan ring = low crouch-only safe, red X = exposed
+      for (let i = 0; i < brain.coverNodes.length; i++) {
+        const n = brain.coverNodes[i];
+        const cSaf = brain.getCoverNodeSafety(i, tx, ty, frontiers, 'crouch');
+        if (cSaf === 0) {
+          tempMapCtx.strokeStyle = 'rgba(239,68,68,0.55)';
+          tempMapCtx.lineWidth = 1.4;
+          tempMapCtx.beginPath();
+          tempMapCtx.moveTo(n.x - 3.5, n.y - 3.5); tempMapCtx.lineTo(n.x + 3.5, n.y + 3.5);
+          tempMapCtx.moveTo(n.x + 3.5, n.y - 3.5); tempMapCtx.lineTo(n.x - 3.5, n.y + 3.5);
+          tempMapCtx.stroke();
+        } else if (n.isHigh) {
+          tempMapCtx.fillStyle = cSaf === 2 ? 'rgba(34,197,94,0.92)' : 'rgba(250,204,21,0.85)';
+          tempMapCtx.beginPath();
+          tempMapCtx.arc(n.x, n.y, 4, 0, Math.PI * 2);
+          tempMapCtx.fill();
+        } else {
+          tempMapCtx.strokeStyle = cSaf === 2 ? 'rgba(56,189,248,0.95)' : 'rgba(250,204,21,0.85)';
+          tempMapCtx.lineWidth = 2;
+          tempMapCtx.beginPath();
+          tempMapCtx.arc(n.x, n.y, 3.8, 0, Math.PI * 2);
+          tempMapCtx.stroke();
+        }
+      }
+      brain.tempMapDirty = false;
+    }
+
+    // Input state
+    const keys = new Set();
+    const mouse = { x: W * 0.5, y: H * 0.5, down: false, active: false };
+
+    function toCanvasPos(e) {
+      const r = canvas.getBoundingClientRect();
+      return {
+        x: ((e.clientX - r.left) / Math.max(1, r.width)) * W,
+        y: ((e.clientY - r.top) / Math.max(1, r.height)) * H
+      };
+    }
+
+    window.addEventListener('keydown', (e) => {
+      if (e.target.closest('input, textarea, select')) return;
+      const k = e.key.toLowerCase();
+      keys.add(k);
+      if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k)) e.preventDefault();
+      if (k === ' ' || k === 'p') togglePause.checked = !togglePause.checked;
+      if (k === 'q') throwSmoke();
+      if (k === 'e') throwFlash();
+    });
+    window.addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()));
+    window.addEventListener('blur', () => { keys.clear(); mouse.down = false; });
+
+    canvas.addEventListener('mousemove', (e) => {
+      const p = toCanvasPos(e);
+      mouse.x = p.x; mouse.y = p.y; mouse.active = true;
+      if (storyboardMode && sbDrag) { sbDrag.aimX = p.x; sbDrag.aimY = p.y; draw(); }
+    });
+    canvas.addEventListener('mouseleave', () => { mouse.active = false; mouse.down = false; });
+    canvas.addEventListener('mousedown', (e) => {
+      if (e.button !== 0) return;
+      const p = toCanvasPos(e);
+      mouse.x = p.x; mouse.y = p.y; mouse.active = true;
+      if (storyboardMode) {
+        sbDrag = { x: p.x, y: p.y, aimX: p.x, aimY: p.y };
+        draw();
+      } else {
+        mouse.down = true;
+      }
+    });
+    window.addEventListener('mouseup', () => {
+      mouse.down = false;
+      if (storyboardMode && sbDrag) {
+        const d = sbDrag; sbDrag = null;
+        const hasAim = Math.hypot(d.aimX - d.x, d.aimY - d.y) > 12;
+        sbAnnotations.push({
+          id: sbAnnotations.length + 1,
+          agent: sbAgent.value,
+          action: sbAction.value,
+          note: sbNote.value.trim(),
+          x: Math.round(d.x), y: Math.round(d.y),
+          aimX: hasAim ? Math.round(d.aimX) : null,
+          aimY: hasAim ? Math.round(d.aimY) : null
+        });
+        sbStatus.textContent = `已标 ${sbAnnotations.length} 条`;
+        draw();
+      }
+    });
+
+    function syncTune() {
+      brain.tune.reactDelay = Number(slReactDelay.value);
+      brain.tune.fireRate = Number(slFireRate.value);
+      brain.tune.leaseSec = Number(slLeaseSec.value);
+      brain.tune.aggression = Number(slAggression.value);
+      valReactDelay.textContent = `${brain.tune.reactDelay.toFixed(2)}s`;
+      valFireRate.textContent = `${brain.tune.fireRate.toFixed(1)}x`;
+      valLeaseSec.textContent = `${brain.tune.leaseSec.toFixed(1)}s`;
+      valAggression.textContent = `${brain.tune.aggression.toFixed(1)}x`;
+    }
+    [slReactDelay, slFireRate, slLeaseSec, slAggression].forEach((el) => el.addEventListener('input', syncTune));
+    syncTune();
+    btnTune.addEventListener('click', () => tunePanel.classList.toggle('show'));
+    btnCloseTune.addEventListener('click', () => tunePanel.classList.remove('show'));
+    toggleStrictComms.addEventListener('change', () => brain.setStrictComms(toggleStrictComms.checked));
+
+    speedButtons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        simSpeed = Number(btn.dataset.speed);
+        for (const b of speedButtons) b.classList.toggle('active', Number(b.dataset.speed) === simSpeed);
+      });
+    });
+
+    btnStoryboard.addEventListener('click', () => {
+      storyboardMode = !storyboardMode;
+      storyboardBar.classList.toggle('show', storyboardMode);
+      btnStoryboard.classList.toggle('active', storyboardMode);
+      if (storyboardMode) {
+        togglePause.checked = true;
+        mouse.down = false;
+        sbStatus.textContent = '点击标点或拖拽画箭头';
+      }
+      draw();
+    });
+    btnSbUndo.addEventListener('click', () => { sbAnnotations.pop(); sbStatus.textContent = `已标 ${sbAnnotations.length} 条`; draw(); });
+    btnSbClear.addEventListener('click', () => { sbAnnotations = []; sbStatus.textContent = '已清空'; draw(); });
+    btnSbCopy.addEventListener('click', async () => {
+      const p = brain.player;
+      const snapshot = {
+        simTime: Number(brain.simTime.toFixed(2)),
+        arena: '3D arena.js (48x63m, 22 covers)',
+        player: {
+          ...brain.toWorld(p.x, p.y),
+          stance: p.stance,
+          eyeY: Number(p.eyeY.toFixed(2)),
+          hp: Math.round(p.hp)
+        },
+        squad: brain.squad.map((s) => ({
+          id: s.id, team: s.team, alive: s.alive,
+          task: s.task.type, intent: s.task.intent,
+          stance: s.stance,
+          pos: [Math.round(s.x), Math.round(s.y)],
+          coverObs: s.task.slot ? s.task.slot.obsId : null,
+          peekType: s.task.slot ? (s.task.slot.peekType || 'side') : null,
+          isLowCover: !!(s.task.slot && s.task.slot.isLowCover),
+          stationary: s.stationary,
+          tempDeg: Math.round(brain.sampleTemp(s.x, s.y) * 100),
+          crouchTempDeg: Math.round(brain.sampleCrouchTemp(s.x, s.y) * 100),
+          belief: s.belief ? { src: s.belief.source, pos: [Math.round(s.belief.x), Math.round(s.belief.y)] } : null
+        })),
+        expectedStoryboard: sbAnnotations
+      };
+      const text = '```json\n' + JSON.stringify(snapshot, null, 2) + '\n```';
+      try { await navigator.clipboard.writeText(text); sbStatus.textContent = `已复制 ${sbAnnotations.length} 条标注！`; }
+      catch { prompt('复制故事板快照：', text); }
+    });
+
+    function initThoughtPanels() {
+      thoughtGrid.innerHTML = '';
+      thoughtCols.clear();
+      for (const s of brain.squad) {
+        const card = document.createElement('div');
+        card.className = 't-card';
+        card.innerHTML = `
+          <div class="t-head">
+            <span>${s.id} <span style="color:var(--muted);font-weight:400">(${s.team}组)</span><span class="t-stance" data-stance>站立</span></span>
+            <span class="t-badge" data-badge>巡逻</span>
+          </div>
+          <div class="t-mem" data-mem></div>
+          <div class="t-list" data-list></div>
+        `;
+        thoughtGrid.appendChild(card);
+        thoughtCols.set(s.id, {
+          stanceEl: card.querySelector('[data-stance]'),
+          badgeEl: card.querySelector('[data-badge]'),
+          memEl: card.querySelector('[data-mem]'),
+          listEl: card.querySelector('[data-list]')
+        });
+      }
+      lastThoughtUiUpdate = -99;
+    }
+
+    function updateThoughtUI() {
+      if (brain.simTime - lastThoughtUiUpdate < 0.16) return;
+      lastThoughtUiUpdate = brain.simTime;
+      const srcMap = { SEEN: '目视', HEARD: '听觉', SHOUT: '呼喊', RADIO: '电台', SEARCH: '搜点', ALLY_VISUAL: '见队友' };
+      for (const s of brain.squad) {
+        const col = thoughtCols.get(s.id);
+        if (!col) continue;
+        const tType = s.jamTimer > 0 ? 'JAMMED' : s.task.type;
+        const stText = !s.alive ? '阵亡' : (s.reloadTimer > 0 ? '换弹' : (brain.TASK_LABELS[tType] || tType));
+        col.badgeEl.textContent = stText;
+        col.badgeEl.style.background = !s.alive ? '#475569' : brain.stateColor(tType);
+        const isCrouch = s.stance === 'crouch';
+        col.stanceEl.textContent = isCrouch ? '蹲伏' : '站立';
+        col.stanceEl.classList.toggle('crouch', isCrouch);
+        const sTemp = Math.round(brain.sampleTemp(s.x, s.y) * 100);
+        const cTemp = Math.round(brain.sampleCrouchTemp(s.x, s.y) * 100);
+        const tCls = sTemp >= 60 ? 'hot' : (sTemp >= 28 ? 'warm' : 'cold');
+        const memStr = s.belief ? `${srcMap[s.belief.source] || s.belief.source}(${Math.round(s.belief.x)},${Math.round(s.belief.y)})` : '无记忆';
+        const coverTag = s.task.slot
+          ? `${s.task.slot.isLowCover ? '矮掩体' : '高掩体'}#${s.task.slot.obsId}${s.task.slot.peekType === 'low_over' ? '(越射)' : ''}`
+          : '无掩体';
+        const utilStr = (s.utilitySnapshot && s.utilitySnapshot.length)
+          ? s.utilitySnapshot.slice(0, 2).map((u, idx) => idx === 0 ? `<span class="hi">${u.label}:${Math.round(u.score)}</span>` : `${u.label}:${Math.round(u.score)}`).join(' > ')
+          : '待战';
+        col.memEl.innerHTML =
+          `<div>HP:${Math.max(0, Math.round(s.hp))} 弹:${s.mag}/${s.cfg.magSize} <span class="${tCls}">站温:${sTemp}°</span>/蹲温:${cTemp}°</div>` +
+          `<div>记:${memStr} | ${coverTag}</div>` +
+          `<div>效用:${utilStr}</div>`;
+      }
+    }
+
+    function updateHud() {
+      const p = brain.player;
+      const alive = brain.squad.filter((s) => s.alive).length;
+      const crouchN = brain.squad.filter((s) => s.alive && s.stance === 'crouch').length;
+      const wm = brain.worldModel;
+      const st = brain.squadCombat.active
+        ? `交战 优势:${wm.advantageScore >= 0 ? '+' : ''}${wm.advantageScore.toFixed(2)} 蹲:${crouchN}/${alive}`
+        : `巡逻 蹲:${crouchN}/${alive}`;
+      hudStats.textContent = `HP ${Math.max(0, Math.round(p.hp))} · 玩家:${p.stance === 'crouch' ? '蹲' : '站'} · 小队 ${alive}/${brain.squad.length} · ${st}`;
+      aiPerf.textContent = `AI ${aiMsAvg.toFixed(2)} ms`;
+    }
+
+    function throwSmoke() {
+      const p = brain.player;
+      if (p.respawnTimer > 0 || p.smokeCd > 0) return;
+      p.smokeCd = 1.8;
+      const d = Math.min(260, Math.hypot(mouse.x - p.x, mouse.y - p.y));
+      brain.addSmoke(p.x + Math.cos(p.aimAngle) * d, p.y + Math.sin(p.aimAngle) * d);
+    }
+    function throwFlash() {
+      const p = brain.player;
+      if (p.respawnTimer > 0 || p.flashCd > 0) return;
+      p.flashCd = 2.4;
+      const d = Math.min(280, Math.hypot(mouse.x - p.x, mouse.y - p.y));
+      brain.addFlash(p.x, p.y, p.x + Math.cos(p.aimAngle) * d, p.y + Math.sin(p.aimAngle) * d);
+    }
+
+    function updatePlayerLocal(dt) {
+      const p = brain.player;
+      if (p.respawnTimer > 0) {
+        p.respawnTimer -= dt;
+        if (p.respawnTimer <= 0) {
+          const start = brain.toPx(0, 6);
+          p.x = start.x; p.y = start.y; p.hp = p.maxHp;
+        }
+        return;
+      }
+      const crouching = togglePlayerCrouch.checked || keys.has('c') || keys.has('control');
+      lblCrouch.classList.toggle('crouch-on', crouching);
+      const targetC = crouching ? 1 : 0;
+      p.crouch += (targetC - p.crouch) * (1 - Math.exp(-14 * dt));
+      if (Math.abs(p.crouch - targetC) < 0.005) p.crouch = targetC;
+      p.stance = p.crouch > 0.5 ? 'crouch' : 'stand';
+      p.eyeY = brain.HEIGHTS.PLAYER_STAND_EYE_H + (brain.HEIGHTS.PLAYER_CROUCH_EYE_H - brain.HEIGHTS.PLAYER_STAND_EYE_H) * p.crouch;
+
+      const ix = (keys.has('d') || keys.has('arrowright') ? 1 : 0) - (keys.has('a') || keys.has('arrowleft') ? 1 : 0);
+      const iy = (keys.has('s') || keys.has('arrowdown') ? 1 : 0) - (keys.has('w') || keys.has('arrowup') ? 1 : 0);
+      if (mouse.active) p.aimAngle = Math.atan2(mouse.y - p.y, mouse.x - p.x);
+      const speed = (crouching ? 3.2 : 6.5) * BRAIN_S;
+      if (ix !== 0 || iy !== 0) {
+        const len = Math.hypot(ix, iy);
+        p.vx = (ix / len) * speed;
+        p.vy = (iy / len) * speed;
+      } else {
+        p.vx = 0; p.vy = 0;
+      }
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      brain.resolveCircleObstacles(p);
+      p.fireCd = Math.max(0, p.fireCd - dt);
+      p.smokeCd = Math.max(0, p.smokeCd - dt);
+      p.flashCd = Math.max(0, p.flashCd - dt);
+      p.hitFlash = Math.max(0, p.hitFlash - dt);
+
+      if (mouse.down && p.fireCd <= 0) {
+        const z0 = p.eyeY - 0.08;
+        const spd = 620;
+        const mx = p.x + Math.cos(p.aimAngle) * (p.r + 5);
+        const my = p.y + Math.sin(p.aimAngle) * (p.r + 5);
+        // Aim height gently tracks cursor: if near a crouching soldier aim low, otherwise keep horizontal height
+        let targetZ = z0;
+        for (const s of brain.squad) {
+          if (!s.alive) continue;
+          if (Math.hypot(s.x - mouse.x, s.y - mouse.y) < 34) {
+            targetZ = s.stance === 'crouch' ? 1.05 : 1.45;
+            break;
+          }
+        }
+        const dist = Math.max(20, Math.hypot(mouse.x - mx, mouse.y - my));
+        bullets.push({
+          owner: 'player',
+          x: mx, y: my, z: z0,
+          vx: Math.cos(p.aimAngle) * spd, vy: Math.sin(p.aimAngle) * spd,
+          vz: (targetZ - z0) / Math.max(0.05, dist / spd),
+          damage: 20, r: 3.2, life: 1.8,
+          suppressedSet: new Set()
+        });
+        const end = brain.raycastObstacles3D(mx, my, z0, mx + Math.cos(p.aimAngle) * 900, my + Math.sin(p.aimAngle) * 900, targetZ);
+        const w1 = brain.toWorld(mx, my), w2 = brain.toWorld(end.x, end.y);
+        brain.playerShot(w1.x, w1.z, w2.x, w2.z);
+        p.fireCd = 0.14;
+      }
+    }
+
+    function updateBullets(dt) {
+      const p = brain.player;
+      for (let i = bullets.length - 1; i >= 0; i--) {
+        const b = bullets[i];
+        const nx = b.x + b.vx * dt;
+        const ny = b.y + b.vy * dt;
+        const nz = clamp(b.z + b.vz * dt, 0.2, 5.0);
+        b.life -= dt;
+        const wallHit = brain.raycastObstacles3D(b.x, b.y, b.z, nx, ny, nz);
+        if (b.life <= 0 || nx < 0 || nx > W || ny < 0 || ny > H || wallHit.hit) {
+          if (wallHit.hit) sparks.push({ x: wallHit.x, y: wallHit.y, life: 0.18, color: wallHit.obs?.isHigh ? '#fbbf24' : '#38bdf8' });
+          bullets.splice(i, 1);
+          continue;
+        }
+        b.x = nx; b.y = ny; b.z = nz;
+        if (b.owner === 'player') {
+          brain.depositBulletHeat(b.x, b.y, 0.22);
+          let hit = false;
+          for (const e of brain.squad) {
+            if (!e.alive) continue;
+            const d = Math.hypot(b.x - e.x, b.y - e.y);
+            if (d < 46 && !b.suppressedSet.has(e.id)) {
+              b.suppressedSet.add(e.id);
+              e.suppression = Math.min(1, e.suppression + 0.14);
+            }
+            const topH = e.stance === 'crouch' ? brain.HEIGHTS.CROUCH_HEAD_H : brain.HEIGHTS.STAND_HEAD_H;
+            if (d <= e.r + b.r && b.z <= topH) {
+              brain.applySoldierDamage(e, b.damage, Math.atan2(-b.vy, -b.vx));
+              sparks.push({ x: b.x, y: b.y, life: 0.16, color: '#ef4444' });
+              hit = true; break;
+            }
+          }
+          if (hit) bullets.splice(i, 1);
+        } else if (p.respawnTimer <= 0 && Math.hypot(b.x - p.x, b.y - p.y) <= p.r + b.r) {
+          const pTop = p.stance === 'crouch' ? brain.HEIGHTS.PLAYER_CROUCH_TARGET_H + 0.12 : brain.HEIGHTS.PLAYER_STAND_TARGET_H + 0.15;
+          if (b.z <= pTop) {
+            if (!toggleGodMode.checked) {
+              p.hp -= b.damage;
+              if (p.hp <= 0) { p.hp = 0; p.respawnTimer = 1.4; }
+            }
+            p.hitFlash = 0.12;
+            sparks.push({ x: b.x, y: b.y, life: 0.16, color: '#ef4444' });
+            bullets.splice(i, 1);
+          }
+        }
+      }
+      for (let i = sparks.length - 1; i >= 0; i--) {
+        sparks[i].life -= dt;
+        if (sparks[i].life <= 0) sparks.splice(i, 1);
+      }
+    }
+
+    function computeVisionCone3D(x, y, eyeH, ang, halfRad, range, steps) {
+      const pts = [];
+      const stepAng = (halfRad * 2) / steps;
+      const startAng = ang - halfRad;
+      for (let i = 0; i <= steps; i++) {
+        const a = startAng + stepAng * i;
+        const hit = brain.raycastObstacles3D(x, y, eyeH, x + Math.cos(a) * range, y + Math.sin(a) * range, brain.HEIGHTS.PLAYER_CROUCH_TARGET_H);
+        pts.push(hit.x, hit.y);
+      }
+      return pts;
+    }
+
+    function drawCone(x, y, pts, color, fillA, strokeA) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      for (let i = 0; i < pts.length; i += 2) ctx.lineTo(pts[i], pts[i + 1]);
+      ctx.closePath();
+      ctx.globalAlpha = fillA; ctx.fillStyle = color; ctx.fill();
+      ctx.globalAlpha = strokeA; ctx.strokeStyle = color; ctx.lineWidth = 1; ctx.stroke();
+      ctx.restore();
+    }
+
+    function draw() {
+      const showFull = toggleDebug.checked;
+      const showLite = toggleLiteDebug.checked || showFull;
+      ctx.drawImage(staticBgCanvas, 0, 0);
+
+      const wm = brain.worldModel;
+      const p = brain.player;
+
+      // Combined vision frontiers
+      if (togglePredictPath.checked && wm.belief) {
+        const bx = wm.belief.x, by = wm.belief.y;
+        ctx.save();
+        if (wm.unseenCells.length) {
+          ctx.fillStyle = 'rgba(251, 191, 36, 0.09)';
+          ctx.beginPath();
+          const nc = brain.NAV_CELL;
+          for (const c of wm.unseenCells) ctx.rect(c.x - nc * 0.5 + 1, c.y - nc * 0.5 + 1, nc - 2, nc - 2);
+          ctx.fill();
+        }
+        ctx.strokeStyle = '#fbbf24';
+        ctx.setLineDash([4, 3]);
+        ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.arc(bx, by, 13, 0, Math.PI * 2); ctx.stroke();
+        ctx.setLineDash([]);
+        for (const f of wm.frontiers) {
+          if (f.kind === 'DIRECT') continue;
+          const isLeak = f.kind === 'LEAK';
+          ctx.strokeStyle = isLeak ? '#f43f5e' : '#f97316';
+          ctx.lineWidth = 1.8;
+          ctx.setLineDash([5, 4]);
+          ctx.beginPath();
+          const path = f.path && f.path.length > 1 ? f.path : [{ x: bx, y: by }, { x: f.x, y: f.y }];
+          ctx.moveTo(path[0].x, path[0].y);
+          for (let i = 1; i < path.length; i++) ctx.lineTo(path[i].x, path[i].y);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          const mx = f.aimX ?? f.x, my = f.aimY ?? f.y;
+          ctx.fillStyle = isLeak ? '#e11d48' : '#f97316';
+          ctx.beginPath();
+          ctx.moveTo(mx, my - 6); ctx.lineTo(mx + 6, my); ctx.lineTo(mx, my + 6); ctx.lineTo(mx - 6, my);
+          ctx.closePath(); ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      // Temp map
+      if (toggleCoverMap.checked) {
+        const tx = wm.belief ? wm.belief.x : p.x;
+        const ty = wm.belief ? wm.belief.y : p.y;
+        let frontiers = wm.frontiers;
+        if (!wm.belief) {
+          if (brain.tempMapDirty || Math.hypot(tx - lastTempPX, ty - lastTempPY) > 8 || brain.simTime - lastTempRender >= 0.25) {
+            frontiers = brain.computeCombinedVisionFrontiers(tx, ty).frontiers;
+            brain.computeTemperatureField(tx, ty, frontiers, [], 0.9);
+            lastTempRender = brain.simTime;
+            lastTempPX = tx; lastTempPY = ty;
+          }
+        }
+        if (brain.tempMapDirty) renderTempMap(tx, ty, frontiers);
+        ctx.drawImage(tempMapCanvas, 0, 0);
+      }
+
+      // Full Debug (height-aware vision cones, signals, A* paths)
+      if (showFull) {
+        for (const s of brain.signals) {
+          ctx.save();
+          ctx.strokeStyle = s.type === 'RADIO' ? palette.ok : (s.type === 'SHOUT' ? palette.warn : '#38bdf8');
+          ctx.globalAlpha = Math.max(0.05, 0.42 * (1 - s.r / s.maxR));
+          ctx.lineWidth = 1.4;
+          if (s.type !== 'RADIO') ctx.setLineDash([5, 4]);
+          ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2); ctx.stroke();
+          ctx.restore();
+        }
+        for (const l of brain.commLinks) {
+          ctx.save();
+          ctx.strokeStyle = l.type === 'RADIO' ? palette.ok : palette.warn;
+          ctx.globalAlpha = Math.max(0, l.alpha); ctx.lineWidth = 1.4; ctx.setLineDash([3, 3]);
+          ctx.beginPath(); ctx.moveTo(l.x1, l.y1); ctx.lineTo(l.x2, l.y2); ctx.stroke();
+          ctx.restore();
+        }
+        for (const e of brain.squad) {
+          if (!e.alive || e.jamTimer > 0) continue;
+          const sc = brain.stateColor(e.task.type);
+          const eyeH = brain.getSoldierEyeH(e);
+          const periph = computeVisionCone3D(e.x, e.y, eyeH, e.headAngle, brain.PERIPH_HALF_RAD, brain.PERIPH_RANGE, 20);
+          const focus = computeVisionCone3D(e.x, e.y, eyeH, e.headAngle, brain.FOCUS_HALF_RAD, brain.FOCUS_RANGE, 12);
+          drawCone(e.x, e.y, periph, sc, 0.025, 0.11);
+          drawCone(e.x, e.y, focus, sc, 0.06, 0.24);
+          if (e.path && e.path.length) {
+            ctx.save(); ctx.strokeStyle = sc; ctx.globalAlpha = 0.52; ctx.lineWidth = 1.5; ctx.setLineDash([4, 3]);
+            ctx.beginPath(); ctx.moveTo(e.x, e.y);
+            for (const wp of e.path) ctx.lineTo(wp.x, wp.y);
+            ctx.stroke(); ctx.restore();
+          }
+        }
+      }
+
+      // Lite Debug aim rays & buddy links
+      if (showLite) {
+        for (const e of brain.squad) {
+          if (!e.alive || e.jamTimer > 0 || !e.aimDebug) continue;
+          const sc = brain.stateColor(e.task.type);
+          const ad = e.aimDebug;
+          const ray = brain.raycastObstacles3D(e.x, e.y, brain.getSoldierEyeH(e), ad.x, ad.y, brain.HEIGHTS.PLAYER_STAND_TARGET_H);
+          ctx.save();
+          ctx.strokeStyle = sc;
+          ctx.globalAlpha = ad.kind === 'TGT' ? 0.85 : 0.5;
+          ctx.lineWidth = ad.kind === 'TGT' ? 2 : 1.3;
+          if (ad.kind !== 'TGT') ctx.setLineDash([5, 4]);
+          ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.lineTo(ray.x, ray.y); ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.beginPath(); ctx.arc(ray.x, ray.y, ad.kind === 'TGT' ? 5 : 3.5, 0, Math.PI * 2); ctx.stroke();
+          ctx.restore();
+        }
+        for (const e of brain.squad) {
+          if (!e.alive || e.task.type !== 'STANDBY' || !e.task.partnerId) continue;
+          const partner = brain.squad.find((x) => x.id === e.task.partnerId && x.alive);
+          if (!partner) continue;
+          ctx.save(); ctx.strokeStyle = '#818cf8'; ctx.lineWidth = 1.8; ctx.setLineDash([4, 3]);
+          ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.lineTo(partner.x, partner.y); ctx.stroke();
+          ctx.restore();
+        }
+      }
+
+      // Soldiers (with distinct stand vs crouch visuals)
+      for (const e of brain.squad) {
+        if (!e.alive) continue;
+        const tType = e.jamTimer > 0 ? 'JAMMED' : e.task.type;
+        const sc = brain.stateColor(tType);
+        const isCrouch = e.stance === 'crouch' || e.crouch > 0.5;
+        const rad = isCrouch ? e.r * 0.78 : e.r;
+
+        if (isCrouch) {
+          ctx.save();
+          ctx.strokeStyle = '#38bdf8';
+          ctx.lineWidth = 1.8;
+          ctx.setLineDash([3, 3]);
+          ctx.beginPath(); ctx.arc(e.x, e.y, e.r + 3.5, 0, Math.PI * 2); ctx.stroke();
+          ctx.restore();
+        }
+        if (e.suppression > 0.25) {
+          ctx.save(); ctx.strokeStyle = palette.warn; ctx.globalAlpha = Math.min(0.85, e.suppression); ctx.lineWidth = 2.2;
+          ctx.beginPath(); ctx.arc(e.x, e.y, e.r + 6, 0, Math.PI * 2 * e.suppression); ctx.stroke(); ctx.restore();
+        }
+
+        ctx.fillStyle = e.hitFlash > 0 ? '#fff' : sc;
+        ctx.beginPath(); ctx.arc(e.x, e.y, rad, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = e.role === 'CPT' ? palette.ok : palette.fg;
+        ctx.lineWidth = e.role === 'CPT' ? 2.4 : 1.5; ctx.stroke();
+
+        // Gun barrel
+        ctx.strokeStyle = palette.fg;
+        ctx.lineWidth = e.role === 'HVY' ? 4 : 3;
+        ctx.beginPath();
+        ctx.moveTo(e.x, e.y);
+        ctx.lineTo(e.x + Math.cos(e.aimAngle) * (rad + (isCrouch ? 5 : 9)), e.y + Math.sin(e.aimAngle) * (rad + (isCrouch ? 5 : 9)));
+        ctx.stroke();
+
+        // HP bar
+        const bw = 28;
+        ctx.fillStyle = '#1f2937'; ctx.fillRect(e.x - bw * 0.5, e.y - e.r - 12, bw, 4);
+        ctx.fillStyle = sc; ctx.fillRect(e.x - bw * 0.5, e.y - e.r - 12, bw * Math.max(0, e.hp / e.maxHp), 4);
+
+        // Role label
+        ctx.font = 'bold 10px ui-monospace, monospace';
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#0b1120';
+        ctx.fillText(isCrouch ? '蹲' : e.cfg.label, e.x, e.y + 0.5);
+
+        // Task & stance label
+        const lbl = e.reloadTimer > 0 ? '换弹' : (e.sayTimer > 0 && e.sayText ? e.sayText : (brain.TASK_LABELS[tType] || tType));
+        ctx.font = 'bold 12px "Microsoft YaHei", sans-serif';
+        ctx.fillStyle = isCrouch ? '#7dd3fc' : sc;
+        ctx.textBaseline = 'bottom';
+        ctx.fillText(`${e.id}·${lbl}${isCrouch ? '(蹲)' : ''}`, e.x, e.y - e.r - 14);
+      }
+
+      // Player (with 2.5D height-aware aim ray + stand/crouch visual)
+      if (p.respawnTimer <= 0) {
+        const isPCrouch = p.stance === 'crouch';
+        const pRad = isPCrouch ? p.r * 0.78 : p.r;
+        const aimEnd = brain.raycastObstacles3D(p.x, p.y, p.eyeY, p.x + Math.cos(p.aimAngle) * 320, p.y + Math.sin(p.aimAngle) * 320, p.eyeY);
+        ctx.save();
+        ctx.strokeStyle = isPCrouch ? '#38bdf8' : palette.primary;
+        ctx.globalAlpha = 0.45;
+        ctx.setLineDash([5, 4]);
+        ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(aimEnd.x, aimEnd.y); ctx.stroke();
+        ctx.restore();
+
+        if (isPCrouch) {
+          ctx.save();
+          ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2; ctx.setLineDash([3, 3]);
+          ctx.beginPath(); ctx.arc(p.x, p.y, p.r + 4, 0, Math.PI * 2); ctx.stroke();
+          ctx.restore();
+        }
+        ctx.fillStyle = p.hitFlash > 0 ? palette.danger : palette.primary;
+        ctx.beginPath(); ctx.arc(p.x, p.y, pRad, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = palette.fg; ctx.lineWidth = 1.8; ctx.stroke();
+        ctx.strokeStyle = palette.fg; ctx.lineWidth = 3.2;
+        ctx.beginPath(); ctx.moveTo(p.x, p.y);
+        ctx.lineTo(p.x + Math.cos(p.aimAngle) * (pRad + (isPCrouch ? 6 : 10)), p.y + Math.sin(p.aimAngle) * (pRad + (isPCrouch ? 6 : 10)));
+        ctx.stroke();
+        ctx.font = 'bold 11px "Microsoft YaHei", sans-serif';
+        ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+        ctx.fillStyle = isPCrouch ? '#7dd3fc' : '#bfdbfe';
+        ctx.fillText(isPCrouch ? '玩家(蹲)' : '玩家(站)', p.x, p.y + p.r + 6);
+      }
+
+      // Bullets (show cyan ring when flying OVER low cover!)
+      for (const b of bullets) {
+        ctx.fillStyle = b.owner === 'player' ? (b.z > 1.48 ? '#7dd3fc' : palette.primary) : palette.danger;
+        ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); ctx.fill();
+      }
+      for (const sp of sparks) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, sp.life / 0.18);
+        ctx.strokeStyle = sp.color; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(sp.x, sp.y, 4 + (0.18 - sp.life) * 40, 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+      }
+      for (const s of brain.smokes) {
+        ctx.save();
+        ctx.fillStyle = 'rgba(148,163,184,0.42)';
+        ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = 'rgba(203,213,225,0.6)'; ctx.setLineDash([4, 3]); ctx.lineWidth = 1.5; ctx.stroke();
+        ctx.restore();
+      }
+      for (const f of brain.flashes) {
+        ctx.save();
+        if (!f.detonated) { ctx.fillStyle = '#e0f2fe'; ctx.beginPath(); ctx.arc(f.x, f.y, 5, 0, Math.PI * 2); ctx.fill(); }
+        else {
+          const a = Math.max(0, 1 - f.flashLife / 0.45);
+          ctx.fillStyle = `rgba(224,242,254,${a * 0.45})`; ctx.beginPath(); ctx.arc(f.tx, f.ty, f.r, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = `rgba(56,189,248,${a})`; ctx.lineWidth = 2.2; ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      // Storyboard annotations
+      if (sbAnnotations.length || sbDrag) {
+        const drawPin = (x, y, aimX, aimY, label) => {
+          ctx.save(); ctx.strokeStyle = '#fbbf24'; ctx.fillStyle = 'rgba(251,191,36,0.22)'; ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.arc(x, y, 12, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          if (aimX != null && aimY != null && Math.hypot(aimX - x, aimY - y) > 10) {
+            ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(aimX, aimY); ctx.stroke();
+          }
+          ctx.font = 'bold 12px "Microsoft YaHei", sans-serif';
+          ctx.textAlign = 'center'; ctx.fillStyle = '#fde68a';
+          ctx.fillText(label, x, Math.max(WALL + 14, y - 16));
+          ctx.restore();
+        };
+        for (const a of sbAnnotations) drawPin(a.x, a.y, a.aimX, a.aimY, `#${a.id} ${a.agent}:${a.action}`);
+        if (sbDrag) drawPin(sbDrag.x, sbDrag.y, sbDrag.aimX, sbDrag.aimY, `${sbAgent.value}:${sbAction.value}`);
+      }
+    }
+
+    function resetAll() {
+      bullets = []; sparks = [];
+      brain.reset();
+      initThoughtPanels();
+      lastTempRender = -99;
+      updateThoughtUI();
+      updateHud();
+    }
+
+    function stepSim(dt) {
+      updatePlayerLocal(dt);
+      const t0 = performance.now();
+      brain.step(dt);
+      const ms = performance.now() - t0;
+      aiMsAvg = aiMsAvg === 0 ? ms : aiMsAvg * 0.85 + ms * 0.15;
+      updateBullets(dt);
+      updateThoughtUI();
+      updateHud();
+    }
+
+    btnStep.addEventListener('click', () => { togglePause.checked = true; stepSim(1 / 60); draw(); });
+    btnReset.addEventListener('click', () => { togglePause.checked = false; resetAll(); });
+
+    let lastTime = performance.now();
+    function tick(now) {
+      const rawDt = Math.min(0.033, (now - lastTime) / 1000 || 0.016);
+      lastTime = now;
+      if (!togglePause.checked) {
+        let rem = rawDt * simSpeed;
+        while (rem > 1e-6) {
+          const sub = Math.min(0.02, rem);
+          stepSim(sub);
+          rem -= sub;
+        }
+      }
+      draw();
+      requestAnimationFrame(tick);
+    }
+
+    resetAll();
+    requestAnimationFrame(tick);
+  </script>
+</body>
+</html>

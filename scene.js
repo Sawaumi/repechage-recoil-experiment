@@ -1,4 +1,4 @@
-import { blocks, bounds } from './arena.js';
+import { blocks, bounds, setCoversEnabled } from './arena.js';
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
 
@@ -213,13 +213,17 @@ export function initScene() {
     map.anisotropy=4;
     return new THREE.MeshStandardMaterial({map,roughness:.78});
   }
+  const coverMeshes = [];
+  const combatDecor = [];
   blocks.forEach(({x,z,w,d,h},i)=>{
     const mesh=addWall(w,h,d,x,h/2,z,0x38434e);
+    mesh.userData.isCover = true;
     const lane=x<0?'A':x>0?'C':'B';
     const accent=x<0?'#ffad52':x>0?'#59e2eb':'#dae975';
     const label=lane+' '+String(i+1).padStart(2,'0');
     const side=panel(lane,accent,d,h), front=panel(label,accent,w,h);
     mesh.material=[side,side,mesh.material,mesh.material,front,front];
+    coverMeshes.push(mesh);
   });
   for(const x of [-16,16]){
     const stripe=new THREE.Mesh(new THREE.PlaneGeometry(.11,depth),
@@ -227,6 +231,19 @@ export function initScene() {
     stripe.rotation.x=-Math.PI/2;
     stripe.position.set(x,.004,mid);
     scene.add(stripe);
+    combatDecor.push(stripe);
+  }
+
+  function setArenaCoversEnabled(enabled) {
+    const on = !!enabled;
+    setCoversEnabled(on);
+    for (const m of coverMeshes) {
+      m.visible = on;
+      const idx = collidables.indexOf(m);
+      if (on && idx < 0) collidables.push(m);
+      else if (!on && idx >= 0) collidables.splice(idx, 1);
+    }
+    for (const d of combatDecor) d.visible = on;
   }
 
   // 侧墙灯带（纯发光条，增加纵深）
@@ -286,6 +303,6 @@ export function initScene() {
 
   return {
     scene, collidables, camera, viewmodelRoot, renderer, VIEWMODEL_LAYER, TRACER_LAYER,
-    viewmodelCamera, yawObject, pitchObject, updateViewmodelCamera
+    viewmodelCamera, yawObject, pitchObject, updateViewmodelCamera, setArenaCoversEnabled
   };
 }

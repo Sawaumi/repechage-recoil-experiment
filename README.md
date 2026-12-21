@@ -8,7 +8,7 @@ WebGL 第一人称射击手感 Demo：Source 风格移动、ADS、注入式后�
 
 ## 本地运行
 
-Windows 安装 Python 3 后，双击根目录的 `host-8021.bat`，打开 http://localhost:8021/。原有的 `host.bat` 仍使用 http://localhost:8020/。两个静态服务器都仅限本机访问，关闭对应命令窗口即可停止。浏览器会按端口单独保存调参数据。
+Windows 安装 Python 3 后，双击根目录的 `host-8042.bat`（`http://localhost:8042/`）、`host-8021.bat`（`http://localhost:8021/`）或 `host.bat`（`http://localhost:8020/`）。三个静态服务器都仅限本机访问，关闭对应命令窗口即可停止。浏览器会按端口单独保存调参数据。
 
 也可以在仓库根目录手动运行：
 
@@ -35,10 +35,10 @@ python -m http.server 8020 --bind 127.0.0.1
 - **实时保存**：切换预设或修改任意控件会立即存回当前预设；仅本地开发（`localhost` / `127.0.0.1`）持久化到 `localStorage`，线上 Pages 刷新回出厂值。`Reset Preset` 只重置当前预设。
 - **导入 / 导出**：**Import All Presets** 优先读剪贴板（失败时弹框粘贴）并覆盖六套预设。`localStorage` 按浏览器与端口隔离，跨环境请用导出/导入交接。
 - **写回源码默认值**（推送前）：
-  1. 在实际调参的浏览器标签页点 **Download All Presets**，在下载记录中确认文件名和完成状态。新建的隔离浏览器即使访问同一网址也可能只有出厂值。
-  2. 运行 `node tools/sync-defaults.mjs`（默认读 Downloads 最新导出，找不到时读剪贴板；支持 `--file` / `--downloads` / `--clipboard` / `--stdin` / `--dry-run` / `--check`）。
-  3. 脚本同步更新 `config.js` 的 `DEFAULT_CONFIG` / `FACTORY_PRESETS` 与 `guidelines/defaults.md` §2.1 / §2.3，保留行尾注释且重复运行幂等。
-  4. 推送前用同一个文件执行 `node tools/sync-defaults.mjs --file "<下载文件路径>" --check`，逐项核对六套源码配置与下载内容，确认 `git diff` 后提交。多份下载并存时，写入和检查都显式传入同一个 `--file`。
+  1. **浏览器一键同步**（推荐）：用 `host.bat` / `host-8021.bat` / `host-8042.bat`（底层运行 `tools/dev-server.mjs`）启动本地服务后，在调参面板底部点 **`一键同步到源码默认 (Sync Defaults)`**，会直接通过本地 `POST /api/sync-defaults` 写回 `config.js` 与 `guidelines/defaults.md` 并完成校验（仅 localhost 显示该按钮；若服务不支持写回则自动降级下载 JSON）。
+  2. **双击脚本同步**：下载完 JSON（或复制 Export All Presets）后，直接双击根目录 **`sync-defaults.bat`**（也支持把指定 JSON 文件拖放到该 `.bat` 上），会自动执行同步、`--check` 校验并显示 `git diff --stat`。
+  3. **命令行同步**：运行 `node tools/sync-defaults.mjs`（默认读 Downloads 最新导出，找不到时读剪贴板；支持 `--file` / `--downloads` / `--clipboard` / `--stdin` / `--dry-run` / `--check`）。
+  4. 脚本同步更新 `config.js` 的 `DEFAULT_CONFIG` / `FACTORY_PRESETS` 与 `guidelines/defaults.md` §2.1 / §2.3，保留行尾注释且重复运行幂等；提交前建议核对 `git diff`。
 
 ## 部署与 Git 工作流
 

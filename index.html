@@ -56,7 +56,10 @@
   <div id="debug-approach"></div>
 </div>
 
-<button id="armor-open">B　靶位配装</button>
+<div id="bottom-actions">
+  <button id="mode-toggle" type="button" aria-pressed="false">G　模式：实战</button>
+  <button id="armor-open">B　靶位配装</button>
+</div>
 <button id="delivery-exit" type="button" title="退出交付模式，恢复调参面板">退出交付</button>
 <dialog id="armor-panel" aria-labelledby="armor-title">
   <header><strong id="armor-title">靶位配装</strong><button>关闭　×</button></header>
@@ -67,12 +70,13 @@
 <div id="combat"><em>出生保护</em><strong>100</strong> HP <i></i> 击杀 <b>00</b></div>
 <div id="incoming"></div>
 <div id="combat-message" hidden></div>
+<canvas id="squad-map" hidden></canvas>
 <div id="hint">
   <div class="kicker">COMBAT  /  05　 ·　 实战训练场</div>
   <div class="title">点击进入交战</div>
   <div class="rule"></div>
   <div class="sub">左键 开火 · 右键 开镜 · WASD 移动 · CTRL / C 下蹲</div>
-  <div class="dim">V 无敌观察 · B 配装 · ESC 暂停交战并调参</div>
+  <div class="dim">G 切换假人模式 · V 无敌观察 · M 小队地图 · B 配装 · ESC 暂停并调参</div>
 </div>
 
 <div id="import-modal" class="hidden">
