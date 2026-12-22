@@ -4,6 +4,7 @@ import { CONFIG } from './config.js';
 import { createSquadBrain } from './squadBrain.js';
 import { createWeapon, pose } from './combatPose.js';
 import { createSquadMap } from './squadMap.js';
+import { getArmorProfile } from './rangeArmor.js';
 
 const vec = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const approach = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
@@ -13,7 +14,8 @@ export function initCombat(world, ragdoll, audio, impacts) {
   const player = world.yawObject.position;
   const units = ragdoll.dummies.map((d, i) => Object.assign(createWeapon(world.scene), {
     d, i, x: d.homeX, z: d.homeZ, yaw: 0, pitch: 0, vx: 0, vz: 0,
-    phase: 0, ads: 0, crouch: 0, kick: 0, flinch: 0, reload: 0,
+    phase: 0, ads: 0, crouch: 0, kneel: 0, peekLean: 0, sprint: 0, transition: 0, weightCoeff: 1,
+    kick: 0, flinch: 0, reload: 0,
     scale: 1, hits: 0, shot: null, flash: 0, active: true, dead: false,
     life: d.life, drop: null
   }));
@@ -56,7 +58,15 @@ export function initCombat(world, ragdoll, audio, impacts) {
     playerLos(e) {
       const a = units[e.index];
       const w = brain.toWorld(e.x, e.y);
-      const eye = { x: w.x, z: w.z, y: (1.58 - .52 * (e.crouch ?? (a ? a.crouch : 0))) * (a ? a.scale : 1) };
+      const sc = a ? a.scale : 1;
+      const lean = e.peekLean || 0;
+      const rx = -Math.sin(e.aimAngle || 0);
+      const rz = Math.cos(e.aimAngle || 0);
+      const eye = {
+        x: w.x + rx * 0.16 * lean * sc,
+        z: w.z + rz * 0.16 * lean * sc,
+        y: brain.getSoldierEyeH(e) * sc
+      };
       return (
         obstruction(eye, { x: player.x, z: player.z, y: player.y - .06 }) === 1 ||
         obstruction(eye, { x: player.x, z: player.z, y: player.y - .50 }) === 1
@@ -93,7 +103,7 @@ export function initCombat(world, ragdoll, audio, impacts) {
       a.life = a.d.life;
       a.x = a.d.homeX; a.z = a.d.homeZ;
       a.vx = a.vz = 0; a.yaw = a.pitch = 0;
-      a.ads = a.crouch = a.kick = a.flinch = a.reload = 0;
+      a.ads = a.crouch = a.kneel = a.peekLean = a.sprint = a.transition = a.kick = a.flinch = a.reload = 0;
       a.hits = a.d.hitCount || 0;
       a.shot = null; a.dead = false; a.active = true;
       a.gun.visible = true;
@@ -225,7 +235,8 @@ export function initCombat(world, ragdoll, audio, impacts) {
       } else if (sinceHit > 4) hp = Math.min(100, hp + dt * 13);
     }
 
-    // 1. 同步 3D 人偶状态到大脑
+    // 1. 同步 3D 人偶状态与护甲/调参到大脑
+    brain.setCombatConfig(CONFIG.combat);
     for (const a of units) {
       const { d, i } = a;
       a.scale = scale;
@@ -240,12 +251,13 @@ export function initCombat(world, ragdoll, audio, impacts) {
         a.life = d.life;
         a.x = d.homeX; a.z = d.homeZ;
         a.vx = a.vz = 0; a.yaw = a.pitch = 0;
-        a.ads = a.crouch = a.kick = a.flinch = a.reload = 0;
+        a.ads = a.crouch = a.kneel = a.peekLean = a.sprint = a.transition = a.kick = a.flinch = a.reload = 0;
         a.hits = d.hitCount || 0;
         a.shot = null; a.dead = false; a.active = true;
         a.trace.visible = a.flare.visible = false;
         brain.respawn(i, d.homeX, d.homeZ);
       }
+      brain.setUnitArmor(i, getArmorProfile(d));
       if (d.state === 'dead' && !a.dead) {
         kills++;
         a.dead = true;
@@ -315,10 +327,19 @@ export function initCombat(world, ragdoll, audio, impacts) {
       a.yaw = Math.atan2(Math.cos(e.aimAngle), Math.sin(e.aimAngle));
       const speed = Math.hypot(a.vx, a.vz);
       const task = e.task.type;
-      const low = e.stance === 'crouch';
-      a.crouch = approach(a.crouch, low ? 1 : 0, 9, step || dt);
-      const aimed = !low && e.reloadTimer <= 0 && speed < 1.2 && (e.canSee || task === 'HOLD_ANGLE' || task === 'ADVANCE_SUPPRESS');
-      a.ads = approach(a.ads, aimed ? 1 : 0, 9, step || dt);
+      const wCoeff = e.armor ? e.armor.weightCoeff : 1.0;
+      const dtPose = step || dt;
+      a.weightCoeff = wCoeff;
+      a.crouch = e.crouch ?? 0;
+      a.kneel = e.kneelWeight ?? 0;
+      a.peekLean = e.peekLean ?? 0;
+      a.transition = e.stateTransitionDur > 0 ? clamp((e.stateTransitionTimer || 0) / e.stateTransitionDur, 0, 1) : 0;
+      a.sprint = approach(a.sprint, e.isSprinting ? 1 : 0, Math.max(1, CONFIG.combat.aiStanceTransitionRate) * wCoeff, dtPose);
+      const canAds = !e.armor || e.armor.canAds;
+      const aimed = canAds && e.stance !== 'crouch' && e.reloadTimer <= 0 && !e.isSprinting && a.transition < 0.35 &&
+        (e.canSee || task === 'HOLD_ANGLE' || task === 'ADVANCE_SUPPRESS');
+      const adsRate = (aimed ? CONFIG.combat.aiAdsRaiseRate : CONFIG.combat.aiAdsLowerRate) * wCoeff;
+      a.ads = approach(a.ads, aimed ? 1 : 0, Math.max(0.8, adsRate), dtPose);
       let targetPos = null, ty = 1.3;
       if (e.canSee) {
         targetPos = player;
@@ -327,12 +348,14 @@ export function initCombat(world, ragdoll, audio, impacts) {
         targetPos = brain.toWorld(e.aimDebug.x, e.aimDebug.y);
         ty = 1.3;
       }
+      const aimTrackRate = Math.max(1, CONFIG.combat.aiAimTrackRate) * wCoeff;
       if (targetPos) {
         const range = Math.max(.5, distance(a, targetPos));
-        const targetPitch = Math.atan2(ty - (1.14 + .38 * a.ads - .49 * a.crouch) * a.scale, range);
-        a.pitch = approach(a.pitch, targetPitch, 9, step || dt);
+        const muzzleH = brain.getSoldierMuzzleH(e) * a.scale;
+        const targetPitch = Math.atan2(ty - muzzleH, range);
+        a.pitch = approach(a.pitch, targetPitch, aimTrackRate, dtPose);
       } else {
-        a.pitch = approach(a.pitch, 0, 9, step || dt);
+        a.pitch = approach(a.pitch, 0, aimTrackRate, dtPose);
       }
       a.reload = e.reloadTimer > 0 ? 1.65 * clamp(e.reloadTimer / Math.max(.1, e.cfg.reloadTime), 0, 1) : 0;
       a.kick *= Math.exp(-17 * dt);

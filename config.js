@@ -15,7 +15,16 @@ const DEFAULT_CONFIG = {
     friction: 11, // 地面摩擦力（高摩擦保证急停干脆）
     standHeight: 1.83, // 站立相机高度
     crouchHeight: 1.1, // 下蹲相机高度
-    crouchLerpSpeed: 14, // 下蹲过渡速度
+    crouchLerpSpeed: 14, // 下蹲过渡速度（旧配置兼容）
+    crouchDownSpeed: 14, // 下蹲过渡速度 (1/s)
+    crouchUpSpeed: 9.5, // 起身过渡速度 (1/s)
+    standUpAccelMult: 0.65, // 起身过渡期移动加速度倍率
+    sprintSpeed: 9.2, // 疾跑移速 (m/s)
+    sprintAccel: 22, // 走→疾跑加速度 (m/s²)
+    sprintTransitionSpeed: 8.5, // 疾跑收枪/起手过渡速度 (1/s)
+    sprintToFireDelayMs: 140, // 疾跑切开火/开镜起手延迟 (ms)
+    sprintBobAmpMult: 2.2, // 疾跑枪模摆动幅度倍率
+    sprintBobFreqMult: 1.45, // 疾跑枪模摆动频率倍率
     strafeTiltMax: 0, // 左右平移相机 Z 轴倾斜弧度 (~1.15°)
     strafeTiltSpeed: 10
   },
@@ -577,6 +586,53 @@ const DEFAULT_CONFIG = {
     dummyStunHitDecay: 0.45, // 晕中命中延长指数衰减系数
     dummyStaminaRegenDelayMs: 1600, // 脱战体力恢复延迟 (ms)
     dummyStaminaRegenRate: 125 // 体力恢复速率 (/s)
+  },
+  combat: {
+    armorWeightUltraLight: 1, // 超轻甲重量系数
+    armorWeightLight: 0.92, // 轻甲重量系数
+    armorWeightMedium: 0.82, // 中甲重量系数
+    armorWeightHeavy: 0.68, // 重甲重量系数（不可疾跑，可蹲/开镜/战术动作）
+    armorWeightSuperHeavy: 0.55, // 超重甲重量系数（不可疾跑/战术动作，可蹲/开镜）
+    armorWeightJuggernaut: 0.42, // 推土机重量系数（仅站立腰射，不可疾跑/蹲/开镜/战术动作）
+    basePeriphFovDeg: 170, // 基础余光视野 (度)
+    baseFocusFovDeg: 40, // 基础聚焦视野 (度)
+    heavyHelmetPeriphLossDeg: 35, // 3级+头盔带面罩余光减少 (度)
+    heavyShieldPeriphFovDeg: 60, // 铁壳头/推土机余光视野 (度)
+    heavyShieldFocusFovDeg: 20, // 铁壳头/推土机聚焦视野 (度)
+    aiBaseSpeed: 4.4, // 敌人基础移速 (m/s)
+    aiSprintMult: 1.22, // 敌人疾跑移速倍率
+    aiWalkAccel: 14, // 敌人步行加速度 (m/s²)
+    aiSprintAccel: 7.5, // 敌人疾跑加速度 (m/s²)
+    aiDecel: 18, // 敌人制动减速度 (m/s²)
+    aiStanceTransitionRate: 6.5, // 敌人姿态蹲起过渡速度 (1/s)
+    aiAdsRaiseRate: 7, // 敌人抬枪开镜速度 (1/s)
+    aiAdsLowerRate: 9, // 敌人收枪关镜速度 (1/s)
+    aiStateStartDelaySec: 0.22, // 敌人切换状态/转身起手时长 (s)
+    aiCoverRetreatRate: 1, // 敌人躲回掩体速度倍率
+    aiTurnHeadRate: 11, // 敌人转头角速度 (1/s)
+    aiTurnBodyRate: 7.5, // 敌人转身角速度 (1/s)
+    aiAimTrackRate: 10, // 敌人瞄准跟枪角速度 (1/s)
+    aiReactDelaySec: 0.24, // 敌人发现目标反应延迟 (s，不随重量变化)
+    aiBodyHalfWidth: 0.28, // 敌人躲掩体包围盒半宽 (m，不含枪管)
+    aiCoverMarginAggressive: 0.04, // 低受压(激进)掩体安全余量 (m)
+    aiCoverMarginConservative: 0.36, // 高受压(保守)掩体安全余量 (m)
+    roleModifiersEnabled: true, // 是否启用小队角色属性分化
+    roleCptSpeedMult: 0.94, // 队长 CPT 移速倍率
+    roleCptFireCd: 0.62, // 队长 CPT 射击间隔 (s)
+    roleCptReloadTime: 1.7, // 队长 CPT 换弹时长 (s)
+    roleCptSuppressBias: 5, // 队长 CPT 压制倾向
+    roleSctSpeedMult: 1.18, // 侦察 SCT 移速倍率
+    roleSctFireCd: 0.54, // 侦察 SCT 射击间隔 (s)
+    roleSctReloadTime: 1.4, // 侦察 SCT 换弹时长 (s)
+    roleSctSuppressBias: -35, // 侦察 SCT 压制倾向
+    roleRflSpeedMult: 1.02, // 步枪手 RFL 移速倍率
+    roleRflFireCd: 0.58, // 步枪手 RFL 射击间隔 (s)
+    roleRflReloadTime: 1.6, // 步枪手 RFL 换弹时长 (s)
+    roleRflSuppressBias: -15, // 步枪手 RFL 压制倾向
+    roleHvySpeedMult: 0.8, // 重火力 HVY 移速倍率
+    roleHvyFireCd: 0.26, // 重火力 HVY 射击间隔 (s)
+    roleHvyReloadTime: 2.4, // 重火力 HVY 换弹时长 (s)
+    roleHvySuppressBias: 38 // 重火力 HVY 压制倾向
   },
   ui: {
     deliveryMode: false, // 交付模式：隐藏调试 UI 与调参面板（仅保留本开关）
@@ -2828,6 +2884,18 @@ function mergeSavedConfig(target, source) {
       const value = source['dummyDeath' + channel + 'Ms'];
       source['dummyHead' + channel + 'Ms'] = source['dummyBleed' + channel + 'Ms'] = value;
     }
+  }
+  // 旧预设若只有 crouchLerpSpeed 而没有拆分上下蹲速度，则用其回退。
+  if ('move' in target && source.move && Number.isFinite(source.move.crouchLerpSpeed)) {
+    const legacy = source.move.crouchLerpSpeed;
+    source = {
+      ...source,
+      move: {
+        crouchDownSpeed: legacy,
+        crouchUpSpeed: legacy,
+        ...source.move
+      }
+    };
   }
   for (const key of Object.keys(target)) {
     if (!(key in source)) continue;

@@ -223,3 +223,46 @@ export function resolvePlates(d, path, pen, baseArmorDmg, cfg, rules, staminaMul
   const label = names.length ? names.join('·')+' '+armorLabels[state]+(path.body?'':' · 仅中甲片') : '';
   return {hp:path.body ? hp : 0, stamina, broken, label, hitPlates, state, armorDmg, lastPlate:hitPlates[hitPlates.length - 1] || null};
 }
+
+// ==== SECTION: 护甲档位与实时头部视野档案 ====
+// TODO: 后续改为按单件护甲重量累加触发超重/超超重阈值（当前按 6 档查表）
+export function getArmorProfile(d) {
+  const preset = d?.runtimePreset || '';
+  const cfg = configs.get(preset) || {};
+  let tier = 'ultraLight';
+  if (cfg.suit) tier = 'juggernaut';
+  else if ((cfg.vest || 0) >= 4) tier = 'superHeavy';
+  else if ((cfg.vest || 0) >= 3) tier = 'heavy';
+  else if ((cfg.vest || 0) >= 2) tier = 'medium';
+  else if (preset === '轻甲' || ((cfg.vest || 0) === 1 && ((cfg.helmet || 0) >= 1 || (cfg.left?.knee || 0) >= 1 || (cfg.right?.knee || 0) >= 1))) {
+    tier = 'light';
+  }
+  const plates = d?.kit?.plates;
+  let liveHelmetGrade = cfg.suit ? 4.5 : (cfg.helmet || 0);
+  let liveHasVisor = !!(cfg.suit || cfg.visor);
+  if (plates && plates.length) {
+    let maxHeadGrade = 0;
+    let hasLiveVisor = false;
+    for (const p of plates) {
+      if (!(p.hp > 0)) continue;
+      if (p.id === 'head' && !p.name.endsWith('面罩') && p.name !== '贴脸面具') {
+        maxHeadGrade = Math.max(maxHeadGrade, p.grade || 0);
+      }
+      if (p.name.endsWith('面罩') || p.name.includes('面甲') || (cfg.suit && p.id === 'head')) {
+        hasLiveVisor = true;
+      }
+    }
+    liveHelmetGrade = maxHeadGrade;
+    liveHasVisor = hasLiveVisor;
+  }
+  const isIronShieldHead = (!!cfg.suit && liveHelmetGrade > 0) || liveHelmetGrade >= 4;
+  const hasHeavyVisor = !isIronShieldHead && liveHelmetGrade >= 3 && liveHasVisor;
+  return {
+    tier,
+    preset,
+    helmetGrade: liveHelmetGrade,
+    hasVisor: liveHasVisor,
+    isIronShieldHead,
+    hasHeavyVisor
+  };
+}

@@ -72,22 +72,33 @@ export function pose(d,a,dt){
     put(name,p.clone().lerp(q,.5),new T.Quaternion().setFromUnitVectors(down,dir));
   }
   const speed=Math.hypot(a.vx,a.vz), move=Math.min(1,speed/1.4);
-  const run=clamp((speed-2)/2,0,1), squat=a.crouch, sight=a.ads;
-  const stride=(.58+run*.47)*(1-.35*squat);
+  const run=Math.max(clamp((speed-2)/2,0,1), a.sprint||0);
+  const squat=clamp(a.crouch||0,0,1);
+  const kneelAmt=clamp(a.kneel||0,0,1);
+  const deepSquat=clamp((squat-0.45)/0.55,0,1);
+  const peek=clamp(a.peekLean||0,-1,1);
+  const trans=clamp(a.transition||0,0,1);
+  const sight=a.ads;
+  const stride=(.58+run*.47)*(1-.35*deepSquat-.22*kneelAmt);
   a.phase+=dt*speed*Math.PI/(stride*scale);
   const step=Math.sin(a.phase), bob=Math.cos(2*a.phase)*move;
-  const lean=.08*move+.06*sight+.21*run+.24*squat-.19*a.flinch;
-  const pelvis=v(.023*move*step,.94-.515*squat-.05*run-.048*move-.012*sight+.022*bob,-.105*squat);
-  const spine=rot(lean,.43+.045*step*move,.035*move*step);
+  const lean=.08*move+.06*sight+.21*run+.10*kneelAmt+.30*deepSquat+.09*trans-.19*a.flinch;
+  const pelvisY=.94-.27*kneelAmt-.58*deepSquat-.05*run-.048*move-.012*sight+.022*bob;
+  const pelvisZ=-.05*kneelAmt-.12*deepSquat;
+  const pelvisX=.023*move*step-.07*peek;
+  const pelvis=v(pelvisX,pelvisY,pelvisZ);
+  const spineRoll=.035*move*step+.26*peek;
+  const spine=rot(lean,.43+.045*step*move,spineRoll);
   const torso=pelvis.clone().add(v(0,.095,0)).add(v(0,.215,0).applyQuaternion(spine));
-  const head=torso.clone().add(v(0,.225,0).applyQuaternion(spine)).add(v(.081*sight,.115-.028*sight,.022));
-  put('pelvis',pelvis.clone(),rot(0,-.105*step*move));
+  const head=torso.clone().add(v(0,.225,0).applyQuaternion(spine)).add(v(.081*sight-.04*peek,.115-.028*sight,.022));
+  put('pelvis',pelvis.clone(),rot(0,-.105*step*move,.04*peek));
   put('torso',torso.clone(),spine.clone());
-  put('head',head,rot(-a.pitch+.08*sight,0,-.14*sight));
+  put('head',head,rot(-a.pitch+.08*sight,0,-.14*sight-.12*peek));
   const travel=v(a.vx,0,a.vz).applyQuaternion(yaw.clone().invert()).normalize();
   const dip=Math.sin(Math.PI*a.reload/1.65);
-  const gunQ=rot(-a.pitch+.55*run+.62*dip+.65*squat-.09*a.kick+.13*a.flinch,0,-.5*dip-.19*run);
-  const butt=torso.clone().add(v(.121,-.085+.355*sight+.11*run,.012+.035*(1-sight)-.035*a.kick));
+  // 只有深蹲躲避(deepSquat)下压枪口抱胸；半跪架枪(kneelAmt)保持平举抵肩瞄准。
+  const gunQ=rot(-a.pitch+.55*run+.62*dip+.65*deepSquat+.22*trans-.09*a.kick+.13*a.flinch,0,-.5*dip-.19*run+.12*peek);
+  const butt=torso.clone().add(v(.121-.03*peek,-.085+.355*sight+.11*run-.06*trans,.012+.035*(1-sight)-.035*a.kick));
   const socket=(x,y,z)=>v(x,y,z).applyQuaternion(gunQ).add(butt);
   const {gun,mag}=a;
   mag.position.set(-.05*dip,-.117-.135*dip,.352-.034*dip);
@@ -100,12 +111,23 @@ export function pose(d,a,dt){
     const side=s<0?'L':'R';
     const hip=pelvis.clone().add(v(s*.10,-.07,0));
     const swing=Math.max(0,-s*Math.sin(a.phase));
-    const ankle=v(s*(.10+.042*move+.035*squat+.026*sight),.086+move*swing*(.092+.152*run),-.092*s*(1-move)*sight)
-      .addScaledVector(travel,s*Math.cos(a.phase)*stride*.5*move);
-    const knee=joint(hip,ankle,v(s*.16,0,1),.42,.364);
+    const isKneelFront = s < 0;
+    const kneelAnkleZ = isKneelFront ? .28 : -.34;
+    const kneelAnkleY = isKneelFront ? .086 : .11;
+    const standAnkleX = s*(.10+.042*move+.035*deepSquat+.026*sight)-.03*peek;
+    const standAnkleY = .086+move*swing*(.092+.152*run);
+    const standAnkleZ = -.092*s*(1-move)*sight;
+    const ankle=v(
+      standAnkleX + (s*.135 - standAnkleX)*kneelAmt*(1-move),
+      standAnkleY + (kneelAnkleY - standAnkleY)*kneelAmt*(1-move),
+      standAnkleZ + (kneelAnkleZ - standAnkleZ)*kneelAmt*(1-move)
+    ).addScaledVector(travel,s*Math.cos(a.phase)*stride*.5*move);
+    const kneePole = v(s*.16, isKneelFront ? 0 : -.45*kneelAmt, 1);
+    const knee=joint(hip,ankle,kneePole,.42,.364);
     segment('upperLeg'+side,hip,knee);
     segment('lowerLeg'+side,knee,ankle);
-    const footQ=rot(.47*run*swing,s*.095,0);
+    const footPitch = .47*run*swing + (isKneelFront ? 0 : .65*kneelAmt*(1-move));
+    const footQ=rot(footPitch,s*.095,0);
     put('foot'+side,ankle.clone().sub(v(0,.043,-.024).applyQuaternion(footQ)),footQ);
     const shoulder=torso.clone().add(v(s*.225,.155,0).applyQuaternion(spine));
     // 前手在护木上滑动，深蹲或枪口下压时让握点留在手臂可达范围内。

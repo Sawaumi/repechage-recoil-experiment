@@ -10,6 +10,42 @@ const W = Math.round((bounds.right - bounds.left) * S + 2 * WALL);
 const H = Math.round((bounds.front - bounds.back) * S + 2 * WALL);
 const SPAWN_FACING = Math.PI / 2;
 const tune = { reactDelay: 0.24, fireRate: 1.1, leaseSec: 4.0, aggression: 1.0, ...(opts.tune || {}) };
+const DEFAULT_COMBAT_CFG = {
+  armorWeightUltraLight: 1.0,
+  armorWeightLight: 0.92,
+  armorWeightMedium: 0.82,
+  armorWeightHeavy: 0.68,
+  armorWeightSuperHeavy: 0.55,
+  armorWeightJuggernaut: 0.42,
+  basePeriphFovDeg: 170,
+  baseFocusFovDeg: 40,
+  heavyHelmetPeriphLossDeg: 35,
+  heavyShieldPeriphFovDeg: 60,
+  heavyShieldFocusFovDeg: 20,
+  aiBaseSpeed: 4.4,
+  aiSprintMult: 1.22,
+  aiWalkAccel: 14.0,
+  aiSprintAccel: 7.5,
+  aiDecel: 18.0,
+  aiStanceTransitionRate: 6.5,
+  aiAdsRaiseRate: 7.0,
+  aiAdsLowerRate: 9.0,
+  aiStateStartDelaySec: 0.22,
+  aiCoverRetreatRate: 1.0,
+  aiTurnHeadRate: 11.0,
+  aiTurnBodyRate: 7.5,
+  aiAimTrackRate: 10.0,
+  aiReactDelaySec: 0.24,
+  aiBodyHalfWidth: 0.28,
+  aiCoverMarginAggressive: 0.04,
+  aiCoverMarginConservative: 0.36,
+  roleModifiersEnabled: true,
+  roleCptSpeedMult: 0.94, roleCptFireCd: 0.62, roleCptReloadTime: 1.7, roleCptSuppressBias: 5,
+  roleSctSpeedMult: 1.18, roleSctFireCd: 0.54, roleSctReloadTime: 1.4, roleSctSuppressBias: -35,
+  roleRflSpeedMult: 1.02, roleRflFireCd: 0.58, roleRflReloadTime: 1.6, roleRflSuppressBias: -15,
+  roleHvySpeedMult: 0.80, roleHvyFireCd: 0.26, roleHvyReloadTime: 2.4, roleHvySuppressBias: 38
+};
+const combatCfg = { ...DEFAULT_COMBAT_CFG };
 const toPx = (x, z) => ({ x: (x - bounds.left) * S + WALL, y: (z - bounds.back) * S + WALL });
 const toWorld = (px, py) => ({ x: (px - WALL) / S + bounds.left, z: (py - WALL) / S + bounds.back });
 
@@ -21,22 +57,25 @@ const PERIPH_HALF_RAD = (170 * Math.PI / 180) * 0.5; // 170 deg peripheral cone 
 const FOCUS_RANGE = 540;
 const PERIPH_RANGE = 420;
 
-// 2.5D height constants (meters, matched to 3D config.js & combatPose.js)
+// 2.5D height constants (meters, matched to 1.22m low covers, 1.83m dummy & combatPose.js)
 const LOW_COVER_MAX_H = 2.0;
 const WALL_H = 6.0;
 const STAND_EYE_H = 1.58;
-const CROUCH_EYE_H = 1.06;
+const KNEEL_EYE_H = 1.36;         // Low-cover kneeling brace eye height (clears 1.22m low cover)
+const CROUCH_EYE_H = 0.96;        // Deep crouch hide eye height (below 1.22m low cover)
 const STAND_HEAD_H = 1.68;
-const CROUCH_HEAD_H = 1.24;       // Slightly conservative top of crouching head/helmet (~1.18m actual)
-const STAND_MUZZLE_H = 1.52;      // Clears 1.48m low cover when standing ADS
-const CROUCH_MUZZLE_H = 1.02;
+const KNEEL_HEAD_H = 1.46;
+const CROUCH_HEAD_H = 1.10;       // Deep crouch helmet top safely tucked below 1.22m low cover
+const STAND_MUZZLE_H = 1.52;
+const KNEEL_MUZZLE_H = 1.30;      // Clears 1.22m low cover when kneeling ADS
+const CROUCH_MUZZLE_H = 0.88;
 const PLAYER_STAND_EYE_H = 1.83;  // Matches CONFIG.move.standHeight
 const PLAYER_CROUCH_EYE_H = 1.10; // Matches CONFIG.move.crouchHeight
 const PLAYER_STAND_TARGET_H = 1.70;
 const PLAYER_CROUCH_TARGET_H = 1.16;
 const HEIGHTS = {
-  LOW_COVER_MAX_H, WALL_H, STAND_EYE_H, CROUCH_EYE_H,
-  STAND_HEAD_H, CROUCH_HEAD_H, STAND_MUZZLE_H, CROUCH_MUZZLE_H,
+  LOW_COVER_MAX_H, WALL_H, STAND_EYE_H, KNEEL_EYE_H, CROUCH_EYE_H,
+  STAND_HEAD_H, KNEEL_HEAD_H, CROUCH_HEAD_H, STAND_MUZZLE_H, KNEEL_MUZZLE_H, CROUCH_MUZZLE_H,
   PLAYER_STAND_EYE_H, PLAYER_CROUCH_EYE_H, PLAYER_STAND_TARGET_H, PLAYER_CROUCH_TARGET_H
 };
 
@@ -310,10 +349,16 @@ function raycastVision3D(x1, y1, z1, x2, y2, z2) {
 }
 
 function getSoldierEyeH(s) {
-  return CROUCH_EYE_H + (STAND_EYE_H - CROUCH_EYE_H) * (1 - clamp(s?.crouch || 0, 0, 1));
+  const c = clamp(s?.crouch || 0, 0, 1);
+  if (c <= 0.45) return STAND_EYE_H + (KNEEL_EYE_H - STAND_EYE_H) * (c / 0.45);
+  return KNEEL_EYE_H + (CROUCH_EYE_H - KNEEL_EYE_H) * ((c - 0.45) / 0.55);
 }
 function getSoldierMuzzleH(s) {
-  return (s?.crouch || 0) > 0.45 ? CROUCH_MUZZLE_H : STAND_MUZZLE_H;
+  if (s?.stance === 'kneel') return KNEEL_MUZZLE_H;
+  const c = clamp(s?.crouch || 0, 0, 1);
+  if (c > 0.65) return CROUCH_MUZZLE_H;
+  if (c > 0.25) return KNEEL_MUZZLE_H;
+  return STAND_MUZZLE_H;
 }
 function getPlayerTargetH() {
   if (player && player.eyeY != null) return Math.max(1.05, player.eyeY - 0.12);
@@ -328,6 +373,231 @@ function getThreatEyeH() {
 }
 function isObsHigh(obsId) {
   return obsId >= 0 && obsId < coverObstacles.length ? !!coverObstacles[obsId].isHigh : false;
+}
+
+// =========================================================================
+// ==== SECTION: Armor Weight, FOV Penalty & 3D Bounding-Box Cover Helpers ====
+// =========================================================================
+function getArmorWeightCoeff(tier) {
+  switch (tier) {
+    case 'juggernaut': return clamp(combatCfg.armorWeightJuggernaut, 0.15, 1.5);
+    case 'superHeavy': return clamp(combatCfg.armorWeightSuperHeavy, 0.15, 1.5);
+    case 'heavy': return clamp(combatCfg.armorWeightHeavy, 0.15, 1.5);
+    case 'medium': return clamp(combatCfg.armorWeightMedium, 0.15, 1.5);
+    case 'light': return clamp(combatCfg.armorWeightLight, 0.15, 1.5);
+    default: return clamp(combatCfg.armorWeightUltraLight, 0.15, 1.5);
+  }
+}
+
+function getArmorCapabilities(tier) {
+  const isJug = tier === 'juggernaut';
+  const isSup = tier === 'superHeavy';
+  const isHeavy = tier === 'heavy';
+  return {
+    tier: tier || 'ultraLight',
+    weightCoeff: getArmorWeightCoeff(tier),
+    canSprint: !(isHeavy || isSup || isJug),
+    canCrouch: !isJug,
+    canAds: !isJug,
+    canTactical: !(isSup || isJug)
+  };
+}
+
+function getEffectiveRoleCfg(roleKey, baseCfg) {
+  if (!combatCfg.roleModifiersEnabled) {
+    return {
+      ...baseCfg,
+      speed: Math.max(0.5, combatCfg.aiBaseSpeed) * S,
+      fireCd: 0.56,
+      reloadTime: 1.65,
+      suppressBias: 0
+    };
+  }
+  const key = roleKey === 'CPT' ? 'Cpt' : roleKey === 'SCT' ? 'Sct' : roleKey === 'HVY' ? 'Hvy' : 'Rfl';
+  const speedMult = combatCfg[`role${key}SpeedMult`] ?? 1;
+  return {
+    ...baseCfg,
+    speed: Math.max(0.5, combatCfg.aiBaseSpeed * speedMult) * S,
+    fireCd: Math.max(0.08, combatCfg[`role${key}FireCd`] ?? baseCfg.fireCd),
+    reloadTime: Math.max(0.4, combatCfg[`role${key}ReloadTime`] ?? baseCfg.reloadTime),
+    suppressBias: combatCfg[`role${key}SuppressBias`] ?? baseCfg.suppressBias
+  };
+}
+
+function refreshSoldierParams(e) {
+  if (!e) return;
+  const prof = e.armorProfile || { tier: 'ultraLight', helmetGrade: 0, hasVisor: false, isIronShieldHead: false, hasHeavyVisor: false };
+  const caps = getArmorCapabilities(prof.tier);
+  e.armor = caps;
+  const baseCfg = e.baseCfg || ROLES[e.role] || ROLES.RFL;
+  const eff = getEffectiveRoleCfg(e.role, baseCfg);
+  eff.speed *= caps.weightCoeff;
+  e.cfg = eff;
+  e.effCfg = eff;
+  const basePeriph = clamp(combatCfg.basePeriphFovDeg, 30, 340);
+  const baseFocus = clamp(combatCfg.baseFocusFovDeg, 10, 140);
+  let periphDeg = basePeriph;
+  let focusDeg = baseFocus;
+  if (prof.isIronShieldHead) {
+    periphDeg = clamp(combatCfg.heavyShieldPeriphFovDeg, 20, 300);
+    focusDeg = clamp(combatCfg.heavyShieldFocusFovDeg, 10, 120);
+  } else if (prof.hasHeavyVisor) {
+    periphDeg = Math.max(30, basePeriph - Math.max(0, combatCfg.heavyHelmetPeriphLossDeg));
+    focusDeg = baseFocus;
+  }
+  e.periphHalfRad = (periphDeg * Math.PI / 180) * 0.5;
+  e.focusHalfRad = (focusDeg * Math.PI / 180) * 0.5;
+  tune.reactDelay = Math.max(0, combatCfg.aiReactDelaySec);
+}
+
+function getSoldierHideStance(e) {
+  return (e && e.armor && !e.armor.canCrouch) ? 'stand' : 'crouch';
+}
+
+function getSoldierBodyHalfWidthPx(e) {
+  const tier = e?.armor?.tier || 'ultraLight';
+  const extra = tier === 'juggernaut' ? 0.05 : (tier === 'superHeavy' || tier === 'heavy' ? 0.03 : 0);
+  return Math.max(0.14, (combatCfg.aiBodyHalfWidth || 0.28) + extra) * S;
+}
+
+function getSoldierCoverMarginPx(e) {
+  const agg = clamp(1 - (e?.suppression || 0), 0, 1);
+  const mAgg = Math.max(0, combatCfg.aiCoverMarginAggressive ?? 0.04);
+  const mCon = Math.max(mAgg, combatCfg.aiCoverMarginConservative ?? 0.36);
+  return (mCon + (mAgg - mCon) * agg) * S;
+}
+
+function getSoldierCoverHalfWidthPx(e) {
+  return getSoldierBodyHalfWidthPx(e) + getSoldierCoverMarginPx(e);
+}
+
+function getStanceHeights(stance) {
+  if (stance === 'stand') return { topH: STAND_HEAD_H, midH: 1.05 };
+  if (stance === 'kneel') return { topH: KNEEL_HEAD_H, midH: 0.90 };
+  return { topH: CROUCH_HEAD_H, midH: 0.62 };
+}
+
+function isBBoxHiddenFrom(x, y, tx, ty, threatH = PLAYER_STAND_EYE_H, stance = 'crouch', halfWidthPx = 0.35 * S, bodyHalfPx = 0.28 * S) {
+  const { topH, midH } = getStanceHeights(stance);
+  const dx = tx - x, dy = ty - y;
+  const dist = Math.hypot(dx, dy);
+  if (dist < 1e-3) return false;
+  const fx = dx / dist, fy = dy / dist;
+  const rx = -fy, ry = fx;
+  // Check center, left edge, right edge at top & mid height, plus front edge toward threat at top height
+  if (!rayHitsCover3D(tx, ty, threatH, x, y, topH)) return false;
+  if (!rayHitsCover3D(tx, ty, threatH, x, y, midH)) return false;
+  if (halfWidthPx > 1) {
+    const lx = x - rx * halfWidthPx, ly = y - ry * halfWidthPx;
+    const rxx = x + rx * halfWidthPx, ryy = y + ry * halfWidthPx;
+    if (!rayHitsCover3D(tx, ty, threatH, lx, ly, topH)) return false;
+    if (!rayHitsCover3D(tx, ty, threatH, lx, ly, midH)) return false;
+    if (!rayHitsCover3D(tx, ty, threatH, rxx, ryy, topH)) return false;
+    if (!rayHitsCover3D(tx, ty, threatH, rxx, ryy, midH)) return false;
+  }
+  const fPx = Math.min(bodyHalfPx, dist * 0.45);
+  if (fPx > 1 && !rayHitsCover3D(tx, ty, threatH, x + fx * fPx, y + fy * fPx, topH)) return false;
+  return true;
+}
+
+function evaluateCoverSafetyBBox(x, y, threatX, threatY, frontiers = null, stance = 'crouch', halfWidthPx = 0.35 * S, bodyHalfPx = 0.28 * S) {
+  const threatH = PLAYER_STAND_EYE_H;
+  if (!isBBoxHiddenFrom(x, y, threatX, threatY, threatH, stance, halfWidthPx, bodyHalfPx)) return 0;
+  const pts = frontiers || worldModel.frontiers || [];
+  for (let i = 0; i < pts.length; i++) {
+    const f = pts[i];
+    const fx = f.aimX ?? f.x, fy = f.aimY ?? f.y;
+    const dx = x - fx, dy = y - fy;
+    if (dx * dx + dy * dy < 1444) return 0;
+    if (!isBBoxHiddenFrom(x, y, fx, fy, threatH, stance, halfWidthPx, bodyHalfPx)) return 1;
+  }
+  return 2;
+}
+
+function refineBBoxTuckSpot(x, y, obsId, threatX, threatY, frontiers, stance, halfWidthPx, bodyHalfPx, bot = null) {
+  const threatH = PLAYER_STAND_EYE_H;
+  if (isBBoxHiddenFrom(x, y, threatX, threatY, threatH, stance, halfWidthPx, bodyHalfPx)) {
+    const saf = evaluateCoverSafetyBBox(x, y, threatX, threatY, frontiers, stance, halfWidthPx, bodyHalfPx);
+    if (saf >= 2 || (saf === 1 && !(frontiers && frontiers.length))) return { x, y, safety: saf, obsId };
+  }
+  const obs = (obsId >= 0 && obsId < coverObstacles.length) ? coverObstacles[obsId] : null;
+  if (!obs) {
+    const saf = evaluateCoverSafetyBBox(x, y, threatX, threatY, frontiers, stance, halfWidthPx, bodyHalfPx);
+    return saf >= 1 ? { x, y, safety: saf, obsId } : null;
+  }
+  const cx = obs.x + obs.w * 0.5, cy = obs.y + obs.h * 0.5;
+  // Direction from threat toward cover center gives the shadow centerline to tuck toward
+  const tx = cx - threatX, ty = cy - threatY;
+  const tLen = Math.hypot(tx, ty) || 1;
+  const awayX = tx / tLen, awayY = ty / tLen;
+  const stepPx = 0.28 * S;
+  let best = null, bestSaf = -1, bestDist = Infinity;
+  const curSaf = evaluateCoverSafetyBBox(x, y, threatX, threatY, frontiers, stance, halfWidthPx, bodyHalfPx);
+  if (curSaf >= 1) { best = { x, y, safety: curSaf, obsId }; bestSaf = curSaf; bestDist = 0; }
+
+  const dirs = [];
+  // Primary: slide along tangent toward cover centerline behind obstacle
+  const tangX = (cx - x), tangY = (cy - y);
+  const tangLen = Math.hypot(tangX, tangY);
+  if (tangLen > 2) dirs.push([tangX / tangLen, tangY / tangLen]);
+  // Secondary: project onto nearest rect edge slide (horizontal / vertical) + pull deeper away from threat
+  dirs.push([Math.sign(cx - x) || awayX, 0], [0, Math.sign(cy - y) || awayY], [awayX, awayY]);
+  for (const [dx, dy] of dirs) {
+    const dl = Math.hypot(dx, dy);
+    if (dl < 1e-4) continue;
+    const ux = dx / dl, uy = dy / dl;
+    for (let step = 1; step <= 6; step++) {
+      const px = clamp(x + ux * stepPx * step, WALL + 16, W - WALL - 16);
+      const py = clamp(y + uy * stepPx * step, WALL + 16, H - WALL - 16);
+      if (!isPointClearOfObstacles(px, py, 10)) continue;
+      if (bot) {
+        let crowded = false;
+        for (let si = 0; si < squad.length; si++) {
+          const o = squad[si];
+          if (o === bot || !o.alive) continue;
+          const ox = o.x - px, oy = o.y - py;
+          if (ox * ox + oy * oy < 484) { crowded = true; break; }
+        }
+        if (crowded) continue;
+      }
+      if (!isStepClear(x, y, px, py, 8)) break;
+      const saf = evaluateCoverSafetyBBox(px, py, threatX, threatY, frontiers, stance, halfWidthPx, bodyHalfPx);
+      if (saf <= 0) continue;
+      const moved = stepPx * step;
+      if (saf > bestSaf || (saf === bestSaf && moved < bestDist)) {
+        best = { x: px, y: py, safety: saf, obsId };
+        bestSaf = saf;
+        bestDist = moved;
+        if (saf === 2) return best;
+      }
+    }
+  }
+  return best;
+}
+
+function setCombatConfig(next) {
+  if (!next || typeof next !== 'object') return;
+  let changed = false;
+  for (const k of Object.keys(DEFAULT_COMBAT_CFG)) {
+    if (Object.hasOwn(next, k) && typeof next[k] === typeof DEFAULT_COMBAT_CFG[k]) {
+      if (typeof next[k] === 'number' && !Number.isFinite(next[k])) continue;
+      if (combatCfg[k] !== next[k]) { combatCfg[k] = next[k]; changed = true; }
+    }
+  }
+  if (changed && squad) {
+    for (const s of squad) refreshSoldierParams(s);
+  }
+}
+
+function setUnitArmor(i, profile) {
+  const e = squad && squad[i];
+  if (!e || !profile) return;
+  const prev = e.armorProfile;
+  if (prev && prev.tier === profile.tier && prev.isIronShieldHead === profile.isIronShieldHead &&
+      prev.hasHeavyVisor === profile.hasHeavyVisor && prev.helmetGrade === profile.helmetGrade &&
+      prev.hasVisor === profile.hasVisor) return;
+  e.armorProfile = { ...profile };
+  refreshSoldierParams(e);
 }
 
 function raycastCoverObstacles(x1, y1, x2, y2) {
@@ -1034,8 +1304,13 @@ function computeTemperatureField(bx, by, frontiers, unseenCells, beliefConfidenc
   tempMapDirty = true;
 }
 
-// Layer 0 Thermal Cover Helper: find a true 1-step unobstructed solid cold shadow (high OR hugged low cover!) within maxStep px
+// Layer 0 Thermal Cover Helper: find a true 1-step unobstructed solid cold shadow (respects unit crouch capability & bbox!)
 function findImmediateColdRetreat(x, y, threatX, threatY, maxStep = 48, frontiers = null, bot = null) {
+  const hideStance = getSoldierHideStance(bot);
+  const needHighOnly = hideStance === 'stand';
+  const bodyHalfPx = bot ? getSoldierBodyHalfWidthPx(bot) : 0.28 * S;
+  const halfWidthPx = bot ? getSoldierCoverHalfWidthPx(bot) : bodyHalfPx;
+  const targetH = needHighOnly ? STAND_HEAD_H : CROUCH_HEAD_H;
   const cc = clamp((x / NAV_CELL) | 0, 0, NAV_COLS - 1);
   const cr = clamp((y / NAV_CELL) | 0, 0, NAV_ROWS - 1);
   const rad = Math.ceil(maxStep / NAV_CELL) + 1;
@@ -1051,8 +1326,8 @@ function findImmediateColdRetreat(x, y, threatX, threatY, maxStep = 48, frontier
     const rowOff = nr * NAV_COLS;
     for (let nc = c0; nc <= c1; nc++) {
       const idx = rowOff + nc;
-      if (navBlocked[idx] || crouchPenumbraGrid[idx]) continue;
-      const tVal = crouchTempGrid[idx];
+      if (navBlocked[idx] || (needHighOnly ? penumbraGrid[idx] : crouchPenumbraGrid[idx])) continue;
+      const tVal = needHighOnly ? tempGrid[idx] : crouchTempGrid[idx];
       if (tVal > 0.34) continue;
       const cx = nc * NAV_CELL + NAV_CELL * 0.5;
       const dx = cx - x;
@@ -1063,16 +1338,18 @@ function findImmediateColdRetreat(x, y, threatX, threatY, maxStep = 48, frontier
       if (useCache) {
         obsId = cellBeliefBlockObs[idx];
         if (obsId < 0) continue;
-        saf = cellCrouchSafety[idx];
-        if (saf < 1) continue;
         isHigh = cellCoverType[idx] === 2;
+        if (needHighOnly && !isHigh) continue;
+        saf = needHighOnly ? cellStandSafety[idx] : cellCrouchSafety[idx];
+        if (saf < 1) continue;
       } else {
-        const blockRay = raycastCoverObstacles3D(threatX, threatY, PLAYER_STAND_EYE_H, cx, cy, CROUCH_HEAD_H);
+        const blockRay = raycastCoverObstacles3D(threatX, threatY, PLAYER_STAND_EYE_H, cx, cy, targetH);
         if (!blockRay.hit) continue;
-        saf = evaluateCoverSafety(cx, cy, threatX, threatY, frontiers, 'crouch');
+        isHigh = !!(blockRay.obs && blockRay.obs.isHigh);
+        if (needHighOnly && !isHigh) continue;
+        saf = evaluateCoverSafety(cx, cy, threatX, threatY, frontiers, hideStance);
         if (saf < 1) continue;
         obsId = (blockRay.obs && blockRay.obs.obsId !== undefined) ? blockRay.obs.obsId : staticNearestObs[idx];
-        isHigh = !!(blockRay.obs && blockRay.obs.isHigh);
       }
 
       const dist = Math.sqrt(dist2);
@@ -1087,13 +1364,25 @@ function findImmediateColdRetreat(x, y, threatX, threatY, maxStep = 48, frontier
         }
         if (crowded) continue;
       }
+      const bboxOk = isBBoxHiddenFrom(cx, cy, threatX, threatY, PLAYER_STAND_EYE_H, hideStance, halfWidthPx, bodyHalfPx);
+      const bboxPen = bboxOk ? 0 : 28;
       const stepExp = dist > 10 ? fastSegmentTemp(x, y, cx, cy).integral : 0;
       const coverKindBonus = isHigh ? -20 : 8; // Prefer full high cover over crouch-only low cover
-      const sc = tVal * 95 + dist * 0.95 + stepExp * 22 + (saf === 2 ? -18 : 0) + coverKindBonus;
+      const sc = tVal * 95 + dist * 0.95 + stepExp * 22 + (saf === 2 ? -18 : 0) + coverKindBonus + bboxPen;
       if (sc < bestSc) {
         bestSc = sc;
-        best = { x: cx, y: cy, obsId, temp: tVal, dist, stepExp, safety: saf, isHigh, coverType: isHigh ? 2 : 1 };
+        best = { x: cx, y: cy, obsId, temp: tVal, dist, stepExp, safety: saf, isHigh, coverType: isHigh ? 2 : 1, bboxOk };
       }
+    }
+  }
+  if (best && !best.bboxOk && bot) {
+    const refined = refineBBoxTuckSpot(best.x, best.y, best.obsId, threatX, threatY, frontiers, hideStance, halfWidthPx, bodyHalfPx, bot);
+    if (refined) {
+      best.x = refined.x;
+      best.y = refined.y;
+      best.safety = refined.safety;
+      best.dist = Math.hypot(best.x - x, best.y - y);
+      best.bboxOk = true;
     }
   }
   return best;
@@ -1515,9 +1804,27 @@ function updateMovementBlackboard(dt) {
   }
 }
 
-function moveAlongPath(ent, tx, ty, speed, dt) {
+function stopSoldier(ent, dt) {
+  const w = ent.armor ? ent.armor.weightCoeff : 1.0;
+  const decel = Math.max(2, combatCfg.aiDecel) * S * w;
+  const curSpd = Math.hypot(ent.vx, ent.vy);
+  if (curSpd <= 1.5 || dt <= 0) {
+    ent.vx = 0; ent.vy = 0;
+  } else {
+    const nextSpd = Math.max(0, curSpd - decel * dt);
+    ent.vx *= nextSpd / curSpd;
+    ent.vy *= nextSpd / curSpd;
+  }
+  ent.isSprinting = false;
+  ent.lastMotionMode = 'hold';
+}
+
+function moveAlongPath(ent, tx, ty, speed, dt, wantsSprint = false) {
+  const w = ent.armor ? ent.armor.weightCoeff : 1.0;
+  const canSprint = !!(ent.armor ? ent.armor.canSprint : true);
   if (Math.hypot(tx - ent.x, ty - ent.y) < 10) {
-    ent.vx = 0; ent.vy = 0; ent.path = []; ent.moveYield = null;
+    stopSoldier(ent, dt);
+    ent.path = []; ent.moveYield = null;
     return true;
   }
   ent.pathCd = Math.max(0, (ent.pathCd || 0) - dt);
@@ -1532,7 +1839,26 @@ function moveAlongPath(ent, tx, ty, speed, dt) {
   const dx = wp.x - ent.x, dy = wp.y - ent.y;
   const dist = Math.hypot(dx, dy) || 1;
   let fx = dx / dist, fy = dy / dist;
-  let effSpeed = speed;
+  const sprintAllowed = wantsSprint && canSprint && ent.stance === 'stand';
+  let effSpeed = sprintAllowed ? speed : Math.min(speed, ent.cfg.speed);
+
+  // Detect state change start-up transition (hold/crouch -> move/sprint or sharp turn from hold)
+  const moveAng = Math.atan2(dy, dx);
+  const nextMode = sprintAllowed ? 'sprint' : 'move';
+  const sharpTurn = Math.abs(angleDiff(moveAng, ent.bodyAngle)) > 1.05;
+  if ((ent.lastMotionMode === 'hold' && (nextMode === 'sprint' || sharpTurn)) ||
+      (ent.lastMotionMode === 'move' && nextMode === 'sprint' && sharpTurn)) {
+    const dur = Math.max(0, combatCfg.aiStateStartDelaySec) / Math.max(0.25, w);
+    if (dur > 0.01 && (ent.stateTransitionTimer || 0) <= 0.02) {
+      ent.stateTransitionDur = dur;
+      ent.stateTransitionTimer = dur;
+    }
+  }
+  ent.lastMotionMode = nextMode;
+  const transRatio = ent.stateTransitionDur > 0 ? clamp((ent.stateTransitionTimer || 0) / ent.stateTransitionDur, 0, 1) : 0;
+  const transSpeedMult = 1 - 0.72 * transRatio; // smoothly ramps 0.28 -> 1.0 during startup wind-up
+  effSpeed *= transSpeedMult;
+  ent.isSprinting = sprintAllowed && transRatio < 0.45 && Math.hypot(ent.vx, ent.vy) > ent.cfg.speed * 0.72;
 
   // Apply proactive Movement Blackboard negotiation (smooth spacing / side-step BEFORE physical crowding!)
   if (ent.moveYield) {
@@ -1550,19 +1876,31 @@ function moveAlongPath(ent, tx, ty, speed, dt) {
     const isSwapYield = ent.task.type === 'COVER_RELOAD' && ent.task.swapPartnerId === other.id;
     const cushionR = isSwapYield ? 42 : 30;
     if (sd > 0.01 && sd < cushionR) {
-      const w = (cushionR - sd) / cushionR;
+      const cw = (cushionR - sd) / cushionR;
       let px = sx / sd, py = sy / sd;
       const backDot = px * dirX + py * dirY;
       if (backDot < 0) { px -= dirX * backDot; py -= dirY * backDot; }
       const gain = isSwapYield ? 1.25 : 0.9;
-      fx += px * w * gain;
-      fy += py * w * gain;
+      fx += px * cw * gain;
+      fy += py * cw * gain;
     }
   }
 
   const fl = Math.hypot(fx, fy) || 1;
-  ent.vx = (fx / fl) * effSpeed;
-  ent.vy = (fy / fl) * effSpeed;
+  const tvx = (fx / fl) * effSpeed;
+  const tvy = (fy / fl) * effSpeed;
+  // Smooth acceleration / deceleration scaled by armor weight coefficient
+  const dvx = tvx - ent.vx, dvy = tvy - ent.vy;
+  const dLen = Math.hypot(dvx, dvy);
+  const slowing = Math.hypot(tvx, tvy) + 4 < Math.hypot(ent.vx, ent.vy);
+  const rate = (slowing ? combatCfg.aiDecel : (sprintAllowed ? combatCfg.aiSprintAccel : combatCfg.aiWalkAccel)) * S * w;
+  const maxStepV = Math.max(1, rate) * dt;
+  if (dLen <= maxStepV) {
+    ent.vx = tvx; ent.vy = tvy;
+  } else {
+    ent.vx += (dvx / dLen) * maxStepV;
+    ent.vy += (dvy / dLen) * maxStepV;
+  }
   const nextX = ent.x + ent.vx * dt;
   const nextY = ent.y + ent.vy * dt;
 
@@ -1584,7 +1922,9 @@ function moveAlongPath(ent, tx, ty, speed, dt) {
 
   ent.x = nextX; ent.y = nextY;
   resolveCircleObstacles(ent);
-  if (Math.hypot(ent.vx, ent.vy) > 4) ent.bodyAngle = lerpAngle(ent.bodyAngle, Math.atan2(ent.vy, ent.vx), Math.min(1, dt * 8));
+  const bodyRate = Math.max(1, combatCfg.aiTurnBodyRate) * w;
+  if (Math.hypot(ent.vx, ent.vy) > 4) ent.bodyAngle = lerpAngle(ent.bodyAngle, Math.atan2(ent.vy, ent.vx), Math.min(1, dt * bodyRate));
+  else if (transRatio > 0) ent.bodyAngle = lerpAngle(ent.bodyAngle, moveAng, Math.min(1, dt * bodyRate));
 
   // Stuck detection
   if (!ent._stuckRef) ent._stuckRef = { x: ent.x, y: ent.y, t: simTime, count: 0 };
@@ -1611,8 +1951,10 @@ function canSoldierSeePoint(s, px, py, marginRad = 0, targetH = PLAYER_CROUCH_TA
   if (dist > FOCUS_RANGE) return { seen: false, focus: false };
   const ang = Math.atan2(dy, dx);
   const headDelta = Math.abs(angleDiff(ang, s.headAngle));
-  const fHalf = Math.max(0.05, FOCUS_HALF_RAD + marginRad);
-  const pHalf = Math.max(0.1, PERIPH_HALF_RAD + marginRad);
+  const fBase = s.focusHalfRad ?? FOCUS_HALF_RAD;
+  const pBase = s.periphHalfRad ?? PERIPH_HALF_RAD;
+  const fHalf = Math.max(0.05, fBase + marginRad);
+  const pHalf = Math.max(0.1, pBase + marginRad);
   const inFocus = dist <= FOCUS_RANGE && headDelta <= fHalf;
   const inPeriph = dist <= PERIPH_RANGE && (headDelta <= pHalf || dist < 64);
   if (!inFocus && !inPeriph) return { seen: false, focus: false };
@@ -1627,8 +1969,10 @@ function canSoldierSeePlayer(e) {
   if (dist > FOCUS_RANGE) return { seen: false, focus: false };
   const ang = Math.atan2(dy, dx);
   const headDelta = Math.abs(angleDiff(ang, e.headAngle));
-  const inFocus = dist <= FOCUS_RANGE && headDelta <= FOCUS_HALF_RAD;
-  const inPeriph = dist <= PERIPH_RANGE && (headDelta <= PERIPH_HALF_RAD || dist < 64);
+  const fHalf = e.focusHalfRad ?? FOCUS_HALF_RAD;
+  const pHalf = e.periphHalfRad ?? PERIPH_HALF_RAD;
+  const inFocus = dist <= FOCUS_RANGE && headDelta <= fHalf;
+  const inPeriph = dist <= PERIPH_RANGE && (headDelta <= pHalf || dist < 64);
   if (!inFocus && !inPeriph) return { seen: false, focus: false };
   if (segHitsSmoke(e.x, e.y, player.x, player.y)) return { seen: false, focus: false };
   const clear = opts.playerLos
@@ -1891,20 +2235,31 @@ function evaluateCoverSafety(x, y, threatX, threatY, frontiers = null, stance = 
   return 2;
 }
 
-// Instant shadow tuck-in for reload / heavy suppression (supports high covers & hugged low covers; rejects exposed far-behind low cover!)
+// Instant shadow tuck-in for reload / heavy suppression (respects crouch capability & full body bounding box!)
 function findNearestShadowSpot(bot, threatX, threatY, maxRadius = 150) {
+  const hideStance = getSoldierHideStance(bot);
+  const needHighOnly = hideStance === 'stand';
+  const bodyHalfPx = getSoldierBodyHalfWidthPx(bot);
+  const halfWidthPx = getSoldierCoverHalfWidthPx(bot);
+  const targetH = needHighOnly ? STAND_HEAD_H : CROUCH_HEAD_H;
   const frontiers = (worldModel.belief && Math.hypot(worldModel.belief.x - threatX, worldModel.belief.y - threatY) < 90)
     ? worldModel.frontiers
     : computeCombinedVisionFrontiers(threatX, threatY).frontiers;
-  const selfRay = raycastObstacles3D(threatX, threatY, PLAYER_STAND_EYE_H, bot.x, bot.y, CROUCH_HEAD_H);
+  const selfRay = raycastObstacles3D(threatX, threatY, PLAYER_STAND_EYE_H, bot.x, bot.y, targetH);
+  const selfObsHigh = !!(selfRay.obs && selfRay.obs.isHigh);
   const selfCellC = clamp(Math.floor(bot.x / NAV_CELL), 0, NAV_COLS - 1);
   const selfCellR = clamp(Math.floor(bot.y / NAV_CELL), 0, NAV_ROWS - 1);
   const selfIdx = selfCellR * NAV_COLS + selfCellC;
-  if (selfRay.hit && !crouchPenumbraGrid[selfIdx] && crouchTempGrid[selfIdx] <= 0.30) {
+  if (selfRay.hit && (!needHighOnly || selfObsHigh) &&
+      !(needHighOnly ? penumbraGrid[selfIdx] : crouchPenumbraGrid[selfIdx]) &&
+      (needHighOnly ? tempGrid[selfIdx] : crouchTempGrid[selfIdx]) <= 0.30) {
     const nearObs = (selfRay.obs && selfRay.obs.obsId !== undefined)
       ? selfRay.obs.obsId
       : (bot.task.slot?.obsId ?? nearestCoverObsId(bot.x, bot.y));
-    return { x: bot.x, y: bot.y, obsId: nearObs, isLowCover: !isObsHigh(nearObs) };
+    const refined = refineBBoxTuckSpot(bot.x, bot.y, nearObs, threatX, threatY, frontiers, hideStance, halfWidthPx, bodyHalfPx, bot);
+    if (refined) {
+      return { x: refined.x, y: refined.y, obsId: nearObs, isLowCover: !isObsHigh(nearObs) };
+    }
   }
   // Prefer an immediate 1-step solid cold retreat (high cover preferred over low cover!)
   const imm = findImmediateColdRetreat(bot.x, bot.y, threatX, threatY, Math.min(maxRadius, 68), frontiers, bot);
@@ -1913,21 +2268,41 @@ function findNearestShadowSpot(bot, threatX, threatY, maxRadius = 150) {
   const searchInRadius = (rad) => {
     let best = null, bestScore = Infinity;
     for (const n of coverNodes) {
+      if (needHighOnly && !n.isHigh) continue;
       const d = Math.hypot(n.x - bot.x, n.y - bot.y);
       if (d > rad) continue;
-      if (!raycastObstacles3D(threatX, threatY, PLAYER_STAND_EYE_H, n.x, n.y, CROUCH_HEAD_H).hit) continue;
+      if (!raycastObstacles3D(threatX, threatY, PLAYER_STAND_EYE_H, n.x, n.y, targetH).hit) continue;
       if (isSlotClaimedByOther(bot, n.x, n.y, 26)) continue;
-      const safety = evaluateCoverSafety(n.x, n.y, threatX, threatY, frontiers, 'crouch');
+      const safety = evaluateCoverSafetyBBox(n.x, n.y, threatX, threatY, frontiers, hideStance, halfWidthPx, bodyHalfPx);
       if (safety === 0) continue;
-      const nTemp = sampleCrouchTemp(n.x, n.y);
+      const nTemp = needHighOnly ? sampleTemp(n.x, n.y) : sampleCrouchTemp(n.x, n.y);
       const highBonus = n.isHigh ? -28 : 16;
       const sc = d + nTemp * 85 + (safety === 2 ? -35 : 15) + highBonus + (raycastObstacles(bot.x, bot.y, n.x, n.y).hit ? 40 : 0);
       if (sc < bestScore) { bestScore = sc; best = n; }
     }
+    if (!best) {
+      // Fallback if full bbox couldn't fit behind narrow cover: accept center-hidden spot and tuck later
+      for (const n of coverNodes) {
+        if (needHighOnly && !n.isHigh) continue;
+        const d = Math.hypot(n.x - bot.x, n.y - bot.y);
+        if (d > rad) continue;
+        if (!raycastObstacles3D(threatX, threatY, PLAYER_STAND_EYE_H, n.x, n.y, targetH).hit) continue;
+        if (isSlotClaimedByOther(bot, n.x, n.y, 26)) continue;
+        const safety = evaluateCoverSafety(n.x, n.y, threatX, threatY, frontiers, hideStance);
+        if (safety === 0) continue;
+        const nTemp = needHighOnly ? sampleTemp(n.x, n.y) : sampleCrouchTemp(n.x, n.y);
+        const sc = d + nTemp * 85 + (safety === 2 ? -35 : 15) + (n.isHigh ? -28 : 16) + 60;
+        if (sc < bestScore) { bestScore = sc; best = n; }
+      }
+    }
     return best;
   };
   const found = searchInRadius(maxRadius) || searchInRadius(W * 1.5);
-  return found ? { x: found.x, y: found.y, obsId: found.obsId, isLowCover: !found.isHigh } : null;
+  if (!found) return null;
+  const refined = refineBBoxTuckSpot(found.x, found.y, found.obsId, threatX, threatY, frontiers, hideStance, halfWidthPx, bodyHalfPx, bot);
+  return refined
+    ? { x: refined.x, y: refined.y, obsId: found.obsId, isLowCover: !found.isHigh }
+    : { x: found.x, y: found.y, obsId: found.obsId, isLowCover: !found.isHigh };
 }
 
 function isSlotClaimedByOther(bot, x, y, radius = 32, extraClaims = null) {
@@ -2554,6 +2929,7 @@ function pickSealSlot(bot, threatX, threatY, frontier, frontiers, planState, the
 
   const considerSlot = (cx, cy, sx, sy, obsId, safety, preVerified = false, retreatExp = null, isStandoff = false, isWidePeek = false, lanePreChecked = false, peekType = 'side', isLowCover = false) => {
     if (safety === 0) return;
+    if (bot.armor && !bot.armor.canCrouch && isLowCover) return;
     const dThreat = Math.hypot(cx - threatX, cy - threatY);
     if (dThreat < 82) return;
     const retreatDist = Math.hypot(cx - sx, cy - sy);
@@ -2572,11 +2948,12 @@ function pickSealSlot(bot, threatX, threatY, frontier, frontiers, planState, the
     const farPenalty = dThreat > 280 ? (dThreat - 280) * 1.15 : 0;
     const tempCost = slotTemp * 115;
     const lowCoverPen = isLowCover ? 16 : 0; // Prefer high cover corners over crouch-only low cover
+    const noTacPen = (bot.armor && !bot.armor.canTactical && isWidePeek) ? 28 : 0;
     const retreatCost = retreatDist * 0.45 + retExp * 22;
     const slotAng = Math.atan2(cy - threatY, cx - threatX);
     const crossfireDeg = computeMinAngleSepDeg(slotAng, planState.coveredAngles);
     const crossBonus = -Math.min(35, (crossfireDeg / 90) * 35);
-    const baseSc = dBot * 0.30 + Math.abs(dThreat - 195) * 0.56 + farPenalty + tempCost + lowCoverPen + retreatCost + crossBonus + smokePen;
+    const baseSc = dBot * 0.30 + Math.abs(dThreat - 195) * 0.56 + farPenalty + tempCost + lowCoverPen + noTacPen + retreatCost + crossBonus + smokePen;
 
     let exp = 0, peak = slotTemp;
     if (dBot > 24) {
@@ -2658,6 +3035,7 @@ function pickFlankSlot(bot, threatX, threatY, frontiers, planState, thermalField
   let best = null, bestFinal = -Infinity;
 
   const scoreFlank = (cx, cy, sx, sy, obsId, safety, directLosToBelief, matchedFrontier, retreatDist, retreatExp, isStandoff, isWidePeek, dThreat, dBot, distGain, crossfireDeg, peekType = 'side', isLowCover = false) => {
+    if (bot.armor && !bot.armor.canCrouch && isLowCover) return;
     const slotTemp = sampleCrouchTemp(sx, sy);
     const retExp = retreatExp ?? (retreatDist > 10 ? fastSegmentTemp(cx, cy, sx, sy).integral : 0);
     const crossVal = Math.min(40, (crossfireDeg / 95) * 40);
@@ -2665,10 +3043,11 @@ function pickFlankSlot(bot, threatX, threatY, frontiers, planState, thermalField
     const closeVal = clamp(distGain * 0.25, -10, 32);
     const coolVal = (1 - slotTemp) * 30;
     const lowPen = isLowCover ? 10 : 0;
+    const noTacPen = (bot.armor && !bot.armor.canTactical && isWidePeek) ? 20 : 0;
     const retreatPen = retreatDist * 0.32 + retExp * 16;
     const travelPen = dBot * 0.14;
     const idealPen = Math.abs(dThreat - 145) * 0.12;
-    const baseVal = crossVal + losVal + closeVal + coolVal - lowPen - retreatPen - travelPen - idealPen;
+    const baseVal = crossVal + losVal + closeVal + coolVal - lowPen - noTacPen - retreatPen - travelPen - idealPen;
 
     let exp = 0, peak = slotTemp;
     if (thermalField) {
@@ -2851,11 +3230,17 @@ function pickStandbySlot(bot, threatX, threatY, frontiers, planState = null, mod
   );
   if (mode === 'buddy' && buddyHolders.length === 0) return null;
 
+  const hideStance = getSoldierHideStance(bot);
+  const needHighOnly = hideStance === 'stand';
+  const bodyHalfPx = getSoldierBodyHalfWidthPx(bot);
+  const halfWidthPx = getSoldierCoverHalfWidthPx(bot);
+
   const searchNodes = (minSafety, strictCorridor) => {
     let best = null, bestScore = Infinity;
 
     const evalCandidate = (nx, ny, obsId, isCurrentAnchor = false, preSaf = -1) => {
-      const saf = preSaf >= 0 ? preSaf : evaluateCoverSafety(nx, ny, threatX, threatY, frontiers);
+      if (needHighOnly && !isObsHigh(obsId)) return;
+      const saf = preSaf >= 0 ? preSaf : evaluateCoverSafetyBBox(nx, ny, threatX, threatY, frontiers, hideStance, halfWidthPx, bodyHalfPx);
       if (saf < minSafety) return;
       if (!isCurrentAnchor && isSlotClaimedByOther(bot, nx, ny, 30, planState?.claimedSlots)) return;
       const dThreat = Math.hypot(nx - threatX, ny - threatY);
@@ -4122,9 +4507,11 @@ function tryFireSoldier(e, aimX, aimY, spread, isSuppressive = false) {
 
   e.mag -= 1;
   const movingNow = Math.hypot(e.vx, e.vy) > 12;
-  const finalSpread = movingNow ? Math.max(spread, 0.25) : spread;
+  const noAds = !!(e.armor && !e.armor.canAds);
+  const hipPenalty = noAds ? Math.max(spread, 0.14) : spread;
+  const finalSpread = movingNow ? Math.max(hipPenalty, 0.25) : hipPenalty;
   const ang = aimAng + (Math.random() - 0.5) * finalSpread;
-  onSoldierFire(e, ang, e.cfg.damage, isSuppressive, aimX, aimY);
+  onSoldierFire(e, ang, e.cfg.damage, isSuppressive || noAds, aimX, aimY);
   e.fireCd = (e.cfg.fireCd * (movingNow ? 1.2 : 1.0)) / Math.max(0.25, tune.fireRate);
 
   // Friendly gunfire emits acoustic sound waves ONLY on real visual engagement (never blind suppressive fire at empty spots!)
@@ -4447,14 +4834,17 @@ function notifySoldierKilled(e, shotFromAng = e.headAngle) {
 // =========================================================================
 // SECTION: LAYER 2 — Atomic Task Execution & Hard Interrupts
 // =========================================================================
-function makeSoldier(id, roleKey, waypoints, flankSign, team) {
-  const cfg = ROLES[roleKey];
+function makeSoldier(id, roleKey, waypoints, flankSign, team, armorProfile = null) {
+  const baseCfg = ROLES[roleKey];
   const start = waypoints[0];
-  return {
-    id, role: roleKey, team, cfg,
-    x: start.x, y: start.y, r: cfg.r, vx: 0, vy: 0,
-    hp: cfg.hp, maxHp: cfg.hp,
-    mag: cfg.magSize, reloadTimer: 0,
+  const soldier = {
+    id, role: roleKey, team, baseCfg, cfg: { ...baseCfg }, effCfg: { ...baseCfg },
+    armorProfile: armorProfile ? { ...armorProfile } : null,
+    armor: getArmorCapabilities(armorProfile?.tier || 'ultraLight'),
+    focusHalfRad: FOCUS_HALF_RAD, periphHalfRad: PERIPH_HALF_RAD,
+    x: start.x, y: start.y, r: baseCfg.r, vx: 0, vy: 0,
+    hp: baseCfg.hp, maxHp: baseCfg.hp,
+    mag: baseCfg.magSize, reloadTimer: 0,
     suppression: 0,
     waypoints, wpIndex: 1 % waypoints.length,
     bodyAngle: SPAWN_FACING, headAngle: SPAWN_FACING, aimAngle: SPAWN_FACING,
@@ -4466,7 +4856,9 @@ function makeSoldier(id, roleKey, waypoints, flankSign, team) {
     canSee: false, inFocusCone: false, exposedSeeSec: 0, lastSeenTime: -99, lastHitTime: -99,
     belief: null,
     stationary: false,
-    stance: 'stand', crouch: 0,
+    stance: 'stand', crouch: 0, kneelWeight: 0, peekLean: 0, peekSign: 0,
+    isSprinting: false, stateTransitionTimer: 0, stateTransitionDur: 0, lastMotionMode: 'hold',
+    bboxRecheckTimer: 0,
     idleHoldSec: 0, duelLoad: 0,
     moveYield: null, yieldPauseTimer: 0,
     retreatPlan: null, dutyMemory: null, echelonPartnerId: null,
@@ -4478,35 +4870,97 @@ function makeSoldier(id, roleKey, waypoints, flankSign, team) {
     thoughts: [], lastThinkKey: '', lastThinkTime: -99,
     spawnWaypoints: waypoints
   };
+  refreshSoldierParams(soldier);
+  return soldier;
+}
+
+function computePeekSignForSlot(e, slot) {
+  if (!slot || slot.obsId == null || slot.obsId < 0 || slot.obsId >= coverObstacles.length) return e.flankSign || 1;
+  const obs = coverObstacles[slot.obsId];
+  if (!obs || !obs.isHigh) return 0;
+  const ref = e.canSee ? player : (e.task.exitTarget || e.belief);
+  if (!ref) return e.flankSign || 1;
+  const ax = ref.x - e.x, ay = ref.y - e.y;
+  const al = Math.hypot(ax, ay) || 1;
+  const rx = -ay / al, ry = ax / al;
+  const ox = obs.x + obs.w * 0.5 - e.x, oy = obs.y + obs.h * 0.5 - e.y;
+  const side = ox * rx + oy * ry;
+  return side >= 0 ? -1 : 1;
 }
 
 function updateSoldierStance(e, dt) {
   const t = e.task;
+  const armor = e.armor || getArmorCapabilities('ultraLight');
+  const w = armor.weightCoeff;
+  const rate = Math.max(1, combatCfg.aiStanceTransitionRate) * w;
   let desired = 'stand';
-  if (t.type === 'COVER_RELOAD') {
-    const goal = t.slot ? { x: t.slot.shadowX ?? t.slot.x, y: t.slot.shadowY ?? t.slot.y } : null;
-    const nearGoal = !goal || Math.hypot(e.x - goal.x, e.y - goal.y) <= 28;
-    const idx = clamp((e.y / NAV_CELL) | 0, 0, NAV_ROWS - 1) * NAV_COLS + clamp((e.x / NAV_CELL) | 0, 0, NAV_COLS - 1);
-    if (e.stationary || nearGoal || (e.reloadTimer > 0 && cellCoverType[idx] >= 1)) desired = 'crouch';
-  } else if (t.type === 'STANDBY') {
-    const goal = t.slot;
-    if (e.stationary || (goal && Math.hypot(e.x - goal.x, e.y - goal.y) <= 22)) desired = 'crouch';
-  } else if (t.type === 'HOLD_ANGLE') {
-    if (e.reloadTimer > 0 || (e.suppression >= 0.52 && t.slot && (t.slot.peekType === 'low_over' || t.slot.isLowCover))) {
-      desired = 'crouch';
+  let crouchTarget = 0;
+  let peekTarget = 0;
+
+  if (!armor.canCrouch) {
+    // Juggernaut: cannot crouch, cannot kneel, cannot side-peek
+    desired = 'stand';
+    crouchTarget = 0;
+    peekTarget = 0;
+  } else {
+    const slot = t.slot;
+    const isLowSlot = !!(slot && (slot.peekType === 'low_over' || slot.isLowCover));
+    if (t.type === 'COVER_RELOAD') {
+      const goal = slot ? { x: slot.shadowX ?? slot.x, y: slot.shadowY ?? slot.y } : null;
+      const nearGoal = !goal || Math.hypot(e.x - goal.x, e.y - goal.y) <= 28;
+      const idx = clamp((e.y / NAV_CELL) | 0, 0, NAV_ROWS - 1) * NAV_COLS + clamp((e.x / NAV_CELL) | 0, 0, NAV_COLS - 1);
+      if (e.stationary || nearGoal || (e.reloadTimer > 0 && cellCoverType[idx] >= 1)) {
+        desired = 'crouch';
+        crouchTarget = 1;
+      }
+    } else if (t.type === 'STANDBY') {
+      const goal = slot;
+      if (e.stationary || (goal && Math.hypot(e.x - goal.x, e.y - goal.y) <= 22)) {
+        desired = 'crouch';
+        crouchTarget = 1;
+      }
+    } else if (t.type === 'HOLD_ANGLE') {
+      if (e.reloadTimer > 0 || (e.suppression >= 0.52 && isLowSlot)) {
+        desired = 'crouch';
+        crouchTarget = 1;
+      } else if (isLowSlot) {
+        if (armor.canTactical) {
+          // Low cover shoot-over: half-kneeling brace (0.45)
+          desired = 'kneel';
+          crouchTarget = 0.45;
+        } else {
+          // Super-heavy cannot perform tactical kneeling: stand to fire over low cover
+          desired = 'stand';
+          crouchTarget = 0;
+        }
+      } else if (slot && armor.canTactical) {
+        // High cover side peek: FULL STANDING (no knee bend!), lean upper body around edge
+        desired = 'stand';
+        crouchTarget = 0;
+        const dGoal = Math.hypot(e.x - slot.x, e.y - slot.y);
+        if (e.stationary || dGoal <= 26) {
+          e.peekSign = computePeekSignForSlot(e, slot);
+          peekTarget = e.peekSign;
+        }
+      }
     }
   }
+
   e.stance = desired;
-  const target = desired === 'crouch' ? 1 : 0;
-  e.crouch += (target - e.crouch) * (1 - Math.exp(-10 * dt));
-  if (Math.abs(e.crouch - target) < 0.005) e.crouch = target;
+  e.crouch += (crouchTarget - e.crouch) * (1 - Math.exp(-rate * dt));
+  if (Math.abs(e.crouch - crouchTarget) < 0.005) e.crouch = crouchTarget;
+  const kneelTarget = desired === 'kneel' ? 1 : 0;
+  e.kneelWeight = (e.kneelWeight || 0) + (kneelTarget - (e.kneelWeight || 0)) * (1 - Math.exp(-rate * dt));
+  if (Math.abs(e.kneelWeight - kneelTarget) < 0.005) e.kneelWeight = kneelTarget;
+  e.peekLean = (e.peekLean || 0) + (peekTarget - (e.peekLean || 0)) * (1 - Math.exp(-rate * dt));
+  if (Math.abs(e.peekLean - peekTarget) < 0.005) e.peekLean = peekTarget;
 }
 
 function updateSoldier(e, dt) {
   if (!e.alive) {
     e.respawnTimer -= dt;
     if (e.respawnTimer <= 0) {
-      const fresh = makeSoldier(e.id, e.role, e.spawnWaypoints, e.flankSign, e.team);
+      const fresh = makeSoldier(e.id, e.role, e.spawnWaypoints, e.flankSign, e.team, e.armorProfile);
       fresh.thoughts = e.thoughts;
       Object.assign(e, fresh);
       worldModel.dirty = true;
@@ -4515,6 +4969,12 @@ function updateSoldier(e, dt) {
     }
     return;
   }
+  if (e.stateTransitionTimer > 0) e.stateTransitionTimer = Math.max(0, e.stateTransitionTimer - dt);
+  const wCoeff = e.armor ? e.armor.weightCoeff : 1.0;
+  const headRate = Math.max(1, combatCfg.aiTurnHeadRate) * wCoeff;
+  const bodyRate = Math.max(1, combatCfg.aiTurnBodyRate) * wCoeff;
+  const aimRate = Math.max(1, combatCfg.aiAimTrackRate) * wCoeff;
+  const fHalfSelf = e.focusHalfRad ?? FOCUS_HALF_RAD;
   updateSoldierStance(e, dt);
 
   e.hitFlash = Math.max(0, e.hitFlash - dt);
@@ -4550,8 +5010,8 @@ function updateSoldier(e, dt) {
     e.lastSeenTime = simTime;
     e.idleHoldSec = 0;
     markSquadContact(player.x, player.y);
-    // Peripheral sighting instantly snaps head toward player so focus cone locks cleanly!
-    e.headAngle = lerpAngle(e.headAngle, toPlayerAng, Math.min(1, dt * 14));
+    // Peripheral sighting pulls head toward player at armor-weighted turn speed so focus cone locks cleanly!
+    e.headAngle = lerpAngle(e.headAngle, toPlayerAng, Math.min(1, dt * headRate));
     if (e.inFocusCone) e.reactionTimer = Math.min(1.2, e.reactionTimer + dt);
     const hadNoRecent = !e.belief || (simTime - e.belief.time) > 2.2 || e.belief.source !== 'SEEN';
     e.belief = { x: player.x, y: player.y, time: simTime, source: 'SEEN', confidence: 1.0 };
@@ -4623,7 +5083,7 @@ function updateSoldier(e, dt) {
       if (bAge > minAge) {
         const bDist = Math.hypot(e.belief.x - e.x, e.belief.y - e.y);
         const bAng = Math.atan2(e.belief.y - e.y, e.belief.x - e.x);
-        if (bDist <= maxVisD && Math.abs(angleDiff(bAng, e.headAngle)) <= FOCUS_HALF_RAD * 1.45 && !rayHitsVision3D(e.x, e.y, getSoldierEyeH(e), e.belief.x, e.belief.y, PLAYER_CROUCH_TARGET_H)) {
+        if (bDist <= maxVisD && Math.abs(angleDiff(bAng, e.headAngle)) <= fHalfSelf * 1.45 && !rayHitsVision3D(e.x, e.y, getSoldierEyeH(e), e.belief.x, e.belief.y, PLAYER_CROUCH_TARGET_H)) {
           const oldX = e.belief.x, oldY = e.belief.y;
           const nxt = markSpotCleared(e, oldX, oldY, true);
           think(e, `目视确认推测点(${Math.round(oldX)},${Math.round(oldY)})无人`, nxt ? `全队排空→转搜(${Math.round(nxt.x)},${Math.round(nxt.y)})` : '周边已清空');
@@ -4706,10 +5166,10 @@ function updateSoldier(e, dt) {
 
   if (t.type === 'PATROL') {
     const wp = e.waypoints[e.wpIndex];
-    if (moveAlongPath(e, wp.x, wp.y, e.cfg.speed * 0.65, dt)) e.wpIndex = (e.wpIndex + 1) % e.waypoints.length;
+    if (moveAlongPath(e, wp.x, wp.y, e.cfg.speed * 0.65, dt, false)) e.wpIndex = (e.wpIndex + 1) % e.waypoints.length;
     e.scanPhase += dt * 1.4;
-    e.headAngle = lerpAngle(e.headAngle, e.bodyAngle + Math.sin(e.scanPhase) * 0.75, Math.min(1, dt * 6));
-    e.aimAngle = lerpAngle(e.aimAngle, e.headAngle, Math.min(1, dt * 6));
+    e.headAngle = lerpAngle(e.headAngle, e.bodyAngle + Math.sin(e.scanPhase) * 0.75, Math.min(1, dt * headRate * 0.6));
+    e.aimAngle = lerpAngle(e.aimAngle, e.headAngle, Math.min(1, dt * aimRate * 0.65));
     const r = raycastObstacles3D(e.x, e.y, STAND_EYE_H, e.x + Math.cos(e.aimAngle) * 140, e.y + Math.sin(e.aimAngle) * 140, STAND_EYE_H);
     e.aimDebug = { x: r.x, y: r.y, kind: 'WATCH', label: '扫视' };
     return;
@@ -4723,15 +5183,33 @@ function updateSoldier(e, dt) {
     const goal = t.slot ? { x: t.slot.shadowX ?? t.slot.x, y: t.slot.shadowY ?? t.slot.y } : null;
     if (goal && Math.hypot(e.x - goal.x, e.y - goal.y) > 12) {
       e.stationary = false;
-      const spd = t.swapPartnerId ? e.cfg.speed * 1.2 : ((t.hipfireOnRetreat && e.canSee) ? e.cfg.speed * 0.68 : e.cfg.speed * 1.15);
-      moveAlongPath(e, goal.x, goal.y, spd, dt);
+      const retreatScale = Math.max(0.3, combatCfg.aiCoverRetreatRate ?? 1.0);
+      const wantSp = !t.hipfireOnRetreat && !e.canSee;
+      const spd = (t.swapPartnerId ? e.cfg.speed * 1.2 : ((t.hipfireOnRetreat && e.canSee) ? e.cfg.speed * 0.68 : e.cfg.speed * combatCfg.aiSprintMult)) * retreatScale;
+      moveAlongPath(e, goal.x, goal.y, spd, dt, wantSp);
     } else {
-      e.stationary = true; e.vx = 0; e.vy = 0;
+      e.stationary = true;
+      stopSoldier(e, dt);
+      // Periodic bounding-box re-check against AI belief while hiding (tuck deeper if suppression rises or belief shifts)
+      e.bboxRecheckTimer = (e.bboxRecheckTimer || 0) - dt;
+      if (e.bboxRecheckTimer <= 0 && e.belief && t.slot) {
+        e.bboxRecheckTimer = 0.25;
+        const hideSt = getSoldierHideStance(e);
+        const bodyH = getSoldierBodyHalfWidthPx(e);
+        const halfW = getSoldierCoverHalfWidthPx(e);
+        if (!isBBoxHiddenFrom(e.x, e.y, e.belief.x, e.belief.y, PLAYER_STAND_EYE_H, hideSt, halfW, bodyH)) {
+          const tuck = refineBBoxTuckSpot(e.x, e.y, t.slot.obsId, e.belief.x, e.belief.y, worldModel.frontiers, hideSt, halfW, bodyH, e);
+          if (tuck && Math.hypot(tuck.x - e.x, tuck.y - e.y) > 6) {
+            t.slot = { ...t.slot, x: tuck.x, y: tuck.y, shadowX: tuck.x, shadowY: tuck.y };
+            e.stationary = false;
+          }
+        }
+      }
     }
     if (e.belief) {
       const ang = Math.atan2((e.canSee ? player.y : e.belief.y) - e.y, (e.canSee ? player.x : e.belief.x) - e.x);
-      e.aimAngle = lerpAngle(e.aimAngle, ang, Math.min(1, dt * 10));
-      if (!e.canSee) e.headAngle = lerpAngle(e.headAngle, ang, Math.min(1, dt * 10));
+      e.aimAngle = lerpAngle(e.aimAngle, ang, Math.min(1, dt * aimRate));
+      if (!e.canSee) e.headAngle = lerpAngle(e.headAngle, ang, Math.min(1, dt * headRate));
     }
     e.aimDebug = e.canSee ? { x: player.x, y: player.y, kind: 'TGT', label: '目标' } : (e.belief ? { x: e.belief.x, y: e.belief.y, kind: 'MEM', label: '记忆' } : null);
     if (t.hipfireOnRetreat && e.canSee) tryFireSoldier(e, player.x + player.vx * 0.1, player.y + player.vy * 0.1, 0.25, false);
@@ -4807,13 +5285,14 @@ function updateSoldier(e, dt) {
         }
       }
       if (holdStagger) {
-        e.vx = 0; e.vy = 0;
+        stopSoldier(e, dt);
       } else {
         const takeoverBoost = (t.intent === 'RELIEF_TAKEOVER' && simTime < (t.relievingUntil || 0)) ? 1.08 : 1.0;
-        moveAlongPath(e, goal.x, goal.y, e.cfg.speed * (e.canSee ? 0.72 : takeoverBoost), dt);
+        moveAlongPath(e, goal.x, goal.y, e.cfg.speed * (e.canSee ? 0.72 : takeoverBoost), dt, false);
       }
     } else {
-      e.stationary = true; e.vx = 0; e.vy = 0;
+      e.stationary = true;
+      stopSoldier(e, dt);
       if (t.swapPartnerId) {
         const sp = squad.find((o) => o.id === t.swapPartnerId && o.alive);
         if (!sp || sp.task.type !== 'COVER_RELOAD') t.swapPartnerId = null;
@@ -4824,9 +5303,9 @@ function updateSoldier(e, dt) {
       ? { x: player.x + player.vx * 0.15, y: player.y + player.vy * 0.15 }
       : (t.exitTarget && !raycastVision3D(e.x, e.y, getSoldierEyeH(e), t.exitTarget.x, t.exitTarget.y, PLAYER_STAND_TARGET_H).hit ? t.exitTarget : (e.belief || { x: e.x - 100, y: e.y }));
     const aimAng = Math.atan2(aimPt.y - e.y, aimPt.x - e.x);
-    e.aimAngle = lerpAngle(e.aimAngle, aimAng, Math.min(1, dt * 12));
-    if (e.stationary) e.bodyAngle = lerpAngle(e.bodyAngle, e.aimAngle, Math.min(1, dt * 8));
-    if (!e.canSee) e.headAngle = lerpAngle(e.headAngle, e.aimAngle, Math.min(1, dt * 10));
+    e.aimAngle = lerpAngle(e.aimAngle, aimAng, Math.min(1, dt * aimRate));
+    if (e.stationary) e.bodyAngle = lerpAngle(e.bodyAngle, e.aimAngle, Math.min(1, dt * bodyRate));
+    if (!e.canSee) e.headAngle = lerpAngle(e.headAngle, e.aimAngle, Math.min(1, dt * headRate));
 
     e.aimDebug = e.canSee
       ? { x: player.x, y: player.y, kind: 'TGT', label: '目标' }
@@ -4841,15 +5320,16 @@ function updateSoldier(e, dt) {
   if (t.type === 'ADVANCE_SPRINT' || t.type === 'ADVANCE_SUPPRESS') {
     const goal = t.slot;
     const isSupp = t.type === 'ADVANCE_SUPPRESS';
-    const moveSpeed = isSupp ? e.cfg.speed * 0.64 : e.cfg.speed * 1.18;
-    const arrived = !goal || moveAlongPath(e, goal.x, goal.y, moveSpeed, dt);
+    const wantsSprint = !isSupp;
+    const moveSpeed = isSupp ? e.cfg.speed * 0.64 : e.cfg.speed * (e.armor && e.armor.canSprint ? combatCfg.aiSprintMult : 1.0);
+    const arrived = !goal || moveAlongPath(e, goal.x, goal.y, moveSpeed, dt, wantsSprint);
 
     const aimPt = (t.exitTarget && !raycastVision3D(e.x, e.y, getSoldierEyeH(e), t.exitTarget.x, t.exitTarget.y, PLAYER_STAND_TARGET_H).hit) ? t.exitTarget : (e.belief || goal);
     if (aimPt) {
       const ang = Math.atan2(aimPt.y - e.y, aimPt.x - e.x);
-      e.aimAngle = lerpAngle(e.aimAngle, ang, Math.min(1, dt * 10));
+      e.aimAngle = lerpAngle(e.aimAngle, ang, Math.min(1, dt * aimRate));
       const neckRel = clamp(angleDiff(ang, e.bodyAngle), -1.35, 1.35);
-      e.headAngle = lerpAngle(e.headAngle, e.bodyAngle + neckRel, Math.min(1, dt * 9));
+      e.headAngle = lerpAngle(e.headAngle, e.bodyAngle + neckRel, Math.min(1, dt * headRate));
       e.aimDebug = isSupp
         ? { x: aimPt.x, y: aimPt.y, kind: 'PRED', label: '压推' }
         : { x: aimPt.x, y: aimPt.y, kind: 'WATCH', label: '快推' };
@@ -4880,9 +5360,24 @@ function updateSoldier(e, dt) {
     const dGoal = goal ? Math.hypot(e.x - goal.x, e.y - goal.y) : 0;
     if (goal && dGoal > (e.stationary ? 24 : 13)) {
       e.stationary = false;
-      moveAlongPath(e, goal.x, goal.y, e.cfg.speed * 0.92, dt);
+      moveAlongPath(e, goal.x, goal.y, e.cfg.speed * 0.92, dt, false);
     } else {
-      e.stationary = true; e.vx = 0; e.vy = 0;
+      e.stationary = true;
+      stopSoldier(e, dt);
+      e.bboxRecheckTimer = (e.bboxRecheckTimer || 0) - dt;
+      if (e.bboxRecheckTimer <= 0 && e.belief && t.slot) {
+        e.bboxRecheckTimer = 0.28;
+        const hideSt = getSoldierHideStance(e);
+        const bodyH = getSoldierBodyHalfWidthPx(e);
+        const halfW = getSoldierCoverHalfWidthPx(e);
+        if (!isBBoxHiddenFrom(e.x, e.y, e.belief.x, e.belief.y, PLAYER_STAND_EYE_H, hideSt, halfW, bodyH)) {
+          const tuck = refineBBoxTuckSpot(e.x, e.y, t.slot.obsId, e.belief.x, e.belief.y, worldModel.frontiers, hideSt, halfW, bodyH, e);
+          if (tuck && Math.hypot(tuck.x - e.x, tuck.y - e.y) > 6) {
+            t.slot = { ...t.slot, x: tuck.x, y: tuck.y, shadowX: tuck.x, shadowY: tuck.y };
+            e.stationary = false;
+          }
+        }
+      }
       if (e.mag < e.cfg.magSize * 0.65 && e.reloadTimer <= 0) {
         e.reloadTimer = e.cfg.reloadTime;
         say(e, '战术换弹', 1.1);
@@ -4891,10 +5386,10 @@ function updateSoldier(e, dt) {
     }
     if (e.belief) {
       const baseAng = Math.atan2(e.belief.y - e.y, e.belief.x - e.x) + e.flankSign * 0.4;
-      e.aimAngle = lerpAngle(e.aimAngle, baseAng, Math.min(1, dt * 7));
-      if (e.stationary) e.bodyAngle = lerpAngle(e.bodyAngle, e.aimAngle, Math.min(1, dt * 6));
+      e.aimAngle = lerpAngle(e.aimAngle, baseAng, Math.min(1, dt * aimRate * 0.75));
+      if (e.stationary) e.bodyAngle = lerpAngle(e.bodyAngle, e.aimAngle, Math.min(1, dt * bodyRate * 0.8));
       e.scanPhase += dt * 1.3;
-      e.headAngle = lerpAngle(e.headAngle, e.aimAngle + Math.sin(e.scanPhase) * 0.4, Math.min(1, dt * 7));
+      e.headAngle = lerpAngle(e.headAngle, e.aimAngle + Math.sin(e.scanPhase) * 0.4, Math.min(1, dt * headRate * 0.7));
     }
     const r = raycastObstacles3D(e.x, e.y, getSoldierEyeH(e), e.x + Math.cos(e.aimAngle) * 150, e.y + Math.sin(e.aimAngle) * 150, STAND_EYE_H);
     e.aimDebug = { x: r.x, y: r.y, kind: 'WATCH', label: '待命' };
@@ -4908,7 +5403,7 @@ function updateSoldier(e, dt) {
 
     // If we now have unobstructed close view of clearPt (or arrived on top of it) and STILL don't see player -> CLEAR IT GLOBALLY!
     const clearDirectlyVisible = distClear < 210 && !rayHitsVision3D(e.x, e.y, getSoldierEyeH(e), clearPt.x, clearPt.y, PLAYER_CROUCH_TARGET_H);
-    if (distClear < 34 || (clearDirectlyVisible && Math.abs(angleDiff(Math.atan2(clearPt.y - e.y, clearPt.x - e.x), e.headAngle)) <= FOCUS_HALF_RAD * 1.35)) {
+    if (distClear < 34 || (clearDirectlyVisible && Math.abs(angleDiff(Math.atan2(clearPt.y - e.y, clearPt.x - e.x), e.headAngle)) <= fHalfSelf * 1.35)) {
       const nxt = markSpotCleared(e, clearPt.x, clearPt.y, true);
       t.piePivot = null; t.pieStep = 0; t.leaseUntil = 0;
       t.exitTarget = nxt || null;
@@ -4947,10 +5442,10 @@ function updateSoldier(e, dt) {
         const pieAimX = t.piePivot.x + Math.cos(edgeAng) * 95;
         const pieAimY = t.piePivot.y + Math.sin(edgeAng) * 95;
 
-        const reachedSlice = moveAlongPath(e, px, py, e.cfg.speed * 0.76, dt);
+        const reachedSlice = moveAlongPath(e, px, py, e.cfg.speed * 0.76, dt, false);
         const ang = Math.atan2(pieAimY - e.y, pieAimX - e.x);
-        e.aimAngle = lerpAngle(e.aimAngle, ang, Math.min(1, dt * 12));
-        e.headAngle = lerpAngle(e.headAngle, e.aimAngle, Math.min(1, dt * 12));
+        e.aimAngle = lerpAngle(e.aimAngle, ang, Math.min(1, dt * aimRate));
+        e.headAngle = lerpAngle(e.headAngle, e.aimAngle, Math.min(1, dt * headRate));
         e.aimDebug = { x: pieAimX, y: pieAimY, kind: 'PIE', label: '切角' };
 
         if (reachedSlice) {
@@ -4978,15 +5473,15 @@ function updateSoldier(e, dt) {
       }
     }
     // Otherwise cautiously advance toward the uncertain cover shadow while sweeping
-    if (moveAlongPath(e, clearPt.x, clearPt.y, e.cfg.speed * 0.84, dt)) {
+    if (moveAlongPath(e, clearPt.x, clearPt.y, e.cfg.speed * 0.84, dt, false)) {
       const nxt = markSpotCleared(e, clearPt.x, clearPt.y, true);
       t.leaseUntil = 0;
       t.exitTarget = nxt || null;
     }
     e.scanPhase += dt * 1.8;
     const ang = Math.atan2(clearPt.y - e.y, clearPt.x - e.x);
-    e.headAngle = lerpAngle(e.headAngle, ang + Math.sin(e.scanPhase) * 0.5, Math.min(1, dt * 8));
-    e.aimAngle = lerpAngle(e.aimAngle, e.headAngle, Math.min(1, dt * 8));
+    e.headAngle = lerpAngle(e.headAngle, ang + Math.sin(e.scanPhase) * 0.5, Math.min(1, dt * headRate * 0.8));
+    e.aimAngle = lerpAngle(e.aimAngle, e.headAngle, Math.min(1, dt * aimRate * 0.8));
     e.aimDebug = { x: clearPt.x, y: clearPt.y, kind: 'SRCH', label: '清点' };
   }
 }
@@ -5000,7 +5495,7 @@ function updateVisualElimination() {
     for (let i = 0; i < coverNodes.length; i++) {
       const n = coverNodes[i];
       if (Math.hypot(n.x - e.x, n.y - e.y) > PERIPH_RANGE) continue;
-      if (Math.abs(angleDiff(Math.atan2(n.y - e.y, n.x - e.x), e.headAngle)) > FOCUS_HALF_RAD * 1.4) continue;
+      if (Math.abs(angleDiff(Math.atan2(n.y - e.y, n.x - e.x), e.headAngle)) > (e.focusHalfRad ?? FOCUS_HALF_RAD) * 1.4) continue;
       if (!rayHitsVision3D(e.x, e.y, getSoldierEyeH(e), n.x, n.y, PLAYER_CROUCH_TARGET_H)) spotClearedAt[i] = simTime;
     }
   }
@@ -5237,7 +5732,7 @@ function kill(i) {
 function respawn(i, x, z) {
   const e = squad[i];
   if (!e) return;
-  const fresh = makeSoldier(e.id, e.role, e.spawnWaypoints, e.flankSign, e.team);
+  const fresh = makeSoldier(e.id, e.role, e.spawnWaypoints, e.flankSign, e.team, e.armorProfile);
   fresh.index = i;
   fresh.thoughts = e.thoughts;
   Object.assign(e, fresh);
@@ -5301,6 +5796,7 @@ reset();
 
 return {
   reset, step, setPlayer, playerShot, hit, kill, respawn, setDisabled, setHp, setWeaponLost, label,
+  setCombatConfig, setUnitArmor, combatCfg,
   addSmoke, addFlash, applySoldierDamage, setStrictComms,
   get squad() { return squad; },
   get player() { return player; },
@@ -5317,6 +5813,8 @@ return {
   navBlocked, NAV_CELL, NAV_COLS, NAV_ROWS,
   coverNodes, coverNodeSafety, coverNodeStandSafety, coverNodeCrouchSafety, getCoverNodeSafety,
   sampleTemp, sampleCrouchTemp, evaluateCoverSafety,
+  evaluateCoverSafetyBBox, isBBoxHiddenFrom, refineBBoxTuckSpot,
+  getSoldierCoverHalfWidthPx, getSoldierBodyHalfWidthPx, getSoldierHideStance,
   raycastObstacles, raycastObstacles3D, raycastCoverObstacles3D, resolveCircleObstacles,
   computeCombinedVisionFrontiers, computeTemperatureField, depositBulletHeat, emitSignal,
   getSoldierEyeH, getSoldierMuzzleH, getPlayerTargetH,

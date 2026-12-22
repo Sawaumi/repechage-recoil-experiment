@@ -75,6 +75,8 @@ let driftRoll = 0;
 let approachSignYaw = 1;   // 累计后座：最近一发的偏航方向
 let approachSignRoll = 1;  // 累计后座：最近一发的滚转方向
 let bobPhase = 0;
+let sprintT = 0;           // 疾跑过渡权重 (0..1)
+let sprintFireDelay = 0;   // 疾跑切开火/开镜起手延迟 (s)
 
 let pendingPitch = 0;
 let pendingYaw = 0;
@@ -113,6 +115,7 @@ const feedback = initFeedback();
    8. 输入
    ===================================================================== */
 const isCrouchHeld = () => !!(keys['ControlLeft'] || keys['KeyC']);
+const isSprintHeld = () => !!(keys['ShiftLeft'] || keys['ShiftRight']);
 
 window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyG' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey &&
@@ -123,7 +126,7 @@ window.addEventListener('keydown', (e) => {
   if (locked && e.code === 'KeyV' && !e.repeat) combat.toggle();
   if (locked && e.code === 'KeyM' && !e.repeat) combat.toggleMap();
   keys[e.code] = true;
-  if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyC', 'ControlLeft', 'Space'].includes(e.code)) {
+  if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyC', 'ControlLeft', 'ShiftLeft', 'ShiftRight', 'Space'].includes(e.code)) {
     e.preventDefault();
   }
 });
@@ -137,6 +140,8 @@ window.addEventListener('blur', () => {
   firing = false;
   semiShotQueued = false;
   adsHeld = false;
+  sprintT = 0;
+  sprintFireDelay = 0;
   frameDX = 0;
   frameDY = 0;
 });
@@ -151,11 +156,17 @@ document.addEventListener('mousedown', (e) => {
   if (!locked) return;
   if (e.button === 0) {
     firing = true;
+    if (sprintT > 0.25) {
+      sprintFireDelay = Math.max(sprintFireDelay, Math.max(0, CONFIG.move.sprintToFireDelayMs || 0) / 1000);
+    }
     if (CONFIG.recoil.fireMode === 'semi') semiShotQueued = true;
   }
   if (e.button === 2) {
     if (CONFIG.aim.adsMode === 'toggle') adsHeld = !adsHeld;
     else adsHeld = true;
+    if (adsHeld && sprintT > 0.25) {
+      sprintFireDelay = Math.max(sprintFireDelay, Math.max(0, CONFIG.move.sprintToFireDelayMs || 0) / 1000);
+    }
     e.preventDefault();
   }
 });
@@ -195,6 +206,8 @@ document.addEventListener('pointerlockchange', () => {
     firing = false;
     semiShotQueued = false;
     adsHeld = false;
+    sprintT = 0;
+    sprintFireDelay = 0;
     frameDX = 0;
     frameDY = 0;
     for (const k in keys) keys[k] = false;
@@ -591,6 +604,8 @@ function update(dt) {
   if (combat.update(dt, locked) || combat.down) {
     velocity.set(0,0);
     firing = semiShotQueued = adsHeld = false;
+    sprintT = 0;
+    sprintFireDelay = 0;
     for (const k in keys) keys[k] = false;
     frameDX = frameDY = 0;
   }
@@ -636,10 +651,11 @@ function update(dt) {
   /* ---- 12.2 开火节奏 ---- */
   timeSinceLastShot += dt;
   if (fireCooldown > 0) fireCooldown = Math.max(0, fireCooldown - dt);
+  if (sprintFireDelay > 0) sprintFireDelay = Math.max(0, sprintFireDelay - dt);
   const semiMode = CONFIG.recoil.fireMode === 'semi';
   if (!semiMode) semiShotQueued = false;
   const wantFire = semiMode ? semiShotQueued : firing;
-  if (wantFire && fireCooldown <= 0) {
+  if (wantFire && fireCooldown <= 0 && sprintFireDelay <= 0) {
     fireShot();
     fireCooldown = 60 / CONFIG.recoil.rpm;
     if (semiMode) semiShotQueued = false;
@@ -817,10 +833,21 @@ function update(dt) {
 
   world.pitchObject.rotation.x = THREE.MathUtils.clamp(world.pitchObject.rotation.x, -HALF_PI_LIMIT, HALF_PI_LIMIT);
 
-  /* ---- 12.5 移动（Source 风格） ---- */
+  /* ---- 12.5 移动（Source 风格 + 疾跑/蹲起加速度过渡） ---- */
   firePenaltyTimer = Math.max(0, firePenaltyTimer - dt);
+  const fwdInput = (keys['KeyW'] ? 1 : 0) - (keys['KeyS'] ? 1 : 0);
+  const sideInput = (keys['KeyD'] ? 1 : 0) - (keys['KeyA'] ? 1 : 0);
+  const wantsSprint = isSprintHeld() && fwdInput > 0 && !crouching && !adsHeld && !firing && firePenaltyTimer <= 0;
+  const standSpan = Math.max(0.05, CONFIG.move.standHeight - CONFIG.move.crouchHeight);
+  const standBlend = THREE.MathUtils.clamp((world.yawObject.position.y - CONFIG.move.crouchHeight) / standSpan, 0, 1);
+  const standUpAccelScale = (!crouching && standBlend < 0.98)
+    ? THREE.MathUtils.lerp(Math.max(0.1, CONFIG.move.standUpAccelMult ?? 0.65), 1, standBlend)
+    : 1;
   const firePenalty = Math.min(100, Math.max(0, CONFIG.move.firingMovePenalty || 0)) / 100;
-  const maxSpeed = (crouching ? CONFIG.move.crouchSpeed : CONFIG.move.walkSpeed) *
+  const baseMaxSpeed = crouching
+    ? CONFIG.move.crouchSpeed
+    : (wantsSprint ? (CONFIG.move.sprintSpeed ?? 9.2) : THREE.MathUtils.lerp(CONFIG.move.crouchSpeed, CONFIG.move.walkSpeed, standBlend));
+  const maxSpeed = baseMaxSpeed *
     (adsHeld ? CONFIG.move.adsSpeedMult : 1.0) *
     (firePenaltyTimer > 0 ? 1 - firePenalty : 1.0);
 
@@ -833,9 +860,6 @@ function update(dt) {
     velocity.set(0, 0);
   }
 
-  const fwdInput = (keys['KeyW'] ? 1 : 0) - (keys['KeyS'] ? 1 : 0);
-  const sideInput = (keys['KeyD'] ? 1 : 0) - (keys['KeyA'] ? 1 : 0);
-
   if (fwdInput !== 0 || sideInput !== 0) {
     const yaw = world.yawObject.rotation.y;
     const sin = Math.sin(yaw);
@@ -847,21 +871,36 @@ function update(dt) {
     if (len > 1e-6) {
       wx /= len;
       wz /= len;
-      velocity.x += wx * CONFIG.move.accel * dt;
-      velocity.y += wz * CONFIG.move.accel * dt;
+      const useSprintAccel = wantsSprint && speed >= CONFIG.move.walkSpeed * 0.92;
+      const accelRate = useSprintAccel
+        ? Math.max(1, CONFIG.move.sprintAccel ?? 22)
+        : CONFIG.move.accel * standUpAccelScale;
+      velocity.x += wx * accelRate * dt;
+      velocity.y += wz * accelRate * dt;
     }
   }
 
   speed = velocity.length();
-  if (speed > maxSpeed) velocity.multiplyScalar(maxSpeed / speed);
+  if (speed > maxSpeed) {
+    // 从疾跑退出时平滑减速到步行上限，避免瞬间截断。
+    if (!wantsSprint && speed > CONFIG.move.walkSpeed * 1.02) {
+      const targetSpd = THREE.MathUtils.lerp(speed, maxSpeed, 1 - Math.exp(-10 * dt));
+      velocity.multiplyScalar(targetSpd / speed);
+    } else {
+      velocity.multiplyScalar(maxSpeed / speed);
+    }
+  }
 
   world.yawObject.position.x += velocity.x * dt;
   world.yawObject.position.z += velocity.y * dt;
   combat.constrainPlayer();
 
-  /* ---- 12.6 下蹲高度 ---- */
+  /* ---- 12.6 下蹲/起身高度（独立速率） ---- */
   const targetHeight = crouching ? CONFIG.move.crouchHeight : CONFIG.move.standHeight;
-  const crouchAlpha = 1 - Math.exp(-CONFIG.move.crouchLerpSpeed * dt);
+  const crouchRate = crouching
+    ? (CONFIG.move.crouchDownSpeed ?? CONFIG.move.crouchLerpSpeed)
+    : (CONFIG.move.crouchUpSpeed ?? CONFIG.move.crouchLerpSpeed);
+  const crouchAlpha = 1 - Math.exp(-Math.max(1, crouchRate) * dt);
   world.yawObject.position.y += (targetHeight - world.yawObject.position.y) * crouchAlpha;
 
   /* ---- 12.7 平移微倾（A = +1, D = -1） ---- */
@@ -943,12 +982,18 @@ function update(dt) {
   world.viewmodelRoot.rotation.set(rotSwayX, rotSwayY, 0);
 
   const hSpeed = velocity.length();
-  const moveRatio = Math.min(hSpeed / Math.max(0.001, CONFIG.move.walkSpeed), 1.3);
+  const sprintTarget = (wantsSprint && hSpeed > CONFIG.move.walkSpeed * 0.65) ? 1 : 0;
+  const sprintRate = Math.max(1, CONFIG.move.sprintTransitionSpeed ?? 8.5);
+  sprintT += (sprintTarget - sprintT) * (1 - Math.exp(-sprintRate * dt));
+  if (Math.abs(sprintT - sprintTarget) < 0.004) sprintT = sprintTarget;
+  const moveRatio = Math.min(hSpeed / Math.max(0.001, CONFIG.move.walkSpeed), 1.6);
   const bobLength = Math.max(0.05, CONFIG.viewmodel.bobLength || 1);
+  const bobFreqMult = THREE.MathUtils.lerp(1, Math.max(0.5, CONFIG.move.sprintBobFreqMult ?? 1.45), sprintT);
+  const bobAmpMult = THREE.MathUtils.lerp(1, Math.max(0.5, CONFIG.move.sprintBobAmpMult ?? 2.2), sprintT);
   if (moveRatio > 0.04) {
-    bobPhase += dt * CONFIG.viewmodel.bobFreq * (0.55 + 0.45 * moveRatio) / bobLength;
+    bobPhase += dt * CONFIG.viewmodel.bobFreq * bobFreqMult * (0.55 + 0.45 * moveRatio) / bobLength;
   }
-  const bobScale = CONFIG.viewmodel.bobAmp * moveRatio * (1 - 0.85 * adsT);
+  const bobScale = CONFIG.viewmodel.bobAmp * bobAmpMult * moveRatio * (1 - 0.85 * adsT);
   const bobX = Math.cos(bobPhase) * bobScale;
   const bobY = Math.abs(Math.sin(bobPhase)) * bobScale;
 
@@ -1003,11 +1048,19 @@ function update(dt) {
   const kickY = (springRotY.value + driftYaw) * kickScale + accRotY;
   const kickZ = (springRotZ.value + driftRoll) * kickScale + accRotZ;
 
+  const sprintPose = sprintT * (1 - adsT);
+  const sprintPosX = -0.055 * sprintPose;
+  const sprintPosY = -0.048 * sprintPose;
+  const sprintPosZ = 0.03 * sprintPose;
+  const sprintRotX = -0.18 * sprintPose;
+  const sprintRotY = 0.36 * sprintPose;
+  const sprintRotZ = 0.22 * sprintPose + Math.cos(bobPhase) * 0.04 * sprintPose;
+
   viewModel.applyPose(
-    baseX + swayX + bobX + springX.value * kickScale + accPosX,
-    baseY + swayY + bobY + springY.value * kickScale + accPosY,
-    baseZ + springZ.value * kickScale + accPosZ,
-    kickX, kickY, kickZ, adsT
+    baseX + swayX + bobX + springX.value * kickScale + accPosX + sprintPosX,
+    baseY + swayY + bobY + springY.value * kickScale + accPosY + sprintPosY,
+    baseZ + springZ.value * kickScale + accPosZ + sprintPosZ,
+    kickX + sprintRotX, kickY + sprintRotY, kickZ + sprintRotZ, adsT
   );
 
   /* ---- 12.10 枪口火光、火星、抛壳、枪机、积热与烟雾 ---- */
@@ -1034,7 +1087,7 @@ function update(dt) {
   feedback.crosshairEl.style.opacity = String(1 - adsT);
   feedback.centerCrossEl.style.display = CONFIG.aim.showCenterCross ? 'block' : 'none';
 
-  feedback.stanceEl.textContent = crouching ? 'CROUCH' : 'STAND';
+  feedback.stanceEl.textContent = crouching ? 'CROUCH' : (sprintT > 0.35 ? 'SPRINT' : 'STAND');
   feedback.aimstateEl.textContent = adsHeld ? 'ADS' : 'HIP';
 
   /* ---- 12.13 清空本帧鼠标增量 ---- */

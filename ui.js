@@ -295,13 +295,22 @@ export function initUi({
 
   const fMove = gui.addFolder('Move (移动与身法)');
   fMove.add(CONFIG.move, 'walkSpeed', 3.0, 12.0, 0.5).name('站立移速');
+  fMove.add(CONFIG.move, 'sprintSpeed', 4.5, 16.0, 0.2).name('疾跑移速 (Shift)');
   fMove.add(CONFIG.move, 'standHeight', 1.2, 2.2, 0.01).name('玩家高度 (m)');
   fMove.add(CONFIG.move, 'crouchSpeed', 1.5, 6.0, 0.2).name('下蹲移速');
   fMove.add(CONFIG.move, 'adsSpeedMult', 0.3, 1.0, 0.05).name('开镜移速倍率');
   fMove.add(CONFIG.move, 'firingMovePenalty', 0, 100, 5).name('开火移速惩罚 (%)');
   fMove.add(CONFIG.move, 'firingMovePenaltyDuration', 0, 2000, 50).name('开火惩罚持续 (ms)');
   fMove.add(CONFIG.move, 'accel', 20, 120, 5).name('起步加速度');
+  fMove.add(CONFIG.move, 'sprintAccel', 5, 80, 1).name('走→疾跑加速度');
   fMove.add(CONFIG.move, 'friction', 2.0, 20.0, 0.5).name('地面摩擦力');
+  fMove.add(CONFIG.move, 'crouchDownSpeed', 2, 30, 0.5).name('下蹲过渡速度');
+  fMove.add(CONFIG.move, 'crouchUpSpeed', 2, 30, 0.5).name('起身过渡速度');
+  fMove.add(CONFIG.move, 'standUpAccelMult', 0.2, 1.2, 0.05).name('起身加速倍率');
+  fMove.add(CONFIG.move, 'sprintTransitionSpeed', 2, 20, 0.5).name('疾跑动作过渡速度');
+  fMove.add(CONFIG.move, 'sprintToFireDelayMs', 0, 500, 10).name('跑射起手延迟 (ms)');
+  fMove.add(CONFIG.move, 'sprintBobAmpMult', 0.5, 4.0, 0.1).name('疾跑摆动幅度倍率');
+  fMove.add(CONFIG.move, 'sprintBobFreqMult', 0.5, 3.0, 0.05).name('疾跑摆动频率倍率');
   fMove.add(CONFIG.move, 'strafeTiltMax', 0.0, 0.06, 0.002).name('平移微倾幅度');
   fMove.close();
 
@@ -624,6 +633,68 @@ export function initUi({
   fDummy.add(CONFIG.dummy, 'dummyStaminaRegenRate', 10, 200, 5).name('体力恢复速率 (/s)');
   fDummy.add({ reset: ragdoll.resetAllDummies }, 'reset').name('立即重置全部假人');
   fDummy.close();
+
+  const fCombat = gui.addFolder('Combat AI (实战 AI 与护甲重量)');
+  const fCombatArmor = fCombat.addFolder('护甲重量系数 (查表 · TODO 单件累加)');
+  fCombatArmor.add(CONFIG.combat, 'armorWeightUltraLight', 0.2, 1.3, 0.02).name('超轻甲');
+  fCombatArmor.add(CONFIG.combat, 'armorWeightLight', 0.2, 1.3, 0.02).name('轻甲');
+  fCombatArmor.add(CONFIG.combat, 'armorWeightMedium', 0.2, 1.3, 0.02).name('中甲');
+  fCombatArmor.add(CONFIG.combat, 'armorWeightHeavy', 0.2, 1.3, 0.02).name('重甲 (禁疾跑/可蹲镜战术)');
+  fCombatArmor.add(CONFIG.combat, 'armorWeightSuperHeavy', 0.2, 1.3, 0.02).name('超重甲 (禁疾跑战术/可蹲镜)');
+  fCombatArmor.add(CONFIG.combat, 'armorWeightJuggernaut', 0.2, 1.3, 0.02).name('推土机 (仅站立腰射)');
+  fCombatArmor.close();
+
+  const fCombatFov = fCombat.addFolder('头盔视野惩罚 (FOV)');
+  fCombatFov.add(CONFIG.combat, 'basePeriphFovDeg', 40, 260, 5).name('基础余光视野 (°)');
+  fCombatFov.add(CONFIG.combat, 'baseFocusFovDeg', 10, 120, 2).name('基础聚焦视野 (°)');
+  fCombatFov.add(CONFIG.combat, 'heavyHelmetPeriphLossDeg', 0, 100, 5).name('3级+面罩余光减少 (°)');
+  fCombatFov.add(CONFIG.combat, 'heavyShieldPeriphFovDeg', 20, 180, 5).name('铁壳头/推土机余光 (°)');
+  fCombatFov.add(CONFIG.combat, 'heavyShieldFocusFovDeg', 10, 90, 2).name('铁壳头/推土机聚焦 (°)');
+  fCombatFov.close();
+
+  const fCombatMove = fCombat.addFolder('敌人移动与动作过渡');
+  fCombatMove.add(CONFIG.combat, 'aiBaseSpeed', 1.5, 9.0, 0.1).name('基础移速 (m/s)');
+  fCombatMove.add(CONFIG.combat, 'aiSprintMult', 1.0, 1.8, 0.02).name('疾跑移速倍率');
+  fCombatMove.add(CONFIG.combat, 'aiWalkAccel', 2, 40, 0.5).name('步行加速度 (m/s²)');
+  fCombatMove.add(CONFIG.combat, 'aiSprintAccel', 2, 40, 0.5).name('疾跑加速度 (m/s²)');
+  fCombatMove.add(CONFIG.combat, 'aiDecel', 2, 50, 0.5).name('制动减速度 (m/s²)');
+  fCombatMove.add(CONFIG.combat, 'aiStanceTransitionRate', 1, 20, 0.5).name('蹲起/姿态过渡速度');
+  fCombatMove.add(CONFIG.combat, 'aiAdsRaiseRate', 1, 20, 0.5).name('抬枪开镜速度');
+  fCombatMove.add(CONFIG.combat, 'aiAdsLowerRate', 1, 20, 0.5).name('收枪关镜速度');
+  fCombatMove.add(CONFIG.combat, 'aiStateStartDelaySec', 0, 1.0, 0.02).name('状态切换起手时长 (s)');
+  fCombatMove.add(CONFIG.combat, 'aiCoverRetreatRate', 0.3, 2.0, 0.05).name('躲回掩体速度倍率');
+  fCombatMove.add(CONFIG.combat, 'aiTurnHeadRate', 1, 25, 0.5).name('转头角速度');
+  fCombatMove.add(CONFIG.combat, 'aiTurnBodyRate', 1, 25, 0.5).name('转身角速度');
+  fCombatMove.add(CONFIG.combat, 'aiAimTrackRate', 1, 25, 0.5).name('瞄准跟枪角速度');
+  fCombatMove.add(CONFIG.combat, 'aiReactDelaySec', 0, 1.0, 0.02).name('反应延迟 (s · 不随重量)');
+  fCombatMove.close();
+
+  const fCombatCover = fCombat.addFolder('掩体包围盒与受压激进度');
+  fCombatCover.add(CONFIG.combat, 'aiBodyHalfWidth', 0.14, 0.60, 0.02).name('身体包围盒半宽 (m)');
+  fCombatCover.add(CONFIG.combat, 'aiCoverMarginAggressive', 0, 0.5, 0.02).name('低受压激进余量 (m)');
+  fCombatCover.add(CONFIG.combat, 'aiCoverMarginConservative', 0, 0.9, 0.02).name('高受压保守余量 (m)');
+  fCombatCover.close();
+
+  const fCombatRoles = fCombat.addFolder('小队角色属性 (可开关)');
+  fCombatRoles.add(CONFIG.combat, 'roleModifiersEnabled').name('启用角色属性分化');
+  fCombatRoles.add(CONFIG.combat, 'roleCptSpeedMult', 0.5, 1.5, 0.02).name('CPT 移速倍率');
+  fCombatRoles.add(CONFIG.combat, 'roleCptFireCd', 0.1, 1.5, 0.02).name('CPT 射击间隔 (s)');
+  fCombatRoles.add(CONFIG.combat, 'roleCptReloadTime', 0.5, 4.0, 0.1).name('CPT 换弹时长 (s)');
+  fCombatRoles.add(CONFIG.combat, 'roleCptSuppressBias', -60, 60, 1).name('CPT 压制倾向');
+  fCombatRoles.add(CONFIG.combat, 'roleSctSpeedMult', 0.5, 1.5, 0.02).name('SCT 移速倍率');
+  fCombatRoles.add(CONFIG.combat, 'roleSctFireCd', 0.1, 1.5, 0.02).name('SCT 射击间隔 (s)');
+  fCombatRoles.add(CONFIG.combat, 'roleSctReloadTime', 0.5, 4.0, 0.1).name('SCT 换弹时长 (s)');
+  fCombatRoles.add(CONFIG.combat, 'roleSctSuppressBias', -60, 60, 1).name('SCT 压制倾向');
+  fCombatRoles.add(CONFIG.combat, 'roleRflSpeedMult', 0.5, 1.5, 0.02).name('RFL 移速倍率');
+  fCombatRoles.add(CONFIG.combat, 'roleRflFireCd', 0.1, 1.5, 0.02).name('RFL 射击间隔 (s)');
+  fCombatRoles.add(CONFIG.combat, 'roleRflReloadTime', 0.5, 4.0, 0.1).name('RFL 换弹时长 (s)');
+  fCombatRoles.add(CONFIG.combat, 'roleRflSuppressBias', -60, 60, 1).name('RFL 压制倾向');
+  fCombatRoles.add(CONFIG.combat, 'roleHvySpeedMult', 0.5, 1.5, 0.02).name('HVY 移速倍率');
+  fCombatRoles.add(CONFIG.combat, 'roleHvyFireCd', 0.1, 1.5, 0.02).name('HVY 射击间隔 (s)');
+  fCombatRoles.add(CONFIG.combat, 'roleHvyReloadTime', 0.5, 4.0, 0.1).name('HVY 换弹时长 (s)');
+  fCombatRoles.add(CONFIG.combat, 'roleHvySuppressBias', -60, 60, 1).name('HVY 压制倾向');
+  fCombatRoles.close();
+  fCombat.close();
   const fDecal = fImpact.addFolder('弹孔与命中余晖 (Decal)');
   fDecal.add(CONFIG.impact, 'decalGlowEnabled').name('命中余晖圆点开关');
   fDecal.add(CONFIG.impact, 'decalGlowFloor').name('地面命中余晖');

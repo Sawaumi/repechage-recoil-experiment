@@ -114,7 +114,7 @@ scene
 - 锁定鼠标后开始交战，**G**（或底部按钮 / 调参面板「场景模式」）切换**实战模式 / 假人模式**，**V** 切换无敌观察（敌人照常行动，显示视野内未被掩体遮挡的敌人状态），**M** 开关左下小队战术小地图。Esc 暂停敌人的决策、射击与玩家生命计时，物理与靶场特效继续运行。
 - 按 **B** 或点击底部「靶位配装」打开换装面板，解锁后也可直接点击场内标牌选择靶位。B 或 Esc 关闭，点击画布重新锁定。
 - Pointer Lock：点击画布调用 `requestPointerLock({ unadjustedMovement: true })`，失败降级为无参调用；点击调参面板不触发。
-- 按键：`W/A/S/D` 移动，`ControlLeft` / `KeyC` 按住下蹲，鼠标左键按住开火，右键开镜（`contextmenu` 已屏蔽）。
+- 按键：`W/A/S/D` 移动，`Shift` 按住疾跑（仅向前移动且非下蹲/开镜/开火时生效），`ControlLeft` / `KeyC` 按住下蹲，鼠标左键按住开火，右键开镜（`contextmenu` 已屏蔽）。
 - 鼠标增量：`frameDX = Σ movementX`，`frameDY = -Σ movementY`（向上为正），每帧末清零。
 - ESC 解锁后清空开火 / 开镜 / 按键 / 帧增量；`blur` 同样清空。
 - 开镜模式由 `CONFIG.aim.adsMode` 决定：
@@ -139,14 +139,16 @@ dPitch    =  frameDY * sens
 
 - 水平速度 `velocity (vx, vz)`：
   1. 摩擦：`drop = speed * friction * dt`，`newSpeed = max(0, speed - drop)`；
-  2. 输入：`accel * dt` 沿 `wishDir` 累加（W/S 前后、A/D 左右，按 yaw 变换）；
-  3. 限速：`maxSpeed = (crouching ? crouchSpeed : walkSpeed) * (adsHeld ? adsSpeedMult : 1) * (firePenaltyTimer > 0 ? 1 - firingMovePenalty/100 : 1)`；
+  2. 输入：按 `wishDir`（W/S 前后、A/D 左右，按 yaw 变换）累加加速度。向前按住 `Shift` 且未下蹲/开镜/开火/开火惩罚时进入疾跑意图：速度达到 `walkSpeed × 0.92` 后改用 `sprintAccel` 加速到 `sprintSpeed`；起身过程中按高度进度混合 `standUpAccelMult → 1` 的加速度倍率；
+  3. 限速：`maxSpeed = baseMaxSpeed * (adsHeld ? adsSpeedMult : 1) * (firePenaltyTimer > 0 ? 1 - firingMovePenalty/100 : 1)`，其中下蹲为 `crouchSpeed`、疾跑为 `sprintSpeed`、站立/起身中在 `crouchSpeed → walkSpeed` 间按高度进度平滑过渡；退出疾跑超速时阻尼减速而非硬截断；
+     - 疾跑切开火/开镜起手延迟：当 `sprintT > 0.25` 时开火或开镜触发 `sprintToFireDelayMs`（ms），期间阻止发射；
      - 每次 `fireShot()` 把 `firePenaltyTimer` 设为 `firingMovePenaltyDuration / 1000` 秒，**只刷新、不叠加**；
      - 每帧 `firePenaltyTimer = max(0, firePenaltyTimer - dt)`；计时结束后退出惩罚，与是否仍按住左键无关；
      - `firingMovePenalty` 为 0–100 的百分比，`firingMovePenaltyDuration` 为 0–2000ms；
   4. 位移：`pos += velocity * dt`。
 - 玩家水平碰撞半径 0.32 m，受四周墙体和场内掩体阻挡，沿墙滑动，并和活跃敌人保持间距。
-- 下蹲高度：`yawObject.position.y` 向 `standHeight` / `crouchHeight` 指数插值，速率 `crouchLerpSpeed`。
+- 下蹲/起身高度：`yawObject.position.y` 向 `standHeight` / `crouchHeight` 指数插值，下蹲用 `crouchDownSpeed`、起身用 `crouchUpSpeed` 独立调参（旧 `crouchLerpSpeed` 仅作回退兼容）。
+- 疾跑 Viewmodel 过渡与摆动：`sprintT` 以 `sprintTransitionSpeed` 向目标过渡，驱动 `sprintBobAmpMult` / `sprintBobFreqMult` 摆动倍率及低姿斜端枪偏移（均乘 `1 - adsT`）。
 - 平移微倾：`camera.rotation.z` 向 `(A - D) * strafeTiltMax` 指数插值，速率 `strafeTiltSpeed`。
 
 ---
@@ -469,9 +471,18 @@ raycaster.setFromCamera(rayTarget, camera)
 - 距离标线：`z = -10 / -20 / -30 / -40`，地面蓝线 + 两侧 `10 m / 20 m / 30 m / 40 m` 标牌。
 - 靶标 5 个静态：`(-8,-34)`、`(8,-34)`、`(-4,-40)`、`(4,-40)`、`(0,-46)`；整体 `group.scale = 1.5`（150% 大小）；躯干 `0.62 × 1.15 × 0.22`（`y = 0.78`），头部 `0.27³`（`y = 1.62`），`userData = { isTarget, isHead }`。钢靶受击与击倒均严格沿**实际子弹入射方向**产生双轴倾倒（前/后/左/右/斜向），并由可调回正刚度与回正阻尼（`targetRightingDamping`）驱动复位；面板提供 `targetInfiniteHp` 开关可将钢靶设为无限血量（仅受击倾倒回弹、永不倒地）。
 - 移动靶 4 个（两排）：z = -37 与 z = -43，每排 baseX = ±5，左右正弦往复，振幅 3.5m；z=-37 排速度 1.1、反相，z=-43 排速度 1.0、反相。每帧 `x = baseX + sin(t * speed + phase) * amplitude` 并 `group.updateMatrixWorld(true)`，保证移动中命中判定使用当前世界矩阵。
-- **交战区与模式切换**。A 橙、B 黄绿、C 青三路共 22 个箱体。1.48 m 矮墙用来蹲伏遮蔽和站立越射，2.7–3.2 m 高墙提供侧向探出和绕行路线。`arena.js` 同时导出共用的 `SQUAD_ROSTER` 与 `setCoversEnabled()` 开关：切换至**假人模式**（`G` / 底部按钮 / 面板）时隐藏并移除全部 22 个掩体（视觉网格、`collidables`、Cannon 静态刚体与 `arena.js` 碰撞/视线阻挡），隐藏实战 HUD、小地图与敌方步枪，5 个假人切回主动平衡物理并在靶场排开；切换回**实战模式**时恢复掩体与交战状态。
-- **敌人决策**（`squadBrain.js` + `combat.js`）。4 层正交小队 AI：Layer 0 联合视锥前沿、双姿态（站立/蹲伏）连续战术温度场与共享黑板；Layer 1 EQS 枪线硬约束与边际效用协调器；Layer 2 7 个原子任务（巡逻 / 架枪 / 快推 / 压推 / 待命 / 掩体换弹 / 切角清点）与硬中断；运动黑板处理走廊让位与换防避让。大脑内部使用 **2.5D 高度感知射线**（`segHitsRect3D`）严格区分高掩体（`≥ 2.0 m`）与矮掩体（`1.48 m`）：站立巡逻、视野扫视与架枪枪线均可越过矮墙；矮墙仅在紧贴下蹲时提供遮蔽，远离矮墙后方仍按暴露判定；站立位于矮墙后方为高温暴露态并支持原地站立越射（`low_over`），重压制或换弹时下蹲。士兵拥有显式 `stance`（`stand` / `crouch`）与平滑 `crouch` 权重，与 3D 姿态及 2D 验收台完全同源。玩家开火弹道、受压（46 px 内）与受击方位写入大脑；击倒/击晕时同步骨盆位置并标记失能（`jamTimer`），失去武器（断右手）时进入换弹/掩体状态。
-- **敌人射击**（`combat.js`）。开火时机与目标角由 `squadBrain.js` 决定（含 40° 专注 / 170° 周边双层视锥、反应延迟与友军枪线避让）；在 `pose` 之后用 3D hitscan 执行枪口遮挡检查、队友遮挡检查、场景表面粒子与玩家受击判定（矮墙后优先瞄准玩家无遮挡高度，避免打在墙沿上）。伤害按角色配置：HVY 7、SCT 9、RFL 10、CPT 11。蹲伏状态直接由 `e.stance === 'crouch'` 驱动，无敌观察与出生保护下不扣血。
+- **交战区与模式切换**。A 橙、B 黄绿、C 青三路共 22 个箱体。`1.22 m` 矮墙用于深蹲躲避（头顶 `1.10 m`）和单膝半跪架枪（枪口 `1.30 m` 越过矮墙上沿），`2.7–3.2 m` 高墙提供站立不屈膝侧向探出和绕行路线。`arena.js` 同时导出共用的 `SQUAD_ROSTER` 与 `setCoversEnabled()` 开关：切换至**假人模式**（`G` / 底部按钮 / 面板）时隐藏并移除全部 22 个掩体（视觉网格、`collidables`、Cannon 静态刚体与 `arena.js` 碰撞/视线阻挡），隐藏实战 HUD、小地图与敌方步枪，5 个假人切回主动平衡物理并在靶场排开；切换回**实战模式**时恢复掩体与交战状态。
+- **敌人决策、护甲重量与视野惩罚**（`squadBrain.js` + `combat.js` + `rangeArmor.js`）。4 层正交小队 AI：Layer 0 联合视锥前沿、双姿态连续战术温度场与共享黑板；Layer 1 EQS 枪线硬约束与边际效用协调器；Layer 2 7 个原子任务（巡逻 / 架枪 / 快推 / 压推 / 待命 / 掩体换弹 / 切角清点）与硬中断；运动黑板处理走廊让位与换防避让。大脑使用 **2.5D 高度感知射线**（`segHitsRect3D`）区分高掩体（`≥ 2.0 m`）与矮掩体（`1.22 m`），并仅作用于 **3D 主场景**（不修改 `squad-ai-v2/index.html`）：
+  - **护甲 6 档查表（TODO：后续改为按单件护甲重量累加触发超重/超超重阈值）**：
+    - `ultraLight`（超轻甲/一甲面具人，`1.00`）、`light`（轻甲，`0.92`）、`medium`（中甲系，`0.82`）：可疾跑 / 下蹲 / 开镜 / 战术动作（低掩体半跪架枪 + 高掩体站立侧探）。
+    - `heavy`（重甲系，`0.68`）：**不可疾跑**，可下蹲 / 开镜 / 战术动作。
+    - `superHeavy`（超重甲，`0.55`）：**不可疾跑 / 不可战术动作**（低掩体仅深蹲躲避或站立开火，高掩体不侧探），可下蹲 / 开镜。
+    - `juggernaut`（推土机，`0.42`）：**不可疾跑 / 不可下蹲 / 不可开镜 / 不可战术动作**，仅站立腰射；躲避只视高掩体为安全掩体，低掩体仅作途径或站立开火。
+  - **头盔/面罩视野窄化（与甲片破损联动，`reactDelay` 全档不变）**：普通 `170° / 40°`；3 级头及以上带面罩默认余光减少 `35°`（`135° / 40°`）；超重甲 4 级铁壳头与推土机缩窄为 `60° / 20°`；头盔或面罩甲片被打碎后视野缩窄自动解除。重量系数同时影响移动速度、加速度、姿态过渡、抬枪/收枪、转头/转身与瞄准跟枪速度，但不拉长 `aiReactDelaySec`。
+  - **3D Bounding Box 躲掩体与受压激进度**：仅基于 AI 自身认知（`belief` / `frontiers`），不含枪管，检查身体包围盒中心/左右肩（顶高+中段）与前缘是否全部被掩体遮挡；安全余量随受压度 `1 - suppression` 在 `aiCoverMarginAggressive` 与 `aiCoverMarginConservative` 间插值，露出时沿掩体边步进精修（`refineBBoxTuckSpot`），静止躲避期间定期复查并深缩。
+  - **移动加速度与状态过渡**：敌人起步、疾跑、制动均受重量系数缩放的加速度/减速度驱动；从架枪/静止切入疾跑或大幅转身时触发起手过渡（`aiStateStartDelaySec / w`），期间收枪蓄力并平滑释放移速。
+  - **小队角色属性开关**：`roleModifiersEnabled` 开启时各角色应用自身移速倍率/射速/换弹/压制倾向并再乘护甲重量系数；关闭时保留角色分工名义但统一基础属性（仅乘护甲重量系数）。
+- **敌人射击**（`combat.js`）。开火时机与目标角由 `squadBrain.js` 决定（含双层视锥、反应延迟与友军枪线避让）；推土机强制按腰射散布发射；在 `pose` 之后用 3D hitscan 执行枪口遮挡检查、队友遮挡检查、场景表面粒子与玩家受击判定（高掩体侧探时视线原点按 `peekLean` 水平偏移 `0.16 m`）。伤害按角色配置：HVY 7、SCT 9、RFL 10、CPT 11。无敌观察与出生保护下不扣血。
 - **2D 验收台**（`squad-ai-v2/index.html`）。原生 ES module 直接导入 `../arena.js` 与 `../squadBrain.js`，与 3D 场景共享 `48m × 63m` 场地、22 个高低掩体、5 人编组与全套 AI 决策。高掩体以深色实心斜纹 + 实线边框绘制，矮掩体（1.48 m）以点状填充 + 青色虚线边框标记；玩家与 AI 均以圆形尺寸/青色虚线光环/枪管长度区分站立与蹲伏（玩家按住 `C`/`Ctrl` 或勾选顶部「蹲伏(C)」），子弹与视线采用 2.5D 高度判定（可越过矮掩体射击，蹲伏贴墙可遮蔽）。
 - **身体尺寸和动作**。`rig.js` 把中立位素体从鞋底到头顶标定为 1.83 m（不含外甲），再应用倍率。上臂约 32.4 cm，前臂约 27.0 cm。服装和臂甲按肢段延长，护肘沿关节枢轴定位，Pilot 与靶场共用尺寸。`combatPose.js` 在存活时以双骨 IK 解算步态与持枪，前手可沿护木滑动，武器随抵肩、冲刺、下蹲、受击、射击和换弹运动。击倒、击晕或死亡时由 Cannon 接管并掉枪，恢复后在当前位置继续战斗。下文的主动平衡控制只在物理接管时运行。
 - **主动人偶**。5 个靶位从左到右 01–05 依次为 `(-8.6, 0, -17)`、`(-3.6, 0, -11)`、`(0, 0, -18)`、`(3.6, 0, -11)`、`(8.6, 0, -17)`。默认使用 `dummyModel.js` 按人体截面生成的无甲素体（仅针织头套与素色衣裤鞋靴），各部位的素体几何体由五个靶位共享，护甲外观与碰撞网格由 `pilotArmor.js` / `rangeArmor.js` 挂载。缩放范围 0.5–2 倍，缩放同步重建刚体尺寸、关节枢轴、可视模型和命中区。
@@ -587,7 +598,7 @@ raycaster.setFromCamera(rayTarget, camera)
   - `#armor-break-badge`（破甲盾牌角标）、`#kill-vignette`（击杀红边）与 `#kill-banner`（TTK/击杀横幅，受 `showKillFeed` 控制）保持独立保留。
 - 屏幕中心空心十字：`#center-cross`，30×30 SVG 加号轮廓（`fill:none`、描边），固定在视口中心，不随 ADS 淡出；开关 `CONFIG.aim.showCenterCross`（默认 true），关闭时 `display:none`。
 - 预测命中点：见 9.1，开关 `showImpactPoint`。
-- 左下状态：`STAND / CROUCH` 与 `HIP / ADS`；第二行末尾的 `#load-status` 显示 `枪模加载 X%`，完成后清空，失败时显示 `枪模加载失败`。
+- 左下状态：`STAND / SPRINT / CROUCH` 与 `HIP / ADS`；第二行末尾的 `#load-status` 显示 `枪模加载 X%`，完成后清空，失败时显示 `枪模加载失败`。
 - 包络逼近调试：`#debug-approach` 位于左下状态上方；任一 `envelopeApproachPos` / `envelopeApproachRot` 开启时显示当前 `X` 与对应轴的 `Y`（按该轴当前选择的逼近函数与 a/b/c 计算），关闭时隐藏。
 - 未锁定时显示操作提示；`toast` 用于重置 / 复制反馈。
 
@@ -639,7 +650,12 @@ raycaster.setFromCamera(rayTarget, camera)
 
 ### Move（默认折叠）
 
-控件逐项名称、范围、步长以 `index.html` 中 `const fMove = ...addFolder(` 起的定义为准（含子文件夹分组与中文显示名）。
+控件逐项名称、范围、步长以 `ui.js` 中 `const fMove = ...addFolder(` 起的定义为准（含疾跑移速、走→疾跑加速度、疾跑动作过渡/跑射起手延迟/摆动倍率、独立下蹲/起身过渡速度与起身加速倍率）。
+
+
+### Combat AI（默认折叠）
+
+「Combat AI (实战 AI 与护甲重量)」的控件名称、范围与步长以 `ui.js` 中 `const fCombat = ...addFolder(` 起的定义为准，包含 5 个子文件夹：`护甲重量系数 (查表 · TODO 单件累加)`、`头盔视野惩罚 (FOV)`、`敌人移动与动作过渡`、`掩体包围盒与受压激进度`、`小队角色属性 (可开关)`。
 
 
 ### Aim（默认折叠）

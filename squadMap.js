@@ -119,17 +119,36 @@ export function createSquadMap(canvas, brain) {
         ctx.stroke();
         continue;
       }
-      const isCrouch = e.stance === 'crouch' || (e.crouch ?? 0) > 0.5;
+      const isCrouch = e.stance === 'crouch' || (e.crouch ?? 0) > 0.65;
+      const isKneel = e.stance === 'kneel';
       const col = brain.stateColor(e.jamTimer > 0 ? 'JAMMED' : e.task.type);
+      // Draw per-unit peripheral & focus vision cones (reflects helmet/visor FOV narrowing)
+      const pHalf = e.periphHalfRad ?? brain.PERIPH_HALF_RAD;
+      const fHalf = e.focusHalfRad ?? brain.FOCUS_HALF_RAD;
+      const headAng = e.headAngle ?? e.aimAngle;
+      ctx.save();
+      ctx.fillStyle = 'rgba(148, 163, 184, 0.08)';
+      ctx.beginPath();
+      ctx.moveTo(ex, ey);
+      ctx.arc(ex, ey, 34, headAng - pHalf, headAng + pHalf);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = 'rgba(250, 204, 21, 0.14)';
+      ctx.beginPath();
+      ctx.moveTo(ex, ey);
+      ctx.arc(ex, ey, 44, headAng - fHalf, headAng + fHalf);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
       ctx.strokeStyle = col;
       ctx.lineWidth = 1.5;
       ctx.beginPath();
       ctx.moveTo(ex, ey);
-      ctx.lineTo(ex + Math.cos(e.aimAngle) * (isCrouch ? 12 : 16), ey + Math.sin(e.aimAngle) * (isCrouch ? 12 : 16));
+      ctx.lineTo(ex + Math.cos(e.aimAngle) * (isCrouch ? 12 : isKneel ? 14 : 16), ey + Math.sin(e.aimAngle) * (isCrouch ? 12 : isKneel ? 14 : 16));
       ctx.stroke();
-      if (isCrouch) {
+      if (isCrouch || isKneel) {
         ctx.save();
-        ctx.strokeStyle = '#38bdf8';
+        ctx.strokeStyle = isKneel ? '#fbbf24' : '#38bdf8';
         ctx.lineWidth = 1;
         ctx.setLineDash([2, 2]);
         ctx.beginPath();
@@ -139,10 +158,11 @@ export function createSquadMap(canvas, brain) {
       }
       ctx.fillStyle = col;
       ctx.beginPath();
-      ctx.arc(ex, ey, isCrouch ? 3.2 : 4.2, 0, Math.PI * 2);
+      ctx.arc(ex, ey, isCrouch ? 3.2 : isKneel ? 3.7 : 4.2, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = '#e2e8f0';
-      ctx.fillText(isCrouch ? `${e.id}·蹲` : e.id, ex, ey - 6);
+      const stTag = isCrouch ? '·蹲' : isKneel ? '·跪' : '';
+      ctx.fillText(`${e.id}${stTag}`, ex, ey - 6);
     }
 
     // AI timing
