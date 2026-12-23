@@ -9,6 +9,14 @@ import { getArmorProfile } from './rangeArmor.js';
 const vec = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const approach = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
 const clamp = T.MathUtils.clamp;
+const hasLegLost = (d) =>
+  d.destroyed.has('upperLegL') || d.destroyed.has('upperLegR') ||
+  d.destroyed.has('lowerLegL') || d.destroyed.has('lowerLegR') ||
+  d.destroyed.has('footL') || d.destroyed.has('footR');
+const legLostLabel = (d) =>
+  (d.destroyed.has('upperLegL') || d.destroyed.has('upperLegR')) ? '断腿坐倒'
+    : (d.destroyed.has('lowerLegL') || d.destroyed.has('lowerLegR')) ? '断腿跪倒'
+      : '断足失能';
 
 export function initCombat(world, ragdoll, audio, impacts) {
   const player = world.yawObject.position;
@@ -243,7 +251,8 @@ export function initCombat(world, ragdoll, audio, impacts) {
       d.observed = observing;
       a.flash -= dt;
       if (!(a.flash > 0)) a.trace.visible = a.flare.visible = false;
-      if (a.drop && (a.life !== d.life || (d.state === 'alive' && !d.destroyed.has('handR')))) {
+      const legLost = hasLegLost(d);
+      if (a.drop && (a.life !== d.life || (d.state === 'alive' && !d.destroyed.has('handR') && !legLost))) {
         a.drop.remove();
         a.drop = null;
       }
@@ -263,14 +272,15 @@ export function initCombat(world, ragdoll, audio, impacts) {
         a.dead = true;
         brain.kill(i);
       }
-      if (d.state !== 'alive') {
+      if (d.state !== 'alive' || legLost) {
+        ragdoll.setDriven(d, false);
         if (!a.drop) a.drop = ragdoll.dropRifle(a);
         a.drop.sync();
         a.flare.visible = false;
         const p = d.parts.pelvis.body.position;
         brain.setDisabled(i, true, p.x, p.z);
         a.active = false;
-        d.combatLabel = '';
+        d.combatLabel = d.state !== 'alive' ? '' : legLostLabel(d);
         continue;
       }
       if (d.destroyed.has('handR')) {
