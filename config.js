@@ -333,6 +333,7 @@ const DEFAULT_CONFIG = {
     decalGlowHead: true, // 钢靶头部命中余晖开关
     decalGlowDurationMs: 1480, // 弹孔命中余晖时长 (ms)
     decalHeatStep: 0.3, // 连续命中同一点单发升温步长 (0.05-1.0)
+    bloodSplatterEnabled: false, // 场景残留血渍开关（墙面/地面/掩体）
     decalGlowSize: 0.55, // 弹孔命中余晖圆点尺寸倍率
     decalGlowIntensity: 5, // 弹孔命中余晖亮度倍率
     decalGlowColorStart: "#e63a0f", // 弹孔命中余晖初始热色

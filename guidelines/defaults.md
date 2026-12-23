@@ -383,6 +383,7 @@ AR (JE) 的出厂默认（`DEFAULT_CONFIG`）：
     "decalGlowHead": true,
     "decalGlowDurationMs": 1480,
     "decalHeatStep": 0.3,
+    "bloodSplatterEnabled": false,
     "decalGlowSize": 0.55,
     "decalGlowIntensity": 5,
     "decalGlowColorStart": "#e63a0f",

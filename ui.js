@@ -698,6 +698,9 @@ export function initUi({
   fCombat.close();
   const fDecal = fImpact.addFolder('弹孔与命中余晖 (Decal)');
   fDecal.add(CONFIG.impact, 'decalGlowEnabled').name('命中余晖圆点开关');
+  fDecal.add(CONFIG.impact, 'bloodSplatterEnabled').name('场景血迹残留开关').onChange((v) => {
+    if (!v) decals.clearBloodSplatter();
+  });
   fDecal.add(CONFIG.impact, 'decalGlowFloor').name('地面命中余晖');
   fDecal.add(CONFIG.impact, 'decalGlowWall').name('墙面命中余晖');
   fDecal.add(CONFIG.impact, 'decalGlowTarget').name('钢靶躯干命中余晖');

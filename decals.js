@@ -558,6 +558,7 @@ export function initDecals(ragdoll, world) {
   }
 
   function spawnBloodSplatter(originPoint, rayDir, intensity = 1.0) {
+    if (!CONFIG.impact.bloodSplatterEnabled) return;
     if (!originPoint || !rayDir) return;
     _envTargets.length = 0;
     for (let i = 0; i < world.collidables.length; i++) {
@@ -642,12 +643,21 @@ export function initDecals(ragdoll, world) {
     }
   }
 
+  function clearBloodSplatter() {
+    for (const m of bloodSplats) {
+      m.visible = false;
+      if (m.parent !== world.scene) world.scene.add(m);
+    }
+    bloodSplatIdx = 0;
+  }
+
   return {
     refreshDecalTextures,
     spawnHole,
     spawnMetalHeat,
     spawnFleshDecal,
     spawnBloodSplatter,
+    clearBloodSplatter,
     updateHoleGlows
   };
 }
