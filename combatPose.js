@@ -98,7 +98,11 @@ export function pose(d,a,dt){
   const dip=Math.sin(Math.PI*a.reload/1.65);
   // 只有深蹲躲避(deepSquat)下压枪口抱胸；半跪架枪(kneelAmt)保持平举抵肩瞄准。
   const gunQ=rot(-a.pitch+.55*run+.62*dip+.65*deepSquat+.22*trans-.09*a.kick+.13*a.flinch,0,-.5*dip-.19*run+.12*peek);
-  const butt=torso.clone().add(v(.121-.03*peek,-.085+.355*sight+.11*run-.06*trans,.012+.035*(1-sight)-.035*a.kick));
+  const lostR = d.destroyed.has('upperArmR') || d.destroyed.has('lowerArmR') || d.destroyed.has('handR');
+  const lostL = d.destroyed.has('upperArmL') || d.destroyed.has('lowerArmL') || d.destroyed.has('handL');
+  const weaponLost = lostR && lostL;
+  const buttSide = (lostR && !lostL) ? -.121 : .121;
+  const butt=torso.clone().add(v(buttSide-.03*peek,-.085+.355*sight+.11*run-.06*trans,.012+.035*(1-sight)-.035*a.kick));
   const socket=(x,y,z)=>v(x,y,z).applyQuaternion(gunQ).add(butt);
   const {gun,mag}=a;
   mag.position.set(-.05*dip,-.117-.135*dip,.352-.034*dip);
@@ -106,7 +110,7 @@ export function pose(d,a,dt){
   gun.scale.setScalar(scale);
   gun.position.copy(butt).multiplyScalar(scale).applyQuaternion(yaw).add(origin);
   gun.quaternion.copy(yaw).multiply(gunQ);
-  gun.visible=!d.destroyed.has('handR');
+  gun.visible=!weaponLost;
   for(const s of [-1,1]){
     const side=s<0?'L':'R';
     const hip=pelvis.clone().add(v(s*.10,-.07,0));

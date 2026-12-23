@@ -9,6 +9,9 @@ import { getArmorProfile } from './rangeArmor.js';
 const vec = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const approach = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
 const clamp = T.MathUtils.clamp;
+const isArmLost = (d, side) =>
+  d.destroyed.has('upperArm' + side) || d.destroyed.has('lowerArm' + side) || d.destroyed.has('hand' + side);
+const lostArmCount = (d) => (isArmLost(d, 'L') ? 1 : 0) + (isArmLost(d, 'R') ? 1 : 0);
 const hasLegLost = (d) =>
   d.destroyed.has('upperLegL') || d.destroyed.has('upperLegR') ||
   d.destroyed.has('lowerLegL') || d.destroyed.has('lowerLegR') ||
@@ -16,7 +19,7 @@ const hasLegLost = (d) =>
 const legLostLabel = (d) =>
   (d.destroyed.has('upperLegL') || d.destroyed.has('upperLegR')) ? '断腿坐倒'
     : (d.destroyed.has('lowerLegL') || d.destroyed.has('lowerLegR')) ? '断腿跪倒'
-      : '断足失能';
+      : '断足';
 
 export function initCombat(world, ragdoll, audio, impacts) {
   const player = world.yawObject.position;
@@ -252,7 +255,9 @@ export function initCombat(world, ragdoll, audio, impacts) {
       a.flash -= dt;
       if (!(a.flash > 0)) a.trace.visible = a.flare.visible = false;
       const legLost = hasLegLost(d);
-      if (a.drop && (a.life !== d.life || (d.state === 'alive' && !d.destroyed.has('handR') && !legLost))) {
+      const lostArms = lostArmCount(d);
+      const weaponLost = lostArms >= 2;
+      if (a.drop && (a.life !== d.life || (d.state === 'alive' && !weaponLost))) {
         a.drop.remove();
         a.drop = null;
       }
@@ -272,7 +277,7 @@ export function initCombat(world, ragdoll, audio, impacts) {
         a.dead = true;
         brain.kill(i);
       }
-      if (d.state !== 'alive' || legLost) {
+      if (d.state !== 'alive') {
         ragdoll.setDriven(d, false);
         if (!a.drop) a.drop = ragdoll.dropRifle(a);
         a.drop.sync();
@@ -280,10 +285,10 @@ export function initCombat(world, ragdoll, audio, impacts) {
         const p = d.parts.pelvis.body.position;
         brain.setDisabled(i, true, p.x, p.z);
         a.active = false;
-        d.combatLabel = d.state !== 'alive' ? '' : legLostLabel(d);
+        d.combatLabel = '';
         continue;
       }
-      if (d.destroyed.has('handR')) {
+      if (weaponLost) {
         if (!a.drop) a.drop = ragdoll.dropRifle(a);
         a.drop.sync();
         a.flare.visible = false;
@@ -296,7 +301,16 @@ export function initCombat(world, ragdoll, audio, impacts) {
       }
       const { maxHp } = ragdoll.getDummyMaxStats(d);
       brain.setHp(i, d.hp / Math.max(1, maxHp));
-      brain.setWeaponLost(i, d.destroyed.has('handR'));
+      brain.setWeaponLost(i, weaponLost);
+      if (legLost) {
+        const e = brain.squad[i];
+        const p = d.parts.pelvis.body.position;
+        if (e) {
+          const bpos = brain.toPx ? brain.toPx(p.x, p.z) : null;
+          if (bpos) { e.x = bpos.x; e.y = bpos.y; }
+          e.vx = 0; e.vy = 0; e.isSprinting = false; e.path = [];
+        }
+      }
       if (d.hitCount > a.hits) {
         a.hits = d.hitCount;
         a.flinch = 1;
@@ -306,7 +320,14 @@ export function initCombat(world, ragdoll, audio, impacts) {
 
     // 2. 推进大脑
     const step = locked && !down ? dt : 0;
+    const pinnedLegs = [];
     if (step > 0) {
+      for (const a of units) {
+        if (a.active && hasLegLost(a.d) && brain.squad[a.i]) {
+          const e = brain.squad[a.i];
+          pinnedLegs.push({ e, x: e.x, y: e.y });
+        }
+      }
       const pvx = (player.x - prevPX) / step;
       const pvz = (player.z - prevPZ) / step;
       const yaw = world.yawObject.rotation.y;
@@ -319,6 +340,12 @@ export function initCombat(world, ragdoll, audio, impacts) {
         const sub = Math.min(0.02, rem);
         brain.step(sub);
         rem -= sub;
+      }
+      for (const pin of pinnedLegs) {
+        pin.e.x = pin.x; pin.e.y = pin.y;
+        pin.e.vx = 0; pin.e.vy = 0;
+        pin.e.isSprinting = false;
+        pin.e.path = [];
       }
       const ms = performance.now() - t0;
       aiMs = aiMs === 0 ? ms : aiMs * 0.85 + ms * 0.15;
@@ -345,11 +372,15 @@ export function initCombat(world, ragdoll, audio, impacts) {
       a.peekLean = e.peekLean ?? 0;
       a.transition = e.stateTransitionDur > 0 ? clamp((e.stateTransitionTimer || 0) / e.stateTransitionDur, 0, 1) : 0;
       a.sprint = approach(a.sprint, e.isSprinting ? 1 : 0, Math.max(1, CONFIG.combat.aiStanceTransitionRate) * wCoeff, dtPose);
-      const canAds = !e.armor || e.armor.canAds;
+      const legLost = hasLegLost(d);
+      const lostArms = lostArmCount(d);
+      const oneArmLost = lostArms === 1;
+      const weaponLost = lostArms >= 2;
+      const canAds = (!e.armor || e.armor.canAds) && !oneArmLost && !weaponLost;
       const aimed = canAds && e.stance !== 'crouch' && e.reloadTimer <= 0 && !e.isSprinting && a.transition < 0.35 &&
         (e.canSee || task === 'HOLD_ANGLE' || task === 'ADVANCE_SUPPRESS');
       const adsRate = (aimed ? CONFIG.combat.aiAdsRaiseRate : CONFIG.combat.aiAdsLowerRate) * wCoeff;
-      a.ads = approach(a.ads, aimed ? 1 : 0, Math.max(0.8, adsRate), dtPose);
+      a.ads = canAds ? approach(a.ads, aimed ? 1 : 0, Math.max(0.8, adsRate), dtPose) : 0;
       let targetPos = null, ty = 1.3;
       if (e.canSee) {
         targetPos = player;
@@ -359,10 +390,10 @@ export function initCombat(world, ragdoll, audio, impacts) {
         ty = 1.3;
       }
       const aimTrackRate = Math.max(1, CONFIG.combat.aiAimTrackRate) * wCoeff;
+      const muzzleRefY = legLost ? d.parts.torso.body.position.y : brain.getSoldierMuzzleH(e) * a.scale;
       if (targetPos) {
         const range = Math.max(.5, distance(a, targetPos));
-        const muzzleH = brain.getSoldierMuzzleH(e) * a.scale;
-        const targetPitch = Math.atan2(ty - muzzleH, range);
+        const targetPitch = Math.atan2(ty - muzzleRefY, range);
         a.pitch = approach(a.pitch, targetPitch, aimTrackRate, dtPose);
       } else {
         a.pitch = approach(a.pitch, 0, aimTrackRate, dtPose);
@@ -370,13 +401,29 @@ export function initCombat(world, ragdoll, audio, impacts) {
       a.reload = e.reloadTimer > 0 ? 1.65 * clamp(e.reloadTimer / Math.max(.1, e.cfg.reloadTime), 0, 1) : 0;
       a.kick *= Math.exp(-17 * dt);
       a.flinch *= Math.exp(-6 * dt);
-      d.combatLabel = brain.label(i);
-      ragdoll.setDriven(d, true);
-      d.restX = a.x; d.restZ = a.z;
-      d.motion = a;
-      const foot = Math.floor(a.phase / Math.PI);
-      pose(d, a, step);
-      if (speed > .8 && foot !== Math.floor(a.phase / Math.PI)) audio.playFootstep(a.gun.position, speed);
+      const baseLabel = brain.label(i);
+      d.combatLabel = weaponLost ? '失去武器'
+        : legLost ? (oneArmLost ? `${legLostLabel(d)} · 仅腰射` : legLostLabel(d))
+          : oneArmLost ? `${baseLabel} · 仅腰射` : baseLabel;
+      if (legLost) {
+        ragdoll.setDriven(d, false);
+        const tp = d.parts.torso.body.position;
+        const yawQ = new T.Quaternion().setFromAxisAngle(vec(0, 1, 0), a.yaw);
+        const gunQ = new T.Quaternion().setFromEuler(new T.Euler(-a.pitch + .62 * Math.sin(Math.PI * a.reload / 1.65) - .09 * a.kick, 0, 0, 'YXZ'));
+        const sideX = isArmLost(d, 'R') && !isArmLost(d, 'L') ? -0.14 : 0.14;
+        const butt = vec(sideX * a.scale, 0.02 * a.scale, 0.05 * a.scale).applyQuaternion(yawQ);
+        a.gun.scale.setScalar(a.scale);
+        a.gun.position.set(tp.x + butt.x, tp.y + butt.y, tp.z + butt.z);
+        a.gun.quaternion.copy(yawQ).multiply(gunQ);
+        a.gun.visible = !weaponLost;
+      } else {
+        ragdoll.setDriven(d, true);
+        d.restX = a.x; d.restZ = a.z;
+        d.motion = a;
+        const foot = Math.floor(a.phase / Math.PI);
+        pose(d, a, step);
+        if (speed > .8 && foot !== Math.floor(a.phase / Math.PI)) audio.playFootstep(a.gun.position, speed);
+      }
       if (a.drop) {
         a.gun.visible = true;
         a.drop.sync();
