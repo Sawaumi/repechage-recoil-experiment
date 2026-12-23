@@ -1271,6 +1271,9 @@ export function initRagdoll(world, steel) {
         h.visible = false;
         if (h.userData && h.userData.glow) {
           h.userData.glow.active = false;
+          h.userData.glow.isMetalTemp = false;
+          h.userData.glow.temp = 0;
+          h.userData.glow.ownerKey = null;
           h.userData.glow.mesh.visible = false;
         }
       }
@@ -1374,12 +1377,30 @@ export function initRagdoll(world, steel) {
       : 1;
 
     const brokenPlates = new Set();
+    const plateEvents = [];
     const { hp: effHpMult, stamina: effStamMult, broken: isArmorBreak, label, hitPlates, state: hitState, armorDmg, lastPlate } = resolvePlates(
       dummyEntry, path, pen, baseArmorDmg, dCfg, rules, armorStaminaMult, p => brokenPlates.add(p),
       (plate, state) => {
         const contact = intersections.find(h => h.object.userData.armorPlate === plate);
+        const plateBroken = brokenPlates.has(plate);
+        if (contact) {
+          const evNormal = contact.face
+            ? contact.face.normal.clone().transformDirection(contact.object.matrixWorld).normalize()
+            : (rayDir ? rayDir.clone().negate().normalize() : new THREE.Vector3(0, 0, 1));
+          if (rayDir && evNormal.dot(rayDir) > 0) evNormal.negate();
+          plateEvents.push({
+            plate,
+            materialGroup: plate.materialGroup,
+            hitState: state,
+            broken: plateBroken,
+            point: contact.point.clone(),
+            normal: evNormal,
+            hitObj: contact.object,
+            face: contact.face
+          });
+        }
         if (plate.name !== '亚克力面罩') {
-          markPlate(plate,contact);
+          markPlate(plate, contact, state, plateBroken);
           return;
         }
         if (isVisorLens(contact?.object)) {
@@ -1390,6 +1411,25 @@ export function initRagdoll(world, steel) {
     const finalHpDmg = Math.max(0, baseHpDmg * damageScale * effHpMult);
     const staminaScale = angleMult * (!path.body ? dCfg.dummyPlateOnlyStamina : 1);
     const finalStamDmg = baseStamDmg * damageScale * getDummyZoneStamMult(hitZone) * effStamMult * upperBraceStamMult * staminaScale;
+
+    let fleshEvent = null;
+    if (path.body && finalHpDmg > 0) {
+      const fleshContact = intersections.find(h => h.object.userData === path.body && !h.object.userData.armorPlate);
+      const fNormal = fleshContact?.face
+        ? fleshContact.face.normal.clone().transformDirection(fleshContact.object.matrixWorld).normalize()
+        : (rayDir ? rayDir.clone().negate().normalize() : new THREE.Vector3(0, 0, 1));
+      if (rayDir && fNormal.dot(rayDir) > 0) fNormal.negate();
+      fleshEvent = {
+        point: fleshContact ? fleshContact.point.clone() : hitPoint.clone(),
+        normal: fNormal,
+        hitObj: fleshContact ? fleshContact.object : null,
+        blockId,
+        damage: finalHpDmg,
+        isHead: hitZone === 'head',
+        isHeadShatter: false,
+        isLimbBreak: false
+      };
+    }
 
     if (cannonBody && rayDir) {
       const baseImpulse = Math.min(32, baseHpDmg * effStamMult * 0.65);
@@ -1403,7 +1443,7 @@ export function initRagdoll(world, steel) {
     if (partRef && dCfg.dummyImpulseScale > 0) partRef.flinchTimer = 0.14;
 
     if (dummyEntry.state === 'dead') {
-      return { ignoreFeedback: true, isHead: false, isArmor: false, armorLevel: 0, isArmorBreak: false, isKill: false, ttkMs: 0, hits: 0, justStunned: false };
+      return { ignoreFeedback: true, isHead: false, isArmor: false, armorLevel: 0, isArmorBreak: false, isKill: false, ttkMs: 0, hits: 0, justStunned: false, plateEvents, fleshEvent };
     }
 
     const now = performance.now();
@@ -1412,7 +1452,12 @@ export function initRagdoll(world, steel) {
     dummyEntry.lastDamageTime = now;
 
     const wasNeckFatal = dummyEntry.neckFatal;
+    const wasDestroyed = dummyEntry.destroyed.has(blockId);
     const breakTag = damageDummyBlock(dummyEntry, blockId, finalHpDmg, '');
+    if (fleshEvent && !wasDestroyed && dummyEntry.destroyed.has(blockId)) {
+      if (blockId === 'head') fleshEvent.isHeadShatter = true;
+      else if (blockId !== 'neck') fleshEvent.isLimbBreak = true;
+    }
     const headKill = blockId === 'head' && dummyEntry.hp <= 0;
     const loss = headKill || dummyEntry.destroyed.has(blockId);
     if (loss) {
@@ -1539,7 +1584,7 @@ export function initRagdoll(world, steel) {
       knockDownDummy(dummyEntry, rayDir);
     }
 
-    return { ignoreFeedback: false, isHead, isFleshHead: isHead && !firstHit?.object.userData.armorPlate && finalHpDmg > 0, isArmor, armorLevel: armorLv, isArmorBreak, isKill, ttkMs, hits: dummyEntry.hitCount, justStunned, hitBanner };
+    return { ignoreFeedback: false, isHead, isFleshHead: isHead && !firstHit?.object.userData.armorPlate && finalHpDmg > 0, isArmor, armorLevel: armorLv, isArmorBreak, isKill, ttkMs, hits: dummyEntry.hitCount, justStunned, hitBanner, plateEvents, fleshEvent };
   }
 
   const _tmpV3 = new THREE.Vector3();

@@ -1,11 +1,10 @@
-import { gradedPlate } from './plateDamage.js';
-import { isVisorLens } from './visorDamage.js';
 import * as THREE from 'three';
 import { DecalGeometry } from 'three/addons/geometries/DecalGeometry.js';
 import { CONFIG } from './config.js';
+import { gradedPlate } from './plateDamage.js';
 
 export function initDecals(ragdoll, world) {
-  /* ---------------- 表面分级弹孔 Decal 对象池（地面 / 墙体 / 靶标） ---------------- */
+  // ==== SECTION: 环境弹孔程序化贴图（地面 / 墙体 / 钢靶） ====
   function makeDecalTexture(kind) {
     const c = document.createElement('canvas');
     c.width = c.height = 128;
@@ -13,7 +12,6 @@ export function initDecals(ragdoll, world) {
     const cx = 64, cy = 64;
 
     if (kind === 'floor') {
-      // 地面：深灰混凝土地板弹坑 + 浅灰粉尘晕 + 放射裂纹 + 碎屑点
       const dust = ctx.createRadialGradient(cx, cy, 4, cx, cy, 58);
       dust.addColorStop(0, 'rgba(18, 20, 24, 0.92)');
       dust.addColorStop(0.26, 'rgba(148, 156, 166, 0.56)');
@@ -22,7 +20,6 @@ export function initDecals(ragdoll, world) {
       ctx.fillStyle = dust;
       ctx.fillRect(0, 0, 128, 128);
 
-      // 放射水泥裂纹
       const floorCrack = THREE.MathUtils.clamp(CONFIG.impact.decalFloorCrack ?? 1, 0, 2);
       if (floorCrack > 0.01) {
         ctx.strokeStyle = `rgba(12, 14, 18, ${Math.min(1, 0.78 * floorCrack).toFixed(3)})`;
@@ -40,7 +37,6 @@ export function initDecals(ragdoll, world) {
         }
       }
 
-      // 浅灰碎屑飞溅点
       ctx.fillStyle = 'rgba(195, 202, 212, 0.72)';
       for (let i = 0; i < 12; i++) {
         const a = (i / 12) * Math.PI * 2 + 0.3;
@@ -50,13 +46,11 @@ export function initDecals(ragdoll, world) {
         ctx.fill();
       }
 
-      // 中心深黑弹坑
       ctx.fillStyle = 'rgba(8, 9, 12, 0.96)';
       ctx.beginPath();
       ctx.arc(cx, cy, 9.5, 0, Math.PI * 2);
       ctx.fill();
     } else if (kind === 'wall') {
-      // 墙体：浅白石膏/水泥墙崩裂剥落环 + 深炭黑弹坑 + 锯齿细裂纹
       const chip = ctx.createRadialGradient(cx, cy, 6, cx, cy, 56);
       chip.addColorStop(0, 'rgba(16, 18, 20, 0.95)');
       chip.addColorStop(0.28, 'rgba(64, 67, 72, 0.75)');
@@ -65,7 +59,6 @@ export function initDecals(ragdoll, world) {
       ctx.fillStyle = chip;
       ctx.fillRect(0, 0, 128, 128);
 
-      // 锯齿状墙皮剥落外圈
       ctx.fillStyle = 'rgba(78, 80, 84, 0.72)';
       ctx.beginPath();
       const segs = 14;
@@ -80,7 +73,6 @@ export function initDecals(ragdoll, world) {
       ctx.closePath();
       ctx.fill();
 
-      // 墙面细裂纹
       const wallCrack = THREE.MathUtils.clamp(CONFIG.impact.decalWallCrack ?? 1, 0, 2);
       if (wallCrack > 0.01) {
         ctx.strokeStyle = `rgba(42, 44, 48, ${Math.min(1, 0.68 * wallCrack).toFixed(3)})`;
@@ -96,23 +88,19 @@ export function initDecals(ragdoll, world) {
         }
       }
 
-      // 中心深黑弹孔
       ctx.fillStyle = 'rgba(10, 11, 13, 0.98)';
       ctx.beginPath();
       ctx.arc(cx, cy, 10.5, 0, Math.PI * 2);
       ctx.fill();
     } else {
-      // 钢靶躯干 / 头部：无裂纹，中心金属凹坑 + 周围泛炭黑烟熏晕（强度与半径均可调）
       const isHead = kind === 'targetHead';
       const scorch = THREE.MathUtils.clamp(
         isHead ? (CONFIG.impact.decalHeadScorch ?? 1.15) : (CONFIG.impact.decalTargetScorch ?? 1),
-        0,
-        2
+        0, 2
       );
       const radiusMult = THREE.MathUtils.clamp(
         isHead ? (CONFIG.impact.decalHeadScorchRadius ?? 1) : (CONFIG.impact.decalTargetScorchRadius ?? 1),
-        0.4,
-        2
+        0.4, 2
       );
       const outerR = THREE.MathUtils.clamp(48 * radiusMult, 20, 62);
       if (scorch > 0.01) {
@@ -125,7 +113,6 @@ export function initDecals(ragdoll, world) {
         ctx.fillRect(0, 0, 128, 128);
       }
 
-      // 中心无裂纹金属凹坑
       const pit = ctx.createRadialGradient(cx, cy, 2, cx, cy, 13.5);
       pit.addColorStop(0.0, 'rgba(4, 5, 7, 0.98)');
       pit.addColorStop(0.68, 'rgba(14, 15, 18, 0.96)');
@@ -148,8 +135,8 @@ export function initDecals(ragdoll, world) {
     const ctx = c.getContext('2d');
     const g = ctx.createRadialGradient(32, 32, 0, 32, 32, 30);
     g.addColorStop(0.0, 'rgba(255,255,255,1.0)');
-    g.addColorStop(0.32, 'rgba(255,255,255,0.88)');
-    g.addColorStop(0.65, 'rgba(255,255,255,0.32)');
+    g.addColorStop(0.30, 'rgba(255,255,255,0.85)');
+    g.addColorStop(0.62, 'rgba(255,255,255,0.28)');
     g.addColorStop(1.0, 'rgba(255,255,255,0.0)');
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, 64, 64);
@@ -176,6 +163,31 @@ export function initDecals(ragdoll, world) {
     target: makeDecalMat('target'),
     targetHead: makeDecalMat('targetHead')
   };
+
+  // ==== SECTION: 素体血孔与墙面/地面喷溅血渍静态贴图 ====
+  const texLoader = new THREE.TextureLoader();
+  function loadBloodMat(url, roughness) {
+    const map = texLoader.load(url);
+    map.colorSpace = THREE.SRGBColorSpace;
+    map.anisotropy = 4;
+    return new THREE.MeshStandardMaterial({
+      map,
+      roughness,
+      metalness: 0.02,
+      transparent: true,
+      depthWrite: false,
+      alphaTest: 0.015,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2
+    });
+  }
+
+  const fleshHoleMat = loadBloodMat('./textures/decals/flesh_hole_01_albedo.png', 0.18);
+  const bloodSplatMats = [
+    loadBloodMat('./textures/decals/blood_splat_01_albedo.png', 0.16),
+    loadBloodMat('./textures/decals/blood_splat_02_albedo.png', 0.16)
+  ];
 
   function getDecalSurfaceSize(surface) {
     if (surface === 'floor') return THREE.MathUtils.clamp(CONFIG.impact.decalFloorSize ?? 0.15, 0.04, 0.4);
@@ -205,20 +217,47 @@ export function initDecals(ragdoll, world) {
     }
   }
 
-  const HOLE_MAX = 90;
+  // ==== SECTION: 弹孔/余热对象池（140 槽） ====
+  const HOLE_MAX = 140;
   const holeGeo = new THREE.PlaneGeometry(1, 1);
+  const glowOnly = new THREE.MeshBasicMaterial({ visible: false });
   const holes = [];
   ragdoll.bindDummyHoles(holes);
   let holeIndex = 0;
+
   const _decalLook = new THREE.Vector3();
   const _decalGlowCurColor = new THREE.Color();
+  const _tmpQuat = new THREE.Quaternion();
+  const _tmpEuler = new THREE.Euler();
+  const _tmpSize = new THREE.Vector3();
+  const _zAxis = new THREE.Vector3(0, 0, 1);
+  const _triA = new THREE.Vector3();
+  const _triB = new THREE.Vector3();
+  const _triC = new THREE.Vector3();
+  const _invMat = new THREE.Matrix4();
+  const _worldPos = new THREE.Vector3();
+
+  // 金属温度色带：无色 -> 黑红色 -> 深炽红 -> 亮红橙 -> 亮光橘红色
+  const TEMP_C0 = new THREE.Color('#000000');
+  const TEMP_C1 = new THREE.Color('#3d0502');
+  const TEMP_C2 = new THREE.Color('#b81404');
+  const TEMP_C3 = new THREE.Color('#f04208');
+  const TEMP_C4 = new THREE.Color('#ff7e1f');
+
+  function sampleHeatColor(t, out) {
+    if (t <= 0.25) return out.lerpColors(TEMP_C0, TEMP_C1, t / 0.25);
+    if (t <= 0.55) return out.lerpColors(TEMP_C1, TEMP_C2, (t - 0.25) / 0.30);
+    if (t <= 0.82) return out.lerpColors(TEMP_C2, TEMP_C3, (t - 0.55) / 0.27);
+    return out.lerpColors(TEMP_C3, TEMP_C4, Math.min(1, (t - 0.82) / 0.18));
+  }
+
   for (let i = 0; i < HOLE_MAX; i++) {
     const m = new THREE.Mesh(holeGeo, decalMats.wall);
     m.visible = false;
     m.renderOrder = 1;
     const glowMat = new THREE.MeshBasicMaterial({
       map: decalGlowTexture,
-      color: 0xfff0a8,
+      color: 0x3d0502,
       transparent: true,
       opacity: 0,
       blending: THREE.AdditiveBlending,
@@ -236,6 +275,10 @@ export function initDecals(ragdoll, world) {
     m.userData.glow = {
       mesh: glowMesh,
       active: false,
+      isMetalTemp: false,
+      temp: 0,
+      ownerKey: null,
+      anchor: null,
       age: 0,
       duration: 0.45,
       intensity: 1.6,
@@ -247,14 +290,54 @@ export function initDecals(ragdoll, world) {
     holes.push(m);
   }
 
-  // ==== SECTION: 甲片曲面投影与局部余热 ====
-  // 分级甲片的单点贴花在耐久结算后生成。通用池仅承载短暂余晖。
-  const glowOnly = new THREE.MeshBasicMaterial({visible:false});
-  const hotRed = new THREE.Color(0xff1905);
-  function projectPlate(m, hitObj, point, size) {
+  function resetHoleSlot(m) {
     const glow = m.userData.glow;
-    const geo = new DecalGeometry(hitObj, point, m.rotation, new THREE.Vector3(size, size, .012));
-    geo.applyMatrix4(hitObj.matrixWorld.clone().invert());
+    if (m.geometry !== holeGeo) {
+      m.geometry.dispose();
+      m.geometry = glow.mesh.geometry = holeGeo;
+      glow.mesh.position.set(0, 0, 0.001);
+      if (glow.mesh.material.map !== decalGlowTexture) {
+        glow.mesh.material.map.dispose();
+        glow.mesh.material.map = decalGlowTexture;
+      } else {
+        glow.mesh.material.map.repeat.setScalar(1);
+      }
+    }
+    glow.active = false;
+    glow.isMetalTemp = false;
+    glow.temp = 0;
+    glow.ownerKey = null;
+    glow.anchor = null;
+    glow.mesh.visible = false;
+    glow.mesh.material.opacity = 0;
+    if (m.parent !== world.scene) world.scene.add(m);
+  }
+
+  function projectDecalOntoMesh(mesh, point, normal, rotation, size, lift = 0.0004) {
+    _tmpQuat.setFromUnitVectors(_zAxis, normal);
+    _tmpQuat.multiply(new THREE.Quaternion().setFromAxisAngle(_zAxis, rotation));
+    _tmpEuler.setFromQuaternion(_tmpQuat);
+    _tmpSize.set(size, size, Math.min(0.025, Math.max(0.012, size * 0.22)));
+    const geo = new DecalGeometry(mesh, point, _tmpEuler, _tmpSize);
+    const pos = geo.attributes.position;
+    const keep = [];
+    for (let i = 0; i < pos.count; i += 3) {
+      _triA.fromBufferAttribute(pos, i);
+      _triB.fromBufferAttribute(pos, i + 1).sub(_triA);
+      _triC.fromBufferAttribute(pos, i + 2).sub(_triA);
+      if (_triB.cross(_triC).dot(normal) > 0) keep.push(i, i + 1, i + 2);
+    }
+    geo.setIndex(keep);
+    geo.translate(normal.x * lift, normal.y * lift, normal.z * lift);
+    mesh.updateMatrixWorld(true);
+    _invMat.copy(mesh.matrixWorld).invert();
+    geo.applyMatrix4(_invMat);
+    return geo;
+  }
+
+  function projectGlowOntoMesh(m, hitObj, point, normal, size) {
+    const glow = m.userData.glow;
+    const geo = projectDecalOntoMesh(hitObj, point, normal, 0, size, 0.0006);
     m.geometry = glow.mesh.geometry = geo;
     m.position.set(0, 0, 0);
     m.quaternion.identity();
@@ -262,108 +345,288 @@ export function initDecals(ragdoll, world) {
     hitObj.add(m);
     glow.mesh.position.setScalar(0);
     glow.mesh.scale.setScalar(1);
-    // 只缩放余晖的 UV，几何始终贴在甲面上。
     if (glow.mesh.material.map === decalGlowTexture) {
       const map = decalGlowTexture.clone();
-      map.center.set(.5, .5);
+      map.center.set(0.5, 0.5);
+      map.needsUpdate = true;
       glow.mesh.material.map = map;
     }
     glow.anchor = hitObj.worldToLocal(point.clone());
   }
 
   function setGlowSize(glow, size) {
-    if (glow.anchor) glow.mesh.material.map.repeat.setScalar(1 / Math.min(size, 1));
-    else glow.mesh.scale.setScalar(size);
+    if (glow.anchor) {
+      const clamped = Math.max(0.05, Math.min(size, 1));
+      glow.mesh.material.map.repeat.setScalar(1 / clamped);
+    } else {
+      glow.mesh.scale.setScalar(size);
+    }
   }
 
-  function collectHeat(plate, point, radius) {
-    let heat = 0;
+  // ==== SECTION: 金属局部余热（固定尺寸，连续命中仅升温） ====
+  function spawnMetalHeat(ownerKey, hitObj, point, normal, baseSize, isPlate) {
+    if (!CONFIG.impact.decalGlowEnabled) return;
+    const glowDurSec = THREE.MathUtils.clamp((CONFIG.impact.decalGlowDurationMs ?? 450) / 1000, 0, 3);
+    if (glowDurSec <= 0.005) return;
+
+    const mergeRadius = baseSize * 0.48;
+    const tempStep = THREE.MathUtils.clamp(CONFIG.impact.decalHeatStep ?? 0.30, 0.01, 1.0);
+    const glowIntensity = THREE.MathUtils.clamp(CONFIG.impact.decalGlowIntensity ?? 1.6, 0.1, 5);
+    const fixedScale = THREE.MathUtils.clamp(CONFIG.impact.decalGlowSize ?? 0.55, 0.1, 1.5);
+
+    // 同部位连续命中：原地升温，不扩大光晕尺寸
     for (const h of holes) {
       const g = h.userData.glow;
-      if (!h.visible || !g.active || !g.metal || !g.anchor || h.parent.userData.armorPlate !== plate) continue;
-      const distance = h.parent.localToWorld(g.anchor.clone()).distanceTo(point);
-      if (distance >= radius) continue;
-      heat += (1 + g.heat) * (1 - g.age / g.duration) * (1 - distance / radius);
-      g.active = g.mesh.visible = false;
+      if (!h.visible || !g.active || !g.isMetalTemp || g.ownerKey !== ownerKey) continue;
+      if (g.anchor && h.parent) {
+        _worldPos.copy(g.anchor);
+        h.parent.localToWorld(_worldPos);
+      } else {
+        h.getWorldPosition(_worldPos);
+      }
+      if (_worldPos.distanceTo(point) < mergeRadius) {
+        g.temp = Math.min(1.0, g.temp + tempStep);
+        g.age = 0;
+        g.duration = glowDurSec;
+        g.intensity = glowIntensity;
+        g.baseScale = fixedScale;
+        setGlowSize(g, g.baseScale);
+        applyMetalTempVisual(g);
+        return;
+      }
     }
-    return Math.min(heat, 4);
+
+    // 新余热点
+    const m = holes[holeIndex++ % HOLE_MAX];
+    resetHoleSlot(m);
+    const glow = m.userData.glow;
+    m.visible = true;
+    m.material = glowOnly;
+    m.renderOrder = isPlate ? 20 : 2;
+    glow.mesh.renderOrder = isPlate ? 21 : 3;
+
+    if (isPlate && hitObj) {
+      projectGlowOntoMesh(m, hitObj, point, normal, baseSize);
+    } else {
+      m.position.copy(point).addScaledVector(normal, 0.0045);
+      m.lookAt(_decalLook.copy(m.position).add(normal));
+      m.scale.setScalar(baseSize);
+      if (hitObj) {
+        hitObj.updateMatrixWorld(true);
+        m.updateMatrixWorld(true);
+        hitObj.attach(m);
+        glow.anchor = hitObj.worldToLocal(point.clone());
+      }
+    }
+
+    glow.active = true;
+    glow.isMetalTemp = true;
+    glow.ownerKey = ownerKey;
+    glow.temp = tempStep;
+    glow.age = 0;
+    glow.duration = glowDurSec;
+    glow.intensity = glowIntensity;
+    glow.baseScale = fixedScale;
+    glow.mesh.visible = true;
+    setGlowSize(glow, glow.baseScale);
+    applyMetalTempVisual(glow);
   }
 
+  function applyMetalTempVisual(glow) {
+    const t = THREE.MathUtils.clamp(glow.temp, 0, 1);
+    sampleHeatColor(t, _decalGlowCurColor);
+    const brightness = glow.intensity * (0.45 + 1.45 * t * t);
+    glow.mesh.material.color.copy(_decalGlowCurColor).multiplyScalar(brightness);
+    const fadeIn = THREE.MathUtils.smoothstep(t, 0.01, 0.32);
+    glow.mesh.material.opacity = fadeIn * 0.95;
+  }
+
+  // ==== SECTION: 环境 / 钢靶弹孔 ====
   function spawnHole(point, normal, hitObj, face) {
-    if (isVisorLens(hitObj)) return;
-    const m = holes[holeIndex++ % HOLE_MAX];
     const ud = hitObj && hitObj.userData ? hitObj.userData : null;
+    if (ud?.armorPlate || ud?.isDummy) return;
+
     const surface = (ud && ud.surface) ? ud.surface : (Math.abs(normal.y) > 0.7 ? 'floor' : 'wall');
-    const mat = decalMats[surface] || (surface === 'flesh' ? decalMats.target : decalMats.wall);
+    const isSteelTarget = !ud?.isDummy && (surface === 'target' || surface === 'targetHead');
+    const mat = decalMats[surface] || decalMats.wall;
     mat.opacity = getDecalSurfaceOpacity(surface);
     const baseSize = getDecalSurfaceSize(surface);
-    const glow = m.userData.glow;
-    if (m.geometry !== holeGeo) {
-      m.geometry.dispose();
-      m.geometry = glow.mesh.geometry = holeGeo;
-      glow.anchor = null;
-      glow.mesh.position.z = .001;
-      glow.mesh.material.map.repeat.setScalar(1);
-    }
-    glow.heat = 0;
 
-    // 复用前先回到 scene 根节点，避免上次 attach 到缩放过的靶标后残留局部变换
-    if (m.parent !== world.scene) world.scene.add(m);
+    const m = holes[holeIndex++ % HOLE_MAX];
+    resetHoleSlot(m);
     m.material = mat;
     m.visible = true;
+    m.renderOrder = 1;
     m.position.copy(point).addScaledVector(normal, 0.004);
     m.lookAt(_decalLook.copy(m.position).add(normal));
     m.rotateZ(Math.random() * Math.PI * 2);
     m.scale.setScalar(baseSize * (0.85 + Math.random() * 0.33));
 
-    // 命中余晖圆点（支持所有材质，颜色热→冷渐变与时长可调）
-    const plate = ud?.armorPlate;
-    const group = gradedPlate(plate);
-    if (group) m.material = glowOnly;
-    if (plate) projectPlate(m, hitObj, point, m.scale.x);
-    const surfaceGlowEnabled =
-      surface === 'floor' ? CONFIG.impact.decalGlowFloor !== false :
-      surface === 'wall' ? CONFIG.impact.decalGlowWall !== false :
-      surface === 'target' ? CONFIG.impact.decalGlowTarget !== false :
-      surface === 'targetHead' ? CONFIG.impact.decalGlowHead !== false : true;
-    const glowDurSec = THREE.MathUtils.clamp((CONFIG.impact.decalGlowDurationMs ?? 450) / 1000, 0, 3);
-    if (CONFIG.impact.decalGlowEnabled && surfaceGlowEnabled && glowDurSec > 0.005) {
-      glow.active = false;
-      glow.age = 0;
-      glow.duration = glowDurSec;
-      const material = Array.isArray(hitObj?.material) ? hitObj.material[face?.materialIndex ?? 0] : hitObj?.material;
-      glow.metal = group ? group.startsWith('MAT_ALLOY') : plate && material?.metalness > 0 && !plate.name.includes('亚克力');
-      if (glow.metal) {
-        glow.heat = collectHeat(plate, point, baseSize * .35);
-        glow.duration += glow.heat * 1.15;
-      }
-      glow.active = true;
-      glow.intensity = THREE.MathUtils.clamp(CONFIG.impact.decalGlowIntensity ?? 1.6, 0.1, 5);
-      glow.baseScale = THREE.MathUtils.clamp(CONFIG.impact.decalGlowSize ?? 0.55, 0.1, 1.5);
-      glow.startColor.set(CONFIG.impact.decalGlowColorStart || '#fff0a8');
-      glow.endColor.set(CONFIG.impact.decalGlowColorEnd || '#ff3800');
-      glow.mesh.renderOrder = group ? 20 : 2;
-      glow.mesh.visible = true;
-      setGlowSize(glow, glow.baseScale);
-      glow.mesh.material.color.copy(glow.startColor).multiplyScalar(glow.intensity);
-      glow.mesh.material.opacity = 1;
-    } else {
-      glow.active = false;
-      glow.mesh.visible = false;
-    }
-
-    // 命中静态/移动靶标或掩体时附着到目标网格，使弹孔跟随移动或随掩体隐藏
-    if (!plate && (ud?.isTarget || ud?.isCover)) {
+    if (ud?.isTarget || ud?.isCover) {
       hitObj.updateMatrixWorld(true);
       m.updateMatrixWorld(true);
       hitObj.attach(m);
     }
+
+    if (isSteelTarget) {
+      // 钢靶使用固定尺寸、升温累加的金属余热
+      spawnMetalHeat(hitObj, hitObj, point, normal, baseSize, false);
+      return;
+    }
+
+    const surfaceGlowEnabled =
+      surface === 'floor' ? CONFIG.impact.decalGlowFloor !== false :
+      surface === 'wall' ? CONFIG.impact.decalGlowWall !== false : false;
+    const glowDurSec = THREE.MathUtils.clamp((CONFIG.impact.decalGlowDurationMs ?? 450) / 1000, 0, 3);
+    if (CONFIG.impact.decalGlowEnabled && surfaceGlowEnabled && glowDurSec > 0.005) {
+      const glow = m.userData.glow;
+      glow.active = true;
+      glow.isMetalTemp = false;
+      glow.age = 0;
+      glow.duration = glowDurSec;
+      glow.intensity = THREE.MathUtils.clamp(CONFIG.impact.decalGlowIntensity ?? 1.6, 0.1, 5);
+      glow.baseScale = THREE.MathUtils.clamp(CONFIG.impact.decalGlowSize ?? 0.55, 0.1, 1.5);
+      glow.startColor.set(CONFIG.impact.decalGlowColorStart || '#fff0a8');
+      glow.endColor.set(CONFIG.impact.decalGlowColorEnd || '#ff3800');
+      glow.mesh.renderOrder = 2;
+      glow.mesh.visible = true;
+      setGlowSize(glow, glow.baseScale);
+      glow.mesh.material.color.copy(glow.startColor).multiplyScalar(glow.intensity);
+      glow.mesh.material.opacity = 1;
+    }
   }
 
+  // ==== SECTION: 素体血孔贴花 ====
+  function spawnFleshDecal(point, normal, hitObj) {
+    if (!hitObj) return;
+    const m = holes[holeIndex++ % HOLE_MAX];
+    resetHoleSlot(m);
+
+    const isHead = !!hitObj.userData?.isHead;
+    const baseSize = THREE.MathUtils.clamp(
+      isHead ? (CONFIG.impact.decalHeadSize ?? 0.10) : (CONFIG.impact.decalTargetSize ?? 0.11),
+      0.04, 0.4
+    );
+    const size = baseSize * (0.92 + Math.random() * 0.28);
+    const geo = projectDecalOntoMesh(hitObj, point, normal, Math.random() * Math.PI * 2, size, 0.0005);
+    m.geometry = geo;
+    m.material = fleshHoleMat;
+    m.position.set(0, 0, 0);
+    m.quaternion.identity();
+    m.scale.setScalar(1);
+    m.renderOrder = 2;
+    m.visible = true;
+    hitObj.add(m);
+  }
+
+  // ==== SECTION: 墙面 / 地面喷溅血渍对象池 ====
+  const BLOOD_SPLAT_MAX = 64;
+  const bloodSplats = [];
+  let bloodSplatIdx = 0;
+  const splatRaycaster = new THREE.Raycaster();
+  splatRaycaster.far = 3.5;
+  const _splatDir = new THREE.Vector3();
+  const _splatNorm = new THREE.Vector3();
+  const _splatOrigin = new THREE.Vector3();
+  const _envTargets = [];
+
+  for (let i = 0; i < BLOOD_SPLAT_MAX; i++) {
+    const m = new THREE.Mesh(holeGeo, bloodSplatMats[0]);
+    m.visible = false;
+    m.renderOrder = 1;
+    m.raycast = () => {};
+    world.scene.add(m);
+    bloodSplats.push(m);
+  }
+
+  function placeBloodSplat(hit) {
+    const m = bloodSplats[bloodSplatIdx++ % BLOOD_SPLAT_MAX];
+    if (m.parent !== world.scene) world.scene.add(m);
+    _splatNorm.copy(hit.face ? hit.face.normal : new THREE.Vector3(0, 1, 0)).transformDirection(hit.object.matrixWorld).normalize();
+    m.material = bloodSplatMats[Math.floor(Math.random() * bloodSplatMats.length)];
+    m.position.copy(hit.point).addScaledVector(_splatNorm, 0.005 + (bloodSplatIdx % 4) * 0.0004);
+    m.lookAt(_decalLook.copy(m.position).add(_splatNorm));
+    m.rotateZ(Math.random() * Math.PI * 2);
+    const scale = hit._splatScale || 0.34;
+    m.scale.setScalar(scale);
+    m.visible = true;
+    if (hit.object.userData?.isCover) {
+      hit.object.updateMatrixWorld(true);
+      m.updateMatrixWorld(true);
+      hit.object.attach(m);
+    }
+  }
+
+  function spawnBloodSplatter(originPoint, rayDir, intensity = 1.0) {
+    if (!originPoint || !rayDir) return;
+    _envTargets.length = 0;
+    for (let i = 0; i < world.collidables.length; i++) {
+      const obj = world.collidables[i];
+      if (!obj.visible) continue;
+      const u = obj.userData;
+      if (u?.isTarget || u?.armorPlate || u?.isDummy) continue;
+      _envTargets.push(obj);
+    }
+    if (!_envTargets.length) return;
+
+    const isHeavy = intensity > 1.3;
+    const count = isHeavy ? 3 : 1;
+    _splatOrigin.copy(originPoint);
+
+    for (let i = 0; i < count; i++) {
+      _splatDir.copy(rayDir).normalize();
+      _splatDir.x += (Math.random() - 0.5) * 0.44;
+      _splatDir.y += (Math.random() - 0.5) * 0.32;
+      _splatDir.z += (Math.random() - 0.5) * 0.44;
+      _splatDir.normalize();
+      splatRaycaster.set(_splatOrigin, _splatDir);
+      const hits = splatRaycaster.intersectObjects(_envTargets, false);
+      if (hits.length) {
+        const hit = hits[0];
+        hit._splatScale = Math.min(0.78, (0.26 + Math.random() * 0.24) * Math.sqrt(intensity));
+        placeBloodSplat(hit);
+      }
+    }
+
+    // 地面喷溅（断肢/爆头必出，普通肉伤 45% 概率）
+    if (isHeavy || Math.random() < 0.45) {
+      _splatDir.copy(rayDir).normalize();
+      _splatDir.x += (Math.random() - 0.5) * 0.5;
+      _splatDir.z += (Math.random() - 0.5) * 0.5;
+      _splatDir.y = -0.85 - Math.random() * 0.65;
+      _splatDir.normalize();
+      splatRaycaster.set(_splatOrigin, _splatDir);
+      const hits = splatRaycaster.intersectObjects(_envTargets, false);
+      if (hits.length) {
+        const hit = hits[0];
+        hit._splatScale = Math.min(0.78, (0.28 + Math.random() * 0.22) * Math.sqrt(intensity));
+        placeBloodSplat(hit);
+      }
+    }
+  }
+
+  // ==== SECTION: 余热冷却与渐隐更新 ====
   function updateHoleGlows(dt) {
     for (const m of holes) {
       const glow = m.userData.glow;
       if (!glow || !glow.active) continue;
+
+      if (glow.isMetalTemp) {
+        const coolRate = 1.0 / Math.max(0.35, glow.duration * 2.4);
+        glow.temp -= coolRate * dt;
+        if (glow.temp <= 0.01) {
+          glow.active = false;
+          glow.isMetalTemp = false;
+          glow.temp = 0;
+          glow.ownerKey = null;
+          glow.mesh.visible = false;
+          glow.mesh.material.opacity = 0;
+          continue;
+        }
+        applyMetalTempVisual(glow);
+        continue;
+      }
+
       glow.age += dt;
       const t = glow.age / glow.duration;
       if (t >= 1) {
@@ -372,17 +635,19 @@ export function initDecals(ragdoll, world) {
         continue;
       }
       const k = 1 - t;
-      const heat = glow.heat;
-      const spread = 1 - Math.exp(-glow.age * 7);
       _decalGlowCurColor.lerpColors(glow.startColor, glow.endColor, Math.pow(t, 0.7));
-      if (heat) _decalGlowCurColor.lerp(hotRed, Math.min(1, heat) * spread);
       glow.mesh.material.color.copy(_decalGlowCurColor).multiplyScalar(glow.intensity);
-      glow.mesh.material.opacity = Math.pow(k, 2 / (1 + heat));
-      setGlowSize(glow, glow.baseScale * (0.45 + 0.55 * k + heat * .52 * spread));
+      glow.mesh.material.opacity = k * k;
+      setGlowSize(glow, glow.baseScale * (0.45 + 0.55 * k));
     }
   }
 
   return {
-    refreshDecalTextures, spawnHole, updateHoleGlows
+    refreshDecalTextures,
+    spawnHole,
+    spawnMetalHeat,
+    spawnFleshDecal,
+    spawnBloodSplatter,
+    updateHoleGlows
   };
 }

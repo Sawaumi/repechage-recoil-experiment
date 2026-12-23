@@ -422,6 +422,7 @@ export function initUi({
   const fImpact = gui.addFolder('Impact (打击反馈)');
   fImpact.add(CONFIG.impact, 'particlesEnabled').name('受击粒子开关');
   fImpact.add(CONFIG.impact, 'particleScale', 0.2, 2.5, 0.05).name('受击粒子强度');
+  fImpact.add(CONFIG.impact, 'impactSparkScale', 0, 2.0, 0.05).name('火花数量倍率 (金属基准)');
   fImpact.add(CONFIG.impact, 'particleDirLerp', 0, 1, 0.05).name('粒子方向混合 (0法线/1反射)');
   fImpact.add(CONFIG.impact, 'tracerEnabled').name('子弹曳光开关');
   fImpact.add(CONFIG.impact, 'tracerInstant').name('曳光瞬间渲染');
@@ -702,6 +703,7 @@ export function initUi({
   fDecal.add(CONFIG.impact, 'decalGlowTarget').name('钢靶躯干命中余晖');
   fDecal.add(CONFIG.impact, 'decalGlowHead').name('钢靶头部命中余晖');
   fDecal.add(CONFIG.impact, 'decalGlowDurationMs', 0, 3000, 10).name('余晖时长 (ms)');
+  fDecal.add(CONFIG.impact, 'decalHeatStep', 0.05, 1.0, 0.05).name('连续命中升温步长');
   fDecal.add(CONFIG.impact, 'decalGlowSize', 0.1, 1.5, 0.05).name('余晖圆点尺寸');
   fDecal.add(CONFIG.impact, 'decalGlowIntensity', 0.1, 5.0, 0.1).name('余晖亮度倍率');
   fDecal.addColor(CONFIG.impact, 'decalGlowColorStart').name('余晖初始热色');
@@ -916,10 +918,22 @@ export function initUi({
           feedback.showToast(`同步失败：${data.error || res.statusText || '未知错误'}`);
           return;
         }
+        // 同步更新内存中的出厂基准，避免未刷新前点「重置当前预设」仍回到旧值
+        for (const label of Object.keys(PRESETS)) {
+          if (FACTORY_PRESETS[label]) {
+            deepAssign(FACTORY_PRESETS[label], structuredClone(PRESETS[label]));
+          } else {
+            FACTORY_PRESETS[label] = structuredClone(PRESETS[label]);
+          }
+        }
+        if (PRESETS[DEFAULT_PRESET]) {
+          deepAssign(DEFAULT_CONFIG, structuredClone(PRESETS[DEFAULT_PRESET]));
+        }
+        saveConfig();
         feedback.showToast(
           data.changed
             ? `已一键同步到源码默认值 (config.js & defaults.md，当前 ${payload.active})`
-            : '源码默认值已是最新（无变化）'
+            : '源码默认值已是最新（已同步内存出厂基准）'
         );
       } catch {
         actions.downloadAll();

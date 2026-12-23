@@ -31,7 +31,7 @@ const DEFAULT_CONFIG = {
   aim: {
     hipSensitivity: 0.0011, // 基础鼠标灵敏度 (rad/px)
     hipFov: 95,
-    adsFov: 54,
+    adsFov: 45,
     adsLerpSpeed: 10, // 开镜速度（基准）
     adsRaiseSpeedMult: 1, // 开镜（抬枪）速度倍率
     adsLowerSpeedMult: 1, // 关镜（收枪）速度倍率
@@ -70,10 +70,10 @@ const DEFAULT_CONFIG = {
     rpm: 600, // 射速 (发/分钟)
     fireMode: "auto", // 开火模式：auto = 按住连发，semi = 每次点击一发
     firstShotMult: 1, // 首发射击后坐力倍率
-    verticalKick: 0.0089, // 单发垂直上跳 (rad)
-    verticalRandom: 0.0003, // 垂直随机量 (rad，叠加在 verticalKick 上)
+    verticalKick: 0.005, // 单发垂直上跳 (rad)
+    verticalRandom: 0.00015, // 垂直随机量 (rad，叠加在 verticalKick 上)
     horizontalRange: 0, // 单发水平随机偏移幅度 (rad)
-    horizontalFixed: -0.013, // 固定水平后坐 (rad，带符号)
+    horizontalFixed: -0.007, // 固定水平后坐 (rad，带符号)
     kickSnappiness: 25, // 后坐力注入速度（越大越脆）
     recoveryDelay: 160, // 停火后开始回正的延迟 (ms)
     recoverySpeed: 11.5, // 单段自动回正速度
@@ -286,6 +286,7 @@ const DEFAULT_CONFIG = {
   impact: {
     particlesEnabled: true, // 受击粒子开关
     particleScale: 1.25, // 受击粒子强度倍率 0.2-2.5
+    impactSparkScale: 0.5, // 火花数量倍率（金属基准，默认减半 0.5；非凯夫拉其他护甲为金属一半）
     particleDirLerp: 1, // 粒子迸发方向混合：0=纯法线，1=纯子弹入射反射角
     tracerEnabled: true, // 子弹曳光开关
     tracerInstant: false, // 曳光瞬间渲染开关 (false=按速度飞行, true=像 trail 一样瞬间渲染全段)
@@ -331,6 +332,7 @@ const DEFAULT_CONFIG = {
     decalGlowTarget: true, // 钢靶躯干命中余晖开关
     decalGlowHead: true, // 钢靶头部命中余晖开关
     decalGlowDurationMs: 1480, // 弹孔命中余晖时长 (ms)
+    decalHeatStep: 0.3, // 连续命中同一点单发升温步长 (0.05-1.0)
     decalGlowSize: 0.55, // 弹孔命中余晖圆点尺寸倍率
     decalGlowIntensity: 5, // 弹孔命中余晖亮度倍率
     decalGlowColorStart: "#e63a0f", // 弹孔命中余晖初始热色
@@ -589,53 +591,53 @@ const DEFAULT_CONFIG = {
   },
   combat: {
     armorWeightUltraLight: 1, // 超轻甲重量系数
-    armorWeightLight: 0.92, // 轻甲重量系数
-    armorWeightMedium: 0.82, // 中甲重量系数
-    armorWeightHeavy: 0.68, // 重甲重量系数（不可疾跑，可蹲/开镜/战术动作）
-    armorWeightSuperHeavy: 0.55, // 超重甲重量系数（不可疾跑/战术动作，可蹲/开镜）
-    armorWeightJuggernaut: 0.42, // 推土机重量系数（仅站立腰射，不可疾跑/蹲/开镜/战术动作）
+    armorWeightLight: 0.9, // 轻甲重量系数
+    armorWeightMedium: 0.78, // 中甲重量系数
+    armorWeightHeavy: 0.6, // 重甲重量系数（不可疾跑，可蹲/开镜/战术动作）
+    armorWeightSuperHeavy: 0.48, // 超重甲重量系数（不可疾跑/战术动作，可蹲/开镜）
+    armorWeightJuggernaut: 0.38, // 推土机重量系数（仅站立腰射，不可疾跑/蹲/开镜/战术动作）
     basePeriphFovDeg: 170, // 基础余光视野 (度)
     baseFocusFovDeg: 40, // 基础聚焦视野 (度)
     heavyHelmetPeriphLossDeg: 35, // 3级+头盔带面罩余光减少 (度)
     heavyShieldPeriphFovDeg: 60, // 铁壳头/推土机余光视野 (度)
     heavyShieldFocusFovDeg: 20, // 铁壳头/推土机聚焦视野 (度)
-    aiBaseSpeed: 4.4, // 敌人基础移速 (m/s)
-    aiSprintMult: 1.22, // 敌人疾跑移速倍率
-    aiWalkAccel: 14, // 敌人步行加速度 (m/s²)
-    aiSprintAccel: 7.5, // 敌人疾跑加速度 (m/s²)
-    aiDecel: 18, // 敌人制动减速度 (m/s²)
-    aiStanceTransitionRate: 6.5, // 敌人姿态蹲起过渡速度 (1/s)
-    aiAdsRaiseRate: 7, // 敌人抬枪开镜速度 (1/s)
-    aiAdsLowerRate: 9, // 敌人收枪关镜速度 (1/s)
-    aiStateStartDelaySec: 0.22, // 敌人切换状态/转身起手时长 (s)
-    aiCoverRetreatRate: 1, // 敌人躲回掩体速度倍率
+    aiBaseSpeed: 4.5, // 敌人基础移速 (m/s)
+    aiSprintMult: 1.8, // 敌人疾跑移速倍率
+    aiWalkAccel: 6.5, // 敌人步行加速度 (m/s²)
+    aiSprintAccel: 13, // 敌人疾跑加速度 (m/s²)
+    aiDecel: 13, // 敌人制动减速度 (m/s²)
+    aiStanceTransitionRate: 4.5, // 敌人姿态蹲起过渡速度 (1/s)
+    aiAdsRaiseRate: 5.5, // 敌人抬枪开镜速度 (1/s)
+    aiAdsLowerRate: 7, // 敌人收枪关镜速度 (1/s)
+    aiStateStartDelaySec: 0.32, // 敌人切换状态/转身起手时长 (s)
+    aiCoverRetreatRate: 0.8, // 敌人躲回掩体速度倍率
     aiTurnHeadRate: 11, // 敌人转头角速度 (1/s)
     aiTurnBodyRate: 7.5, // 敌人转身角速度 (1/s)
     aiAimTrackRate: 10, // 敌人瞄准跟枪角速度 (1/s)
     aiReactDelaySec: 0.24, // 敌人发现目标反应延迟 (s，不随重量变化)
-    aiBodyHalfWidth: 0.28, // 敌人躲掩体包围盒半宽 (m，不含枪管)
+    aiBodyHalfWidth: 0.26, // 敌人躲掩体包围盒半宽 (m，不含枪管)
     aiCoverMarginAggressive: 0.04, // 低受压(激进)掩体安全余量 (m)
-    aiCoverMarginConservative: 0.36, // 高受压(保守)掩体安全余量 (m)
+    aiCoverMarginConservative: 0.28, // 高受压(保守)掩体安全余量 (m)
     roleModifiersEnabled: true, // 是否启用小队角色属性分化
-    roleCptSpeedMult: 0.94, // 队长 CPT 移速倍率
-    roleCptFireCd: 0.62, // 队长 CPT 射击间隔 (s)
+    roleCptSpeedMult: 0.88, // 队长 CPT 移速倍率
+    roleCptFireCd: 0.52, // 队长 CPT 射击间隔 (s)
     roleCptReloadTime: 1.7, // 队长 CPT 换弹时长 (s)
-    roleCptSuppressBias: 5, // 队长 CPT 压制倾向
-    roleSctSpeedMult: 1.18, // 侦察 SCT 移速倍率
-    roleSctFireCd: 0.54, // 侦察 SCT 射击间隔 (s)
+    roleCptSuppressBias: 13, // 队长 CPT 压制倾向
+    roleSctSpeedMult: 1.1, // 侦察 SCT 移速倍率
+    roleSctFireCd: 0.98, // 侦察 SCT 射击间隔 (s)
     roleSctReloadTime: 1.4, // 侦察 SCT 换弹时长 (s)
     roleSctSuppressBias: -35, // 侦察 SCT 压制倾向
-    roleRflSpeedMult: 1.02, // 步枪手 RFL 移速倍率
-    roleRflFireCd: 0.58, // 步枪手 RFL 射击间隔 (s)
-    roleRflReloadTime: 1.6, // 步枪手 RFL 换弹时长 (s)
-    roleRflSuppressBias: -15, // 步枪手 RFL 压制倾向
-    roleHvySpeedMult: 0.8, // 重火力 HVY 移速倍率
-    roleHvyFireCd: 0.26, // 重火力 HVY 射击间隔 (s)
-    roleHvyReloadTime: 2.4, // 重火力 HVY 换弹时长 (s)
-    roleHvySuppressBias: 38 // 重火力 HVY 压制倾向
+    roleRflSpeedMult: 0.82, // 步枪手 RFL 移速倍率
+    roleRflFireCd: 0.54, // 步枪手 RFL 射击间隔 (s)
+    roleRflReloadTime: 2.2, // 步枪手 RFL 换弹时长 (s)
+    roleRflSuppressBias: 20, // 步枪手 RFL 压制倾向
+    roleHvySpeedMult: 0.58, // 重火力 HVY 移速倍率
+    roleHvyFireCd: 0.88, // 重火力 HVY 射击间隔 (s)
+    roleHvyReloadTime: 2.8, // 重火力 HVY 换弹时长 (s)
+    roleHvySuppressBias: 60 // 重火力 HVY 压制倾向
   },
   ui: {
-    deliveryMode: false, // 交付模式：隐藏调试 UI 与调参面板（仅保留本开关）
+    deliveryMode: true, // 交付模式：隐藏调试 UI 与调参面板（仅保留本开关）
     dummyHudStyle: "minimal", // 假人 UI 风格: 'minimal' | 'card' | 'legacy'
     panelSide: "left", // 调参面板位置: 'right' | 'left'
     debugCorner: "bottom-left" // Debug 信息位置: 'bottom-left' | 'bottom-right' | 'top-left' | 'top-right'
@@ -667,6 +669,7 @@ function buildFactoryPresets() {
           "accel": 55,
           "friction": 12,
           "standHeight": 1.8,
+          "crouchUpSpeed": 14,
           "strafeTiltMax": 0.018
         },
         "aim": {
@@ -1054,7 +1057,7 @@ function buildFactoryPresets() {
           "dummyRiseMs": 1400,
           "dummyPredictTime": 0.32,
           "dummyStepMargin": 0.045,
-          "dummyStepLimit": 3,
+          "dummyStepLimit": 6,
           "dummyStableSpeed": 0.12,
           "dummyLiftLimit": 0.78,
           "dummyPelvisSpring": 320,
@@ -1092,8 +1095,39 @@ function buildFactoryPresets() {
           "dummyStaminaRegenDelayMs": 1800,
           "dummyStaminaRegenRate": 65
         },
+        "combat": {
+          "armorWeightLight": 0.92,
+          "armorWeightMedium": 0.82,
+          "armorWeightHeavy": 0.68,
+          "armorWeightSuperHeavy": 0.55,
+          "armorWeightJuggernaut": 0.42,
+          "aiBaseSpeed": 4.4,
+          "aiSprintMult": 1.22,
+          "aiWalkAccel": 14,
+          "aiSprintAccel": 7.5,
+          "aiDecel": 18,
+          "aiStanceTransitionRate": 6.5,
+          "aiAdsRaiseRate": 7,
+          "aiAdsLowerRate": 9,
+          "aiStateStartDelaySec": 0.22,
+          "aiCoverRetreatRate": 1,
+          "aiBodyHalfWidth": 0.28,
+          "aiCoverMarginConservative": 0.36,
+          "roleCptSpeedMult": 0.94,
+          "roleCptFireCd": 0.62,
+          "roleCptSuppressBias": 5,
+          "roleSctSpeedMult": 1.18,
+          "roleSctFireCd": 0.54,
+          "roleRflSpeedMult": 1.02,
+          "roleRflFireCd": 0.58,
+          "roleRflReloadTime": 1.6,
+          "roleRflSuppressBias": -15,
+          "roleHvySpeedMult": 0.8,
+          "roleHvyFireCd": 0.26,
+          "roleHvyReloadTime": 2.4,
+          "roleHvySuppressBias": 38
+        },
         "ui": {
-          "deliveryMode": true,
           "panelSide": "right"
         }
       }
@@ -1103,11 +1137,11 @@ function buildFactoryPresets() {
       {
         "move": {
           "standHeight": 1.7,
+          "crouchUpSpeed": 14,
           "strafeTiltMax": 0.02
         },
         "aim": {
           "hipFov": 105,
-          "adsFov": 45,
           "adsFastSpeedMult": 2,
           "adsSlowSpeedMult": 0.8,
           "holoFollowsBullet": false,
@@ -1499,7 +1533,7 @@ function buildFactoryPresets() {
           "dummyRiseMs": 1400,
           "dummyPredictTime": 0.32,
           "dummyStepMargin": 0.045,
-          "dummyStepLimit": 3,
+          "dummyStepLimit": 6,
           "dummyStableSpeed": 0.12,
           "dummyLiftLimit": 0.78,
           "dummyPelvisSpring": 320,
@@ -1537,8 +1571,39 @@ function buildFactoryPresets() {
           "dummyStaminaRegenDelayMs": 1800,
           "dummyStaminaRegenRate": 65
         },
+        "combat": {
+          "armorWeightLight": 0.92,
+          "armorWeightMedium": 0.82,
+          "armorWeightHeavy": 0.68,
+          "armorWeightSuperHeavy": 0.55,
+          "armorWeightJuggernaut": 0.42,
+          "aiBaseSpeed": 4.4,
+          "aiSprintMult": 1.22,
+          "aiWalkAccel": 14,
+          "aiSprintAccel": 7.5,
+          "aiDecel": 18,
+          "aiStanceTransitionRate": 6.5,
+          "aiAdsRaiseRate": 7,
+          "aiAdsLowerRate": 9,
+          "aiStateStartDelaySec": 0.22,
+          "aiCoverRetreatRate": 1,
+          "aiBodyHalfWidth": 0.28,
+          "aiCoverMarginConservative": 0.36,
+          "roleCptSpeedMult": 0.94,
+          "roleCptFireCd": 0.62,
+          "roleCptSuppressBias": 5,
+          "roleSctSpeedMult": 1.18,
+          "roleSctFireCd": 0.54,
+          "roleRflSpeedMult": 1.02,
+          "roleRflFireCd": 0.58,
+          "roleRflReloadTime": 1.6,
+          "roleRflSuppressBias": -15,
+          "roleHvySpeedMult": 0.8,
+          "roleHvyFireCd": 0.26,
+          "roleHvyReloadTime": 2.4,
+          "roleHvySuppressBias": 38
+        },
         "ui": {
-          "deliveryMode": true,
           "panelSide": "right"
         }
       }
@@ -1553,6 +1618,7 @@ function buildFactoryPresets() {
           "accel": 80,
           "friction": 10,
           "standHeight": 1.7,
+          "crouchUpSpeed": 14,
           "strafeTiltMax": 0.025
         },
         "aim": {
@@ -1939,7 +2005,7 @@ function buildFactoryPresets() {
           "dummyRiseMs": 1400,
           "dummyPredictTime": 0.32,
           "dummyStepMargin": 0.045,
-          "dummyStepLimit": 3,
+          "dummyStepLimit": 6,
           "dummyStableSpeed": 0.12,
           "dummyLiftLimit": 0.78,
           "dummyPelvisSpring": 320,
@@ -1977,8 +2043,39 @@ function buildFactoryPresets() {
           "dummyStaminaRegenDelayMs": 1800,
           "dummyStaminaRegenRate": 65
         },
+        "combat": {
+          "armorWeightLight": 0.92,
+          "armorWeightMedium": 0.82,
+          "armorWeightHeavy": 0.68,
+          "armorWeightSuperHeavy": 0.55,
+          "armorWeightJuggernaut": 0.42,
+          "aiBaseSpeed": 4.4,
+          "aiSprintMult": 1.22,
+          "aiWalkAccel": 14,
+          "aiSprintAccel": 7.5,
+          "aiDecel": 18,
+          "aiStanceTransitionRate": 6.5,
+          "aiAdsRaiseRate": 7,
+          "aiAdsLowerRate": 9,
+          "aiStateStartDelaySec": 0.22,
+          "aiCoverRetreatRate": 1,
+          "aiBodyHalfWidth": 0.28,
+          "aiCoverMarginConservative": 0.36,
+          "roleCptSpeedMult": 0.94,
+          "roleCptFireCd": 0.62,
+          "roleCptSuppressBias": 5,
+          "roleSctSpeedMult": 1.18,
+          "roleSctFireCd": 0.54,
+          "roleRflSpeedMult": 1.02,
+          "roleRflFireCd": 0.58,
+          "roleRflReloadTime": 1.6,
+          "roleRflSuppressBias": -15,
+          "roleHvySpeedMult": 0.8,
+          "roleHvyFireCd": 0.26,
+          "roleHvyReloadTime": 2.4,
+          "roleHvySuppressBias": 38
+        },
         "ui": {
-          "deliveryMode": true,
           "panelSide": "right"
         }
       }
@@ -1993,6 +2090,7 @@ function buildFactoryPresets() {
           "accel": 95,
           "friction": 10.5,
           "standHeight": 1.68,
+          "crouchUpSpeed": 14,
           "strafeTiltMax": 0.02
         },
         "aim": {
@@ -2349,7 +2447,7 @@ function buildFactoryPresets() {
           "dummyRiseMs": 1400,
           "dummyPredictTime": 0.32,
           "dummyStepMargin": 0.045,
-          "dummyStepLimit": 3,
+          "dummyStepLimit": 6,
           "dummyStableSpeed": 0.12,
           "dummyLiftLimit": 0.78,
           "dummyPelvisSpring": 320,
@@ -2387,8 +2485,39 @@ function buildFactoryPresets() {
           "dummyStaminaRegenDelayMs": 1800,
           "dummyStaminaRegenRate": 65
         },
+        "combat": {
+          "armorWeightLight": 0.92,
+          "armorWeightMedium": 0.82,
+          "armorWeightHeavy": 0.68,
+          "armorWeightSuperHeavy": 0.55,
+          "armorWeightJuggernaut": 0.42,
+          "aiBaseSpeed": 4.4,
+          "aiSprintMult": 1.22,
+          "aiWalkAccel": 14,
+          "aiSprintAccel": 7.5,
+          "aiDecel": 18,
+          "aiStanceTransitionRate": 6.5,
+          "aiAdsRaiseRate": 7,
+          "aiAdsLowerRate": 9,
+          "aiStateStartDelaySec": 0.22,
+          "aiCoverRetreatRate": 1,
+          "aiBodyHalfWidth": 0.28,
+          "aiCoverMarginConservative": 0.36,
+          "roleCptSpeedMult": 0.94,
+          "roleCptFireCd": 0.62,
+          "roleCptSuppressBias": 5,
+          "roleSctSpeedMult": 1.18,
+          "roleSctFireCd": 0.54,
+          "roleRflSpeedMult": 1.02,
+          "roleRflFireCd": 0.58,
+          "roleRflReloadTime": 1.6,
+          "roleRflSuppressBias": -15,
+          "roleHvySpeedMult": 0.8,
+          "roleHvyFireCd": 0.26,
+          "roleHvyReloadTime": 2.4,
+          "roleHvySuppressBias": 38
+        },
         "ui": {
-          "deliveryMode": true,
           "panelSide": "right"
         }
       }
@@ -2401,6 +2530,7 @@ function buildFactoryPresets() {
           "crouchSpeed": 2.4,
           "accel": 60,
           "standHeight": 2.2,
+          "crouchUpSpeed": 14,
           "strafeTiltMax": 0.024
         },
         "aim": {
@@ -2789,7 +2919,7 @@ function buildFactoryPresets() {
           "dummyRiseMs": 1400,
           "dummyPredictTime": 0.32,
           "dummyStepMargin": 0.045,
-          "dummyStepLimit": 3,
+          "dummyStepLimit": 6,
           "dummyStableSpeed": 0.12,
           "dummyLiftLimit": 0.78,
           "dummyPelvisSpring": 320,
@@ -2827,8 +2957,39 @@ function buildFactoryPresets() {
           "dummyStaminaRegenDelayMs": 1800,
           "dummyStaminaRegenRate": 65
         },
+        "combat": {
+          "armorWeightLight": 0.92,
+          "armorWeightMedium": 0.82,
+          "armorWeightHeavy": 0.68,
+          "armorWeightSuperHeavy": 0.55,
+          "armorWeightJuggernaut": 0.42,
+          "aiBaseSpeed": 4.4,
+          "aiSprintMult": 1.22,
+          "aiWalkAccel": 14,
+          "aiSprintAccel": 7.5,
+          "aiDecel": 18,
+          "aiStanceTransitionRate": 6.5,
+          "aiAdsRaiseRate": 7,
+          "aiAdsLowerRate": 9,
+          "aiStateStartDelaySec": 0.22,
+          "aiCoverRetreatRate": 1,
+          "aiBodyHalfWidth": 0.28,
+          "aiCoverMarginConservative": 0.36,
+          "roleCptSpeedMult": 0.94,
+          "roleCptFireCd": 0.62,
+          "roleCptSuppressBias": 5,
+          "roleSctSpeedMult": 1.18,
+          "roleSctFireCd": 0.54,
+          "roleRflSpeedMult": 1.02,
+          "roleRflFireCd": 0.58,
+          "roleRflReloadTime": 1.6,
+          "roleRflSuppressBias": -15,
+          "roleHvySpeedMult": 0.8,
+          "roleHvyFireCd": 0.26,
+          "roleHvyReloadTime": 2.4,
+          "roleHvySuppressBias": 38
+        },
         "ui": {
-          "deliveryMode": true,
           "panelSide": "right"
         }
       }

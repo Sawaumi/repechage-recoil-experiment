@@ -1,7 +1,6 @@
 import * as T from 'three';
 
 // ==== SECTION: 在当前姿态切分整片护甲，饰面与主体共用切面 ====
-const brokenShells=new Map();
 const shell = new T.MeshStandardMaterial({
   vertexColors: true, side: T.DoubleSide, roughness: .62, metalness: .22
 });
@@ -117,12 +116,6 @@ export function splitArmor(plate) {
       appendSlice(k, poly, color, mark);
     }
   }
-  if (plate.wear && !brokenShells.has(plate.wear)) {
-    const mat=shell.clone();
-    mat.map=plate.wear;
-    mat.roughness=plate.roughness;
-    brokenShells.set(plate.wear,mat);
-  }
   return pieces.filter(piece => piece.positions.length).map(({positions, colors, uv, marks}, i) => {
     const geo = new T.BufferGeometry();
     geo.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
@@ -130,7 +123,7 @@ export function splitArmor(plate) {
     geo.computeVertexNormals();
     geo.computeBoundingBox();
     if (uv.length) geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
-    const mesh = new T.Mesh(geo, brokenShells.get(plate.wear) || shell);
+    const mesh = new T.Mesh(geo, shell);
     geo.boundingBox.getCenter(mesh.position);
     geo.center();
     for (const [mark,cut] of marks) {

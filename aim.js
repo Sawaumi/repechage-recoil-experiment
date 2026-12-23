@@ -205,6 +205,35 @@ export function initAim({
   const _ricOrigin = new THREE.Vector3();
   const _ricEnd = new THREE.Vector3();
 
+  function dispatchDummyVisuals(hitRes, rayDir) {
+    if (!hitRes) return;
+    // 1. 表面弹痕与非凯夫拉护甲金属局部余热（甲片本体贴花已在 resolvePlates 中按击穿/未击穿完成投影）
+    for (const ev of hitRes.plateEvents || []) {
+      if (ev.materialGroup && ev.materialGroup !== 'MAT_KEVLAR') {
+        const baseSize = THREE.MathUtils.clamp(
+          ev.plate.id === 'head' ? (CONFIG.impact.decalHeadSize ?? 0.10) : (CONFIG.impact.decalTargetSize ?? 0.11),
+          0.04, 0.4
+        );
+        decals.spawnMetalHeat(ev.plate, ev.hitObj, ev.point, ev.normal, baseSize, true);
+      }
+    }
+    const fe = hitRes.fleshEvent;
+    if (fe) {
+      if (fe.hitObj) decals.spawnFleshDecal(fe.point, fe.normal, fe.hitObj);
+      const splatIntensity = (fe.isHeadShatter || fe.isLimbBreak) ? 1.85 : (fe.isHead ? 1.3 : 1.0);
+      decals.spawnBloodSplatter(fe.point, rayDir, splatIntensity);
+    }
+
+    // 2. 瞬时命中与破甲/破坏特效（独立于 Decal 系统）
+    for (const ev of hitRes.plateEvents || []) {
+      impacts.spawnArmorImpactVfx(ev.point, ev.normal, rayDir, ev.materialGroup, ev.hitState, ev.plate.id === 'head');
+      if (ev.broken) impacts.spawnArmorBreakVfx(ev.point, ev.normal, rayDir, ev.materialGroup);
+    }
+    if (fe) {
+      impacts.spawnBloodVfx(fe.point, fe.normal, rayDir, fe);
+    }
+  }
+
   function hitscan() {
     updateAimRay();
     applySpreadToRay();
@@ -226,17 +255,21 @@ export function initAim({
     const tracerInfo = trails.spawnTracer(raycaster.ray.origin, raycaster.ray.direction, hit.point, aimState.adsT);
     const bulletInfo = !tracerInfo ? trails.spawnBullet(raycaster.ray.origin, raycaster.ray.direction, hit.point, aimState.adsT) : null;
     const trailInfo = trails.spawnBulletTrail(raycaster.ray.origin, raycaster.ray.direction, hit.point);
-    decals.spawnHole(hit.point, normal, hit.object, hit.face);
 
     const ud = hit.object.userData;
     const surface = (ud && ud.surface) || 'wall';
-    impacts.spawnImpactVfx(hit.point, normal, raycaster.ray.direction, surface);
 
     // 计算入射角（与表面法线的夹角）：大角度入射触发对称跳弹
     const cosInc = THREE.MathUtils.clamp(-raycaster.ray.direction.dot(normal), 0, 1);
     const incidentDeg = THREE.MathUtils.radToDeg(Math.acos(cosInc));
     const minRicAngle = THREE.MathUtils.clamp(CONFIG.impact.ricochetMinAngle ?? 60, 30, 85);
     const isRicochet = !!CONFIG.impact.ricochetEnabled && incidentDeg >= minRicAngle;
+
+    // 非假人目标立即走环境/钢靶弹孔与粒子；假人需先结算护甲与素体伤害，再分派双系统
+    if (!ud?.isDummy) {
+      decals.spawnHole(hit.point, normal, hit.object, hit.face);
+      impacts.spawnImpactVfx(hit.point, normal, raycaster.ray.direction, surface);
+    }
 
     const audioKind = audio.resolveImpactAudioKind(ud, surface);
     audio.playSurfaceImpactSound(surface, hit.point, hit.distance, { audioKind, isRicochet });
@@ -251,6 +284,7 @@ export function initAim({
       let hitRes;
       if (ud.isDummy) {
         hitRes = ragdoll.applyDummyHit(ud.dummyEntry, ud.blockId, ud.cannonBody, hit.point, raycaster.ray.direction, ud.partRef, false, hits, isRicochet);
+        dispatchDummyVisuals(hitRes, raycaster.ray.direction);
       } else {
         if (ud.movingTarget) steel.triggerMovingTargetSlow(ud.movingTarget);
         hitRes = steel.onTargetHit(ud.targetEntry, isHead, hit.point, raycaster.ray.direction);
@@ -293,10 +327,12 @@ export function initAim({
           : new THREE.Vector3(0, 1, 0);
         if (ricNormal.dot(_ricDir) > 0) ricNormal.negate();
 
-        decals.spawnHole(ricHit.point, ricNormal, ricHit.object, ricHit.face);
         const ricUd = ricHit.object.userData;
         const ricSurface = (ricUd && ricUd.surface) || 'wall';
-        impacts.spawnImpactVfx(ricHit.point, ricNormal, _ricDir, ricSurface);
+        if (!ricUd?.isDummy) {
+          decals.spawnHole(ricHit.point, ricNormal, ricHit.object, ricHit.face);
+          impacts.spawnImpactVfx(ricHit.point, ricNormal, _ricDir, ricSurface);
+        }
         const ricAudioKind = audio.resolveImpactAudioKind(ricUd, ricSurface);
         audio.playSurfaceImpactSound(ricSurface, ricHit.point, hit.distance + ricHit.distance, {
           audioKind: ricAudioKind
@@ -307,6 +343,7 @@ export function initAim({
           let ricRes;
           if (ricUd.isDummy) {
             ricRes = ragdoll.applyDummyHit(ricUd.dummyEntry, ricUd.blockId, ricUd.cannonBody, ricHit.point, _ricDir, ricUd.partRef, true, ricHits);
+            dispatchDummyVisuals(ricRes, _ricDir);
           } else {
             if (ricUd.movingTarget) steel.triggerMovingTargetSlow(ricUd.movingTarget);
             ricRes = steel.onTargetHit(ricUd.targetEntry, isHead, ricHit.point, _ricDir, steel.ricochetDamageScale);

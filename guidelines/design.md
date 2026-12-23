@@ -426,25 +426,33 @@ raycaster.setFromCamera(rayTarget, camera)
 - 红点与外圈共用同一 NDC，红点始终位于外圈中心。
 - `impactFollowScreen = 1` 且 `holoBulletFollow = 1` 且偏移为 0 时，准星与弹着点都在屏幕中心。
 - 命中第一个 `collidables` 物体：
-  - 弹孔 Decal：沿法线偏移 `0.004m`，对象池 90 个（`PlaneGeometry(1, 1)`，程序化 128×128 Canvas 透明纹理，`polygonOffset` 防闪烁，随机 Z 旋转与 `0.85–1.18×` 随机缩放），按命中表面 `userData.surface` 区分 4 种表现且各材质尺寸/不透明度/细节均可调：
+  - **弹孔 Decal**（`decals.js`）：环境/钢靶对象池扩容至 140 个（`polygonOffset` 防闪烁），假人命中与环境命中彻底解耦：
     - 地面（`floor`）：深黑弹坑 + 浅灰碎屑与粉尘晕 + 放射水泥裂纹（`decalFloorSize` / `decalFloorOpacity` / `decalFloorCrack`）；
     - 墙体（`wall`）：深炭黑弹孔 + 剥落阴影环 + 锯齿碎裂裂纹（`decalWallSize` / `decalWallOpacity` / `decalWallCrack`）；
-    - 钢靶躯干（`target`）：无裂纹深黑金属凹坑 + 周围泛炭黑烟熏晕（`decalTargetSize` / `decalTargetOpacity` / `decalTargetScorch` / `decalTargetScorchRadius`）；
-    - 钢靶头部（`targetHead`）：无裂纹深黑金属凹坑 + 周围泛炭黑烟熏晕（`decalHeadSize` / `decalHeadOpacity` / `decalHeadScorch` / `decalHeadScorchRadius`）；
-    - 命中余晖圆点：所有材质（含钢靶躯干与头部）的弹孔中心均叠加独立余晖圆点（`AdditiveBlending` + `toneMapped: false`），在 `decalGlowDurationMs` 时长内由初始热色 `decalGlowColorStart` 渐变至余温末色 `decalGlowColorEnd` 并衰减收缩，支持总开关、分材质开关（`decalGlowFloor` / `decalGlowWall` / `decalGlowTarget` / `decalGlowHead`）、时长、尺寸与亮度调节；
-    - **分级甲片受损**（`plateDamage.js` / `armorTextures.js`，亚克力面罩含边框除外）。每发逐层结算后按各片自身剩余耐久更新。满耐久 INTACT 无整片磨损，未扣耐久时仅留下轻型单点反馈。60% 至不足 100% 为 LIGHT，低于 60% 且大于零为 HEAVY，归零为 BROKEN。重损时叠加独立磨损图、提高粗糙度；破甲时保留磨损并加深，穿孔随碎片保留到回收。耐久阶段与单发穿透判定独立。
-    - 1–2 级聚合物（MAT_POLYMER）由热熔白边变为纤维外翻、焦痕和边缘分层。3 级陶瓷（MAT_CERAMIC）由包布破口与白灰碎屑变为放射环裂、网状裂缝和崩坑。4 级标准合金（MAT_ALLOY_STD）显示银白坑底、铜灰溅射、剥漆与圆形冲塞孔。5 级重合金（MAT_ALLOY_HEAVY）显示微凹点、广域细长溅射、粉尘刮痕和蓝褐氧化孔缘。
-    - 每组每阶段缓存三种随机纹理，按头部或躯干弹孔基准尺寸乘阶段倍率，在规定范围内随机缩放并旋转。沿世界法线抬高 0.24 mm，启用 polygonOffset，投影后转回甲面局部坐标。每片共用 16 枚贴花，满时按 FIFO 复用最早的非永久项。破甲孔锁定，整片脱落复制外观，碎裂时同步裁切贴花和磨损 UV，复位释放。通用 90 枚池仅给这些甲片提供临时余晖。
-    - 假人甲片的弹孔和余晖投影到实际命中的甲面，随网格运动，沿边缘裁切。4–5 级合金在同一甲片、弹孔基准尺寸 35% 半径内重复命中时，按距离与剩余时间合并余热。红光向外扩散并延长冷却，每单位余热延长 1.15 秒，最多累积 4 单位。亚克力面罩和非金属表面不累积余热。
-    - 亚克力面罩镜片使用独立曲面损伤图，随头部和脱落装备运动，复位释放。每发按该片自身的结算结果绘制。首次碰撞触发跳弹时沿入射切线留下窄擦痕，斜视更明显；跳弹后的二次命中按二次结算显示。未击穿（BLOCKED）显示乳白碎裂核、密集细白裂丝、局部雾化、放射裂纹与残缺环裂。部分击穿（PARTIAL）仍保留白核，扩大雾化和裂纹并增加分叉。仅完全击穿（PENETRATE）显示黑色锯齿穿孔、白色翻边和密集裂纹，穿孔仅改变外观。破甲独立于击穿，整片变形脱落时保留弹痕。
-    - 镜片裂纹在约 240 毫秒内从命中点展开。擦伤不传导应力。阻挡时数条逐渐变细的折线向边缘延伸，默认口径下局部应力区约占镜片三至五成，靠边时随曲面裁切。以命中点为中心，细长放射裂丝和断续冲击弧共用交点，内圈密集、外圈疏散，局部伴随分叉和错层碎边。PARTIAL（重度受损）与 PENETRATE（击穿）将蛛网与雾化扩展至整片镜片边缘，击穿时长裂纹更多。多发蛛网各自生长交汇，独立保留撞击核与穿孔。磨砂区高粗糙度，按损伤图覆盖率梯度形成低粗糙度凹凸亮棱，远处强化白化反差。完好区保留原有透明高光。镜片不叠加金属余晖，边框沿用普通弹孔。Decal 面板「面罩弹痕口径 (mm)」按预设保存（impact.visorCaliberMm，3–15，默认 6），仅缩放视觉效果，另加随机旋转与 ±8% 尺寸变化。
-    - 命中静态/移动靶标时通过 `hit.object.attach()` 附着到靶标网格，弹孔与余晖圆点随移动靶同步移动。
+    - 钢靶躯干 / 头部（`target` / `targetHead`）：无裂纹深黑金属凹坑 + 周围泛炭黑烟熏晕（`decalTargetSize` / `decalTargetOpacity` / `decalTargetScorch` / `decalTargetScorchRadius` 与对应头部参数）；钢靶局部余热改为固定尺寸升温模型（见下）；
+    - **金属局部余热升温**（`spawnMetalHeat`，固定尺寸不再放大）：仅作用于 **2 级金属板、4 级合金板（含 T5 推土机头盔）与靶场钢靶**。同部位弹孔基准尺寸 `48%` 半径内连续命中时原地叠加温度值（单发 `+0.30`，上限 `1.0`），光晕尺寸始终固定为 `decalGlowSize`，色温沿 **无色 → 黑红（`#3d0502`） → 深炽红（`#b81404`） → 亮红橙（`#f04208`） → 亮光橘红（`#ff7e1f`）** 渐变升温并按 `decalGlowDurationMs × 2.4` 平滑冷却。非金属护甲与素体不触发余热。
+    - **分级甲片静态贴图弹痕**（`plateDamage.js` / `armorTextures.js`，亚克力面罩除外）。**已移除整片磨损底图（`wearMap`）**。按实际材质分为 5 类正式贴图组（`textures/decals/`，20 组 RGBA Albedo + Normal Map，启动时 `preloadArmorDecals()` 预加载）：
+      1. `MAT_KEVLAR`（1 级纯凯夫拉软甲 / 基层 / 贴脸面具）：哑光金色芳纶与炭黑尼龙纤维外翻撕裂，小孔小焦边；
+      2. `MAT_METAL`（2 级金属板）：战术黑漆剥落、拉丝银钢凹坑、铜被甲擦痕与径向烟熏；
+      3. `MAT_CERAMIC`（3 级陶瓷片）：深灰包布破口、白垩氧化铝粉碎核、蛛网/同心脆裂与白粉尘晕；
+      4. `MAT_ALLOY`（4 级合金板，**特例：T5 推土机头盔**）：深凹坑、银钛应力脊、蓝紫/青铜回火氧化圈与广域溅射刮痕；
+      5. `MAT_COMPOSITE`（**特例：T5 推土机身体外甲，含 4.5 级外板/护甲**）：多层碳纤维/UHMWPE 分层撕裂、浅灰白硬质合成纤维断茬与树脂应力发白晕。
+      每类材质区分 **未击穿（`BLOCKED`，1 张浅凹痕/氧化圈/划痕图）** 与 **击穿/部分击穿（`PARTIAL`/`PENETRATE`，3 张完整破口变体随机抽取）**。每片甲共用 16 枚贴花，按 FIFO 复用最早的非永久项；破甲孔锁定永久，碎裂时随甲片同步裁切，复位释放。
+    - **素体血孔与墙面/地面喷溅血渍**：只要伤害到素体（直击、击穿或部分击穿，不分护甲类型），通过 `spawnFleshDecal` 在命中素体网格投影湿润动脉血孔贴花（`flesh_hole_01_albedo.png`，随肢体运动并在复位时清除），并通过 `spawnBloodSplatter`（独立 64 槽对象池）沿弹道及向下地面方向在 `3.5m` 内对静态环境投射喷溅血渍（`blood_splat_01..02_albedo.png`）。
+    - 亚克力面罩镜片继续使用独立曲面损伤图（`visorDamage.js`），每发按该片自身结算结果绘制擦伤、蛛网裂纹扩散与穿孔，并保留整片变形脱落。Decal 面板「面罩弹痕口径 (mm)」按预设保存（`impact.visorCaliberMm`，3–15，默认 6）。
+    - 命中静态/移动靶标时通过 `hit.object.attach()` 附着到靶标网格，弹孔与余热随移动靶同步移动。
   - 靶标命中：钢靶与假人部位受击闪白；Hitmarker（`#hitmarker`）为单层 4 线 X（见第 12 节），由 `hitmarkerEnabled` / `hitmarkerScale` / `hitmarkerKick` 控制开关、尺寸与弹簧外扩力度，钢靶在 Hitmarker 上按 1 级甲显示（不改变其音效判定）；
   - 命中音效：2D HUD 命中提示音（`playHitSound`）仅在命中假人靶（`ud.isDummy`，含跳弹二次命中）时触发，钢靶仅保留视觉 Hitmarker 与 3D 世界空间表面弹着音；表面弹着音（`playSurfaceImpactSound`）与跳弹音（`playRicochetSound`）通过 `AudioListener`（每帧同步相机位置与朝向）+ `PannerNode`（HRTF 3D 点声源 + 距离反比衰减 + 空气高频吸收低通 + 可选声速延迟）直接锚定在 3D 命中点世界坐标播放（不在玩家处播放）；钢靶（躯干/头部通用）轮播 4 份钢板命中实录 `audio/impact_metal_01..04.wav`，墙面与地面轮播 3 份 Sonniss GDC 混凝土/岩石弹着实录 `audio/impact_concrete_01..03.wav`。
-  - 受击粒子（`CONFIG.impact.particlesEnabled`）：命中时按 `userData.surface` 在世界空间（layer 0）生成对应粒子爆发，受 `particleScale` 缩放；法线自动对齐至子弹入射侧，按入射角做同角镜面反射 `R = I - 2(I·N)N`，再在 `N → R` 平面内按 `particleDirLerp`（`0` = 纯法线，`1` = 纯同角反射）做等角插值合成主迸发轴，并对穿透受击平面的粒子速度分量反射回表面上方以防斜射时粒子钻入墙体/地面：
-    - 地面 / 墙体（`floor` / `wall`）：沿合成方向锥形迸发 6–10 粒灰暗水泥碎屑 + 2–3 粒微弱跳弹火星 + 2–3 团扩散粉尘云（复用 `smokeTextures`）+ 短促接触闪光（`24ms`）；
-    - 钢靶躯干（`target`）：沿合成方向溅射 8–12 粒亮橙/金黄火星 + 1 团轻烟 + 暖金接触闪光（`35ms`）；
-    - 钢靶头部（`targetHead`）：高密度 12–18 粒白金/橘红火星爆发 + 1 团轻烟 + 醒目白橘接触闪光（`48ms`）。
+  - **受击与破坏特效**（`impacts.js`，独立于 Decal 系统，在 `ragdoll.applyDummyHit` 结算后按真实命中材质、穿透结果、破甲与断肢/爆头状态分派）。粒子池扩容至 **320 火花（启用 `TRACER_LAYER` 独立轻微泛光、白热→金橙→深红冷却与地面反弹）+ 240 碎屑/布条/纤维丝/血滴/血块 + 96 粉尘/血雾云团 + 28 瞬时接触闪光**，并受 `particleScale` 与 `particleDirLerp` 控制：
+    - 地面 / 墙体 / 掩体：水泥碎屑 + 少量跳弹火星 + 扩散粉尘云 + 短促接触闪光；
+    - `MAT_METAL`（2 级金属板）与靶场钢靶躯干：高密度写实弹跳火花（24–34 粒，白热→金橙→暗红）+ 金属反光碎屑 + 暖金星芒闪光 + 轻烟；
+    - `MAT_ALLOY`（4 级合金板、T5 推土机头盔）与钢靶头部：超高密度炽热弹跳火花雨（36–48 粒，参考《原子之心 / The CUBE》）+ 金属碎屑 + 醒目白金闪光 + 轻烟；
+    - `MAT_KEVLAR`（1 级纯凯夫拉软甲）：金色/炭灰撕裂布条纤维碎屑 + 灰尘云（未击穿不出任何血迹）；
+    - `MAT_CERAMIC`（3 级陶瓷片）：深灰包布碎屑 + 大量白垩陶瓷碎屑 + 浓郁白粉尘云；
+    - `MAT_COMPOSITE`（T5 推土机身体外甲）：深灰/浅灰硬质复合纤维丝与刺片 + 少量锐利摩擦火花 + 深灰粉尘；
+    - `MAT_VISOR`（亚克力面罩）：冰白/浅青半透明玻璃碎片 + 少量金属火光；
+    - **破甲额外爆发**（`spawnArmorBreakVfx`）：在原有物理拆甲碎块（`splitArmor`）之上叠加对应材质的火花/金属屑/布料纤维/陶瓷碎块与白粉/复合刺片/玻璃碎片爆发；
+    - **血迹与部位破坏**（`spawnBloodVfx`）：只要伤害到素体（直击、击穿或部分击穿，不分护甲类型），叠加动脉血雾 + 双向高速血滴拉丝 + 重力下落血块；爆头、断肢与头部碎裂时大幅提升密度并在现有外壳碎片之上叠加爆发。
   - 子弹曳光（`CONFIG.impact.tracerEnabled`）：每 `tracerEveryN` 发在世界空间生成一条面向相机的高对比度双层红色自发光光带（对象池 24 条，内层宽白热核心 + 外层 `tracerHaloMult` 倍宽红晕，`AdditiveBlending` + `toneMapped: false`，支持 `tracerBrightness` 0.1–10x 倍率）；配合独立 `TRACER_LAYER`（`bloomComposer` 仅在纯黑底上渲染曳光并跑 `UnrealBloomPass`，再以加色混合叠回主画面），泛光仅对曳光弹生效，天空、射灯、靶标高亮与枪口炎均不产生泛光；起点在开火瞬间锁定为当时枪口在世界相机中的投影位置（与后续枪口/视角移动完全解耦），全程以恒定物理速度 `tracerSpeed`（m/s）沿弹道飞向落点（或 `90m` 远端），拖尾长度为 `tracerLength`（m，0=无限长度），命中后保留 `tracerFadeMs` 余晖；宽度结合 `tracerWidth` 与随距离补偿项 `tracerDistScale`，保证近距干脆利落、远距依然清晰可视。
   - 子弹尾迹（`CONFIG.impact.trailEnabled`）：独立于曳光，每次开火必生成一条覆盖枪口到命中点的柔和灰白空气扰动尾迹（对象池 24 条，`NormalBlending`，随 `trailFadeMs` 渐隐）。
   - 非曳光弹体效果（`CONFIG.impact.bulletEnabled`）：仅在当前发不是曳光弹（`tracerEnabled` 关闭或 `tracerEveryN` 间隔的非曳光发）时生效，生成暖白/淡金金属前进条带（对象池 24 条，`AdditiveBlending` + `toneMapped: false`），支持独立的瞬时/飞行模式、速度（`40–1600`）、长度（`0=无限`）、宽度、亮度（`0.1–10x`）与余晖（`0–600ms`），跳弹二段同步继承。

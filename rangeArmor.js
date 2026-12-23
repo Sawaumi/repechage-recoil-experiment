@@ -1,6 +1,6 @@
 import { skirtAngles, poseFlap } from './skirtPose.js';
 import { disposePlateDamage } from './plateDamage.js';
-import { groups } from './armorTextures.js';
+import { resolveArmorMaterial } from './armorTextures.js';
 import { updateVisor } from './visorDamage.js';
 import { armorLabels, resolveArmorDamage } from './armorDamage.js';
 import * as T from 'three';
@@ -69,6 +69,7 @@ export function equipArmor(d, collidables, durability) {
     d.kit = null;
   }
   const name = d.runtimePreset;
+  const isSuit = !!configs.get(name)?.suit;
   if (!models.has(name)) models.set(name, makePilot(configs.get(name)).userData.plates);
   const nodes = [], states = new Map();
   for (const src of models.get(name)) {
@@ -78,8 +79,8 @@ export function equipArmor(d, collidables, durability) {
     const hb = d.hitboxes.find(h => h.spec.id === id);
     if (grade && !states.has(owner)) {
       const max = durability(plateSlot(id, owner.name), grade);
-      states.set(owner, {id, name:owner.name, grade, fixed, hp:max, max, flash:0, meshes:[],
-        stage:'INTACT', materialGroup:owner.name==='亚克力面罩' ? null : groups[Math.floor(grade)]});
+      states.set(owner, {id, name:owner.name, grade, fixed, suit:isSuit, hp:max, max, flash:0, meshes:[],
+        materialGroup:resolveArmorMaterial({id, name:owner.name, grade}, isSuit)});
     }
     const plate = states.get(owner);
     const group = new T.Group();
